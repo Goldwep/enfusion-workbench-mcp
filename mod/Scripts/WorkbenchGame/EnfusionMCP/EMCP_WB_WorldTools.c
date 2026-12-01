@@ -188,6 +188,8 @@ class EMCP_WB_WorldToolsQuery
 {
 	ref array<IEntity> m_Found;
 	int m_Cap;
+	//! True when the query was stopped at the cap: entities past it were never collected.
+	bool m_Capped;
 
 	void EMCP_WB_WorldToolsQuery(int cap)
 	{
@@ -199,7 +201,10 @@ class EMCP_WB_WorldToolsQuery
 	bool AddEntity(IEntity e)
 	{
 		if (m_Found.Count() >= m_Cap)
+		{
+			m_Capped = true;
 			return false;
+		}
 		if (e)
 			m_Found.Insert(e);
 		return true;
@@ -808,12 +813,14 @@ class EMCP_WB_WorldTools : NetApiHandler
 			return;
 		}
 		bool bySphere = candidates.Count() == 0 && resp.missing.Count() == 0;
+		bool sphereCapped = false;
 		if (bySphere)
 		{
 			vector cameraMat[4];
 			world.GetCurrentCamera(cameraMat);
 			EMCP_WB_WorldToolsQuery collector = new EMCP_WB_WorldToolsQuery(MAX_QUERY);
 			world.QueryEntitiesBySphere(cameraMat[3], radiusValue, collector.AddEntity, null, EQueryEntitiesFlags.ALL);
+			sphereCapped = collector.m_Capped;
 			set<IEntitySource> seen = new set<IEntitySource>();
 			for (int q = 0; q < collector.m_Found.Count(); q++)
 			{
@@ -897,7 +904,10 @@ class EMCP_WB_WorldTools : NetApiHandler
 			source = "a " + radiusValue.ToString() + " m sphere around the camera";
 		else if (!req.entities || req.entities.Count() == 0)
 			source = "the selection";
-		Answer(resp, "ok", "", "floaters: " + hits.ToString() + " of " + scannedCount.ToString() + " scanned in " + source + " (" + resp.rows.Count().ToString() + " answered)", "");
+		string capNote = "";
+		if (sphereCapped)
+			capNote = "; the sphere query was capped at " + MAX_QUERY.ToString() + " entities, so entities past the cap were not scanned: pass a smaller radius";
+		Answer(resp, "ok", "", "floaters: " + hits.ToString() + " of " + scannedCount.ToString() + " scanned in " + source + " (" + resp.rows.Count().ToString() + " answered)" + capNote, "");
 	}
 
 	//------------------------------------------------------------------------------------------------

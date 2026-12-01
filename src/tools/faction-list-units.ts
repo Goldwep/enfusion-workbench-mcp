@@ -2,10 +2,12 @@
  * `faction_list_units` — walk a project, group entities by faction key, and
  * emit a markdown report (L8).
  *
- * Discovery method: parse every `.et` / `.conf` under the project root, look
- * for any node typed `SCR_FactionAffiliationComponent` (or its base
- * `FactionAffiliationComponent` / specialized `SCR_CharacterFactionAffiliationComponent`),
- * read its `"faction affiliation"` property, and emit one row per entity.
+ * Discovery method: parse every `.et`, `.conf` and `.layer` under the project
+ * root (one unit per top-level entity in a `.layer`), look for any component
+ * whose type ends in `FactionAffiliationComponent` (the base class,
+ * `SCR_FactionAffiliationComponent`, `SCR_CharacterFactionAffiliationComponent`,
+ * `SCR_VehicleFactionAffiliationComponent`, ...), read its
+ * `"faction affiliation"` property, and emit one row per entity.
  *
  * Schema source: the `"faction affiliation"` property name was verified
  * against `src/tools/wb-scenario.ts` (lines 531, 588) and
@@ -117,12 +119,14 @@ export function registerFactionListUnits(server: McpServer, config: Config): voi
     "faction_list_units",
     {
       description:
-        "Walk a project root, parse every .et / .conf entity, and group those that " +
+        "Walk a project root, parse every .et, .conf and .layer file (one unit per " +
+        "top-level entity in a .layer), and group the entities that " +
         "declare a faction affiliation by faction key. Emits a markdown table " +
         "per faction with file, root class, and best-effort display name. " +
         "Use this to audit which entities belong to which faction, or to find orphans " +
         "after renaming a faction key. Note: the walker reads the literal `\"faction affiliation\"` " +
-        "property on `SCR_FactionAffiliationComponent` — it does NOT resolve affiliations inherited " +
+        "property on any component whose type ends in FactionAffiliationComponent (including " +
+        "SCR_VehicleFactionAffiliationComponent) — it does NOT resolve affiliations inherited " +
         "from a parent prefab (those would require an inheritance walk, not supported here).",
       inputSchema: {
         project_path: z

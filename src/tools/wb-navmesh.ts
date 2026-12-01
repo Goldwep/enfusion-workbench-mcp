@@ -110,6 +110,7 @@ export interface NavmeshError {
   message: string;
   next: string;
   warnings: string[];
+  readback?: unknown;
 }
 
 export interface NavmeshOk {
@@ -359,7 +360,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && mutating && LOST_NEXT[action]) f.next = LOST_NEXT[action];
     return { error: f };
   }
@@ -450,8 +451,8 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): NavmeshOk
       const requested = truthy(r.requested);
       const loaded = truthy(r.loaded);
       readback = { position: str(r.position), requested, loaded, message };
-      if (!requested) warnings.push("the engine refused the load: the tile cannot be loaded");
-      else if (!loaded) warnings.push("a load can take many frames: read wb_navmesh tile again");
+      // runNavmesh answers a false LoadTileIn as ENGINE_FALSE before this shape.
+      if (!loaded) warnings.push("a load can take many frames: read wb_navmesh tile again");
       next = "In memory only; wb_navmesh tile reads the state back.";
       break;
     }
@@ -519,6 +520,24 @@ export async function runNavmesh(client: NavmeshClient, input: unknown): Promise
   const { action, target, mutating, params } = prepared;
   const s = await send(client, params, mutating, action, target);
   if ("error" in s) return s.error;
+  if (action === "load" && !truthy(s.r.requested)) {
+    // LoadTileIn answered false (the handler still answers ok): an error, as the sibling tools
+    // answer an engine false.
+    const e = fail(
+      action,
+      target,
+      "ENGINE_FALSE",
+      str(s.r.message) ||
+        "LoadTileIn answered false: the tile cannot be loaded, or the navmesh does not stream",
+      "LoadTileIn answered false; nothing was requested. wb_navmesh tile reads the state.",
+    );
+    e.readback = {
+      position: str(s.r.position),
+      requested: false,
+      loaded: truthy(s.r.loaded),
+    };
+    return e;
+  }
   if (action === "status" && typeof params.cursor === "string" && params.cursor !== "") {
     // The handler checks the cursor against its grid; this is the same check on the answer.
     const total = num(s.r.total);

@@ -14,7 +14,8 @@
  *   4. passes the JSON through walk.ts's second redaction pass and writes it to the artifacts
  *      folder (never inside a git working tree);
  *   5. prints, as its LAST line, a one-line JSON summary:
- *      { result, exit_code, out, opened, collapsed, leftOpen, second_pass_changed }.
+ *      { result, exit_code, out, opened, collapsed, leftOpen, leftOpenNote, second_pass_changed };
+ *      leftOpen is null (unknown) with the Esc handoff in leftOpenNote when no document came back.
  *
  * Without --really nothing is attached: menus.py prints its plan (dry run).
  *
@@ -178,9 +179,16 @@ export interface MenuSummary {
   out: string | null;
   opened: string[];
   collapsed: string[];
-  leftOpen: string[][];
+  /** null when no document came back (crash, timeout, kill): whether a menu is open is unknown. */
+  leftOpen: string[][] | null;
+  /** Set with leftOpen null: the Esc handoff, since a menu may still be expanded. */
+  leftOpenNote: string | null;
   second_pass_changed: boolean;
 }
+
+/** The handoff when menus.py gave no document (audit A208): a killed run may leave a menu open. */
+export const LEFT_OPEN_UNKNOWN_NOTE =
+  "menus.py gave no document (crash, timeout or kill), so whether a menu is still expanded is unknown: press Esc in Workbench before the next step";
 
 interface MenuDoc {
   result?: string;
@@ -201,7 +209,8 @@ export function summarize(
     out,
     opened: (doc?.menus ?? []).filter((m) => m.opened).map((m) => m.title),
     collapsed: (doc?.menus ?? []).filter((m) => m.collapsed).map((m) => m.title),
-    leftOpen: doc?.leftOpen ?? [],
+    leftOpen: doc ? (doc.leftOpen ?? []) : null,
+    leftOpenNote: doc ? null : LEFT_OPEN_UNKNOWN_NOTE,
     second_pass_changed: changed,
   };
 }

@@ -448,7 +448,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && mutating) {
       f.next = `The call was lost and is never retried; read back first (${readbackHint(action)}).`;
     }

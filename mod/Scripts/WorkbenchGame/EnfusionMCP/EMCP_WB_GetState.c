@@ -75,12 +75,15 @@ class EMCP_WB_GetState : NetApiHandler
 			return resp;
 		}
 
+		// No world: a null API or an API with no world loaded (EMCP_WB_Common.NoWorldReason). Neither is
+		// play mode, so the answer is "no_world", not "game". IsGameMode is asked only past this check.
 		WorldEditorAPI api = worldEditor.GetApi();
-		if (!api)
+		string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
+		if (noWorld != "")
 		{
 			resp.status = "ok";
-			resp.mode = "game";
-			resp.message = "In game mode (WorldEditorAPI not available)";
+			resp.mode = "no_world";
+			resp.message = "No world is open: " + noWorld;
 
 			// Still get terrain bounds from WorldEditor
 			vector bMin, bMax;
@@ -93,8 +96,12 @@ class EMCP_WB_GetState : NetApiHandler
 			return resp;
 		}
 
-		// Edit mode - collect full state
-		resp.mode = "edit";
+		// The API stays available while the world plays in the viewport (DEC-055), so the mode comes
+		// from IsGameMode, not from the API being present.
+		if (api.IsGameMode())
+			resp.mode = "play";
+		else
+			resp.mode = "edit";
 		resp.entityCount = api.GetEditorEntityCount();
 		resp.selectedCount = api.GetSelectedEntitiesCount();
 		resp.currentSubScene = api.GetCurrentSubScene();
@@ -123,7 +130,7 @@ class EMCP_WB_GetState : NetApiHandler
 		}
 
 		resp.status = "ok";
-		resp.message = "State snapshot: " + resp.entityCount.ToString() + " entities, " + resp.selectedCount.ToString() + " selected";
+		resp.message = "State snapshot (" + resp.mode + " mode): " + resp.entityCount.ToString() + " entities, " + resp.selectedCount.ToString() + " selected";
 
 		return resp;
 	}

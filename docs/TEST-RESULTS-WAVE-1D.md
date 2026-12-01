@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 1D-01 | script_analyze | PASS | EMCP_WB_Terrain.c — 3 classes, 4 methods, 11 fields detected. Classes: EMCP_WB_TerrainRequest, EMCP_WB_TerrainResponse, EMCP_WB_Terrain. |
 | 1D-02 | script_overrides | PASS | project_root=Test1. Scanned 20 .c files, 0 modded chains — empty-state UX confirmed. |
-| 1D-03 | script_lint | PASS | EMCP_WB_Terrain.c — 0 errors, 1 warning (indent_mixed L2), 9 infos (if_paren_spacing). All 5 rules ran. |
+| 1D-03 | script_lint | PASS | EMCP_WB_Terrain.c — 0 errors, 1 warning (indent_mixed L2), 9 infos (if_paren_spacing). All 5 rules ran. (Note, audit A090: recorded under the old, inverted rule that flagged `if (`; the rule now flags `if(` without a space, so this file would no longer raise those infos.) |
 | 1D-04 | script_format | PASS | DRY-RUN default honored. No trailing whitespace, no blank-line collapse, trailing-newline adjusted. No file written. |
 | 1D-05 | script_class_hierarchy | PASS | root_class=JsonApiStruct, project_root=Test1 → "not in project — likely engine class". Engine-class fallback handled cleanly. |
 | 1D-06 | script_extract_interface | PASS | EMCP_WB_Terrain.c — emitted markdown with all 3 classes' public methods + fields. No private/protected leakage. |

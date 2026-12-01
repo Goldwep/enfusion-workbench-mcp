@@ -507,7 +507,8 @@ export function main(argv: string[]): number {
         for (const p of packs) printCopy(`probe pack ${basename(p.source)}`, p, ph);
       }
       if (reason) console.log(reason);
-      return 0;
+      // A refused --really copied nothing: fail it, as launch mode does.
+      return really && reason ? 1 : 0;
     }
     if (packDirs.length > 0) {
       console.error("--probe-pack is only valid together with --install-handlers (never alone)");

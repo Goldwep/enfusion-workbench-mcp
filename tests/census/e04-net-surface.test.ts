@@ -4,7 +4,7 @@
  * census, and a block against the real game source that is skipped when the
  * E02 source index or the game paks are absent.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -639,9 +639,16 @@ function realInputs(): {
 const REAL = realInputs();
 
 describe.skipIf(!INSTALL_IS_CENSUS_BUILD || REAL === null)("e04 against the game's script source at build 1.8.0.13", () => {
-  const a = analyze(REAL!.index, pakBackend(REAL!.vfs));
-  const e05 = e05Natives(censusPaths(REAL_CENSUS), "1.8.0.13");
-  const rows = observationRows(a.natives, a.handlers, a.src, e05);
+  // vitest runs a skipped describe's body to collect its tests, and REAL is null when skipped: the
+  // inputs are computed in beforeAll, which only runs when the block does.
+  let a!: ReturnType<typeof analyze>;
+  let e05!: ReturnType<typeof e05Natives>;
+  let rows!: ReturnType<typeof observationRows>;
+  beforeAll(() => {
+    a = analyze(REAL!.index, pakBackend(REAL!.vfs));
+    e05 = e05Natives(censusPaths(REAL_CENSUS), "1.8.0.13");
+    rows = observationRows(a.natives, a.handlers, a.src, e05);
+  });
 
   it("reproduces the headline counts", () => {
     expect(a.natives.map((n) => n.name)).toEqual([
@@ -653,8 +660,9 @@ describe.skipIf(!INSTALL_IS_CENSUS_BUILD || REAL === null)("e04 against the game
       "ReloadScripts",
       "EvaluateScript",
     ]);
-    if (e05)
-      expect(a.natives.filter((n) => !e05.has(n.name)).map((n) => n.name)).toEqual([
+    const known = e05;
+    if (known)
+      expect(a.natives.filter((n) => !known.has(n.name)).map((n) => n.name)).toEqual([
         "EvaluateScript",
       ]);
     expect(a.handlers).toHaveLength(34);

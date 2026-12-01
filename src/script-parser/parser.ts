@@ -809,8 +809,9 @@ function collectExpression(state: ParserState, stopAtComma: boolean, stopAtRpare
   let angle = 0;
   while (!atEnd(state)) {
     const t = peek(state);
+    // A depth-0 `;` always ends the expression: no generic argument list holds one.
+    if (depth === 0 && t.type === "semicolon") break;
     if (depth === 0 && angle === 0) {
-      if (t.type === "semicolon") break;
       if (stopAtComma && t.type === "comma") break;
       if (stopAtRparen && t.type === "rparen") break;
     }
@@ -818,7 +819,10 @@ function collectExpression(state: ParserState, stopAtComma: boolean, stopAtRpare
     else if (t.type === "rparen" || t.type === "rbrace" || t.type === "attribute_close") {
       depth -= 1;
       if (depth < 0) break; // unbalanced close — belongs to the enclosing construct
-    } else if (isPunct(t, "<")) angle += 1;
+    } else if (isPunct(t, "<")) {
+      // Only a generic opener nests; `1 << 2` and `a < b` are operators.
+      if (angle > 0 || isGenericOpen(state)) angle += 1;
+    }
     else if (isPunct(t, ">") && angle > 0) angle -= 1;
     else if (t.type === "semicolon" && depth > 0) {
       // A `;` inside braces is not an initializer — bail out to the declaration.
@@ -827,6 +831,29 @@ function collectExpression(state: ParserState, stopAtComma: boolean, stopAtRpare
     out.push(advance(state));
   }
   return out.map((t) => t.text).join(" ").trim();
+}
+
+/**
+ * True when the `<` at the current position opens a generic argument list:
+ * it follows an identifier or keyword (`array`, `map`, `ref`) and a matching
+ * `>` closes it with only type tokens (identifiers, keywords, commas, nested
+ * `<`/`>`) in between.
+ */
+function isGenericOpen(state: ParserState): boolean {
+  const prev = state.tokens[state.pos - 1];
+  if (prev === undefined || (prev.type !== "identifier" && prev.type !== "keyword")) return false;
+  let level = 0;
+  for (let i = state.pos; i < state.tokens.length; i += 1) {
+    const tok = state.tokens[i];
+    if (isPunct(tok, "<")) level += 1;
+    else if (isPunct(tok, ">")) {
+      level -= 1;
+      if (level === 0) return true;
+    } else if (tok.type !== "identifier" && tok.type !== "keyword" && tok.type !== "comma") {
+      return false;
+    }
+  }
+  return false;
 }
 
 function parseFieldsAfterName(

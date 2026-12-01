@@ -85,7 +85,14 @@ public static class EmcpGuiDrive {
   static bool On(AutomationElement el, AutomationProperty p) { var v = P(el, p); return v is bool && (bool)v; }
   static string Q(string s) { return s == null ? "null" : "\"" + J(s) + "\""; }
   static string Bn(object v) { return v is bool ? ((bool)v ? "true" : "false") : "null"; }
-  static string Norm(string s) { return (s ?? "").Replace("&", "").Trim().ToLowerInvariant(); }
+  // The snapshot's J (uia.ts) writes every control character as a space, so the expected name
+  // and id arrive that way: map the live ones the same before comparing (audit A214).
+  static string Ctl(string s) {
+    var sb = new StringBuilder();
+    foreach (char c in (s ?? "")) sb.Append(c < ' ' ? ' ' : c);
+    return sb.ToString();
+  }
+  static string Norm(string s) { return Ctl(s).Replace("&", "").Trim().ToLowerInvariant(); }
   static string Type(AutomationElement el) {
     var ct = P(el, AutomationElement.ControlTypeProperty) as ControlType;
     return ct == null ? "" : ct.ProgrammaticName.Replace("ControlType.", "");
@@ -129,7 +136,7 @@ public static class EmcpGuiDrive {
         if (c == null) return Fail("gone", "no element at the resolved path", null);
         el = c;
       }
-      if (S(el, AutomationElement.AutomationIdProperty) != (expId ?? "") || Type(el) != (expType ?? "") ||
+      if (Ctl(S(el, AutomationElement.AutomationIdProperty)) != Ctl(expId) || Type(el) != (expType ?? "") ||
           Norm(S(el, AutomationElement.NameProperty)) != Norm(expName)) {
         return Fail("mismatch", "the element at the path is not the resolved one", State(el));
       }

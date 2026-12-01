@@ -34,8 +34,14 @@ export const REFERENCING_EXTENSIONS: ReadonlySet<string> = new Set([
   ".conf",
 ]);
 
-/** Captures `{16-hex}<path>.anm` resource refs from raw text. */
-const ANM_REF_RE = /\{([0-9A-Fa-f]{16})\}([^"\s}]*\.anm)/gi;
+/**
+ * Captures `{16-hex}<path>.anm` resource refs from raw text. The path may
+ * contain spaces (legal in folder names, e.g. `Anims/My Rifle/reload.anm`), so
+ * it stops only at a quote, line break or brace; the lazy match plus the
+ * lookahead ends it at the first `.anm` followed by a quote, whitespace, `}` or
+ * end of text.
+ */
+const ANM_REF_RE = /\{([0-9A-Fa-f]{16})\}([^"\r\n{}]*?\.anm)(?=["\s}]|$)/gi;
 
 /** Per-file metadata for the `unused.anm` list (size in bytes + ISO mtime). */
 export interface UnusedAnmRow {

@@ -320,14 +320,14 @@ describe("runNavmesh: tile, load, reachable", () => {
     expect(r.ok && r.readback).toMatchObject({ loaded: true, valid: true, requested: false });
   });
 
-  it("load is a mutate call and warns when the tile is not loaded yet", async () => {
+  it("load is a mutate call, warns when the tile is not loaded yet, and errors when refused", async () => {
     const { client, sent } = fakeClient(() => ok({ position: "5 0 5", requested: 1, loaded: 0 }));
     const r = await runNavmesh(client, { action: "load", position: "5 0 5" });
     expect(sent[0].options.access).toBe("mutate");
     expect(r.ok && r.warnings[0]).toMatch(/many frames/);
     const refusedLoad = fakeClient(() => ok({ position: "5 0 5", requested: 0, loaded: 0 }));
     const r2 = await runNavmesh(refusedLoad.client, { action: "load", position: "5 0 5" });
-    expect(r2.ok && r2.warnings[0]).toMatch(/refused the load/);
+    expect(r2).toMatchObject({ ok: false, code: "ENGINE_FALSE", readback: { requested: false } });
   });
 
   it("reachable answers found with the point, or found with none and a warning", async () => {

@@ -6449,6 +6449,12 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
     say(`--run-dir must lie directly in ${sittingDir}`);
     return EXIT.usage;
   }
+  const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
+  // An evidence record without a build cannot be tied to the Tools build that answered (A277).
+  if (evidenceDir && !o.build) {
+    say("--really writes evidence and needs --build <the Tools build pre-flight step 2 read>");
+    return EXIT.usage;
+  }
   mkdirSync(runDir, { recursive: true });
   const port = o.port ? Number(o.port) : DEFAULT_PORT;
   const deps = over.deps ?? realDeps({ port, lane, sandboxDir: resolve(o.sandbox) });
@@ -6458,7 +6464,7 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       runDir,
       sittingDir,
       sandboxDir: resolve(o.sandbox),
-      evidenceDir: o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR,
+      evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
       build: o.build ?? "unrecorded",
     });

@@ -5,11 +5,11 @@ World Editor generators on shapes: list, attach, detach, regenerate, point data,
 Read:
 list: Generators of a shape, or all, paged
 Mutating:
-attach: Generator prefab as child of a shape
-detach: Delete a generator
-regenerate: Rebuild a shape's generators
-pointData: Add or remove a point's generator data
-events: Turn generator events on or off
+attach: GATED. Generator prefab as child of a shape
+detach: GATED. Delete a generator
+regenerate: GATED. Rebuild a shape's generators
+pointData: GATED. Add or remove a point's generator data
+events: GATED. Turn generator events on or off
 ```
 
 | Field | Value |
@@ -24,11 +24,11 @@ events: Turn generator events on or off
 | Action | Writes | Project only | Summary | Parameters |
 | --- | --- | --- | --- | --- |
 | `list` | no | no | Generators of a shape, or all, paged | `shape` (string), `cursor` (string), `limit` (int) |
-| `attach` | yes | yes | Generator prefab as child of a shape Refuses: GATED until P-W7-10 passes; NOT_A_GENERATOR when the prefab's class does not inherit GeneratorBaseEntity. | `shape`* (string), `prefab`* (string), `name` (string) |
-| `detach` | yes | yes | Delete a generator Refuses: GATED until P-W7-10 passes; NOT_A_GENERATOR when the entity is neither a generator nor a shape with generator children. | `entity`* (string) |
-| `regenerate` | yes | yes | Rebuild a shape's generators Refuses: GATED until P-W7-11 picks the route: OnShapeChanged, or a shape re-set in one entity action. | `shape`* (string) |
-| `pointData` | yes | yes | Add or remove a point's generator data Refuses: GATED until P-W7-13 passes; NOT_A_SHAPE when shape is not a ShapeEntity. | `shape`* (string), `op`* (string), `index`* (int), `dataClass` (string), `dataIndex` (int) |
-| `events` | yes | yes | Turn generator events on or off Refuses: GATED until P-W7-12 passes; editor-wide state, not undoable; list reports it. | `enabled`* (bool) |
+| `attach` | yes | yes | GATED. Generator prefab as child of a shape Refuses: GATED until P-W7-10 passes; NOT_A_GENERATOR when the prefab's class does not inherit GeneratorBaseEntity. | `shape`* (string), `prefab`* (string), `name` (string) |
+| `detach` | yes | yes | GATED. Delete a generator Refuses: GATED until P-W7-10 passes; NOT_A_GENERATOR when the entity is neither a generator nor a shape with generator children. | `entity`* (string) |
+| `regenerate` | yes | yes | GATED. Rebuild a shape's generators Refuses: GATED until P-W7-11 picks the route: OnShapeChanged, or a shape re-set in one entity action. | `shape`* (string) |
+| `pointData` | yes | yes | GATED. Add or remove a point's generator data Refuses: GATED until P-W7-13 passes; NOT_A_SHAPE when shape is not a ShapeEntity. | `shape`* (string), `op`* (string), `index`* (int), `dataClass` (string), `dataIndex` (int) |
+| `events` | yes | yes | GATED. Turn generator events on or off Refuses: GATED until P-W7-12 passes; editor-wide state, not undoable; list reports it. | `enabled`* (bool) |
 
 `*` marks a required parameter of that action.
 

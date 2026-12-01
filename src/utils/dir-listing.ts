@@ -36,9 +36,34 @@ export interface DirEntry {
   type: string;
 }
 
+/**
+ * Build a file-name filter from a `pattern` argument. A bare extension
+ * ('et', '.et') or '*.ext' matches by extension; any other form with '*' or
+ * '?' is a glob on the whole file name. Matching ignores case. Same rules as
+ * game-browse.ts fileNameFilter (A100).
+ */
+export function fileNameFilter(pattern: string): (name: string) => boolean {
+  const p = pattern.trim();
+  if (!/[*?]/.test(p) || /^\*\.[^*?]+$/.test(p)) {
+    const want = (p.startsWith("*") ? p.slice(1) : p).replace(/^\.?/, ".").toLowerCase();
+    return (name) => extname(name).toLowerCase() === want;
+  }
+  const rx = new RegExp(
+    "^" +
+      p
+        .split("")
+        .map((c) => (c === "*" ? ".*" : c === "?" ? "." : c.replace(/[.+^${}()|[\]\\]/g, "\\$&")))
+        .join("") +
+      "$",
+    "i",
+  );
+  return (name) => rx.test(name);
+}
+
 export function listDirectory(dirPath: string, pattern?: string): DirEntry[] {
   const entries = readdirSync(dirPath, { withFileTypes: true });
   const results: DirEntry[] = [];
+  const keep = pattern ? fileNameFilter(pattern) : null;
 
   for (const entry of entries) {
     if (entry.name.startsWith(".")) continue;
@@ -46,11 +71,7 @@ export function listDirectory(dirPath: string, pattern?: string): DirEntry[] {
     if (entry.isDirectory()) {
       results.push({ name: entry.name, isDirectory: true, size: 0, type: "" });
     } else {
-      if (pattern) {
-        const ext = extname(entry.name).toLowerCase();
-        const patternExt = pattern.startsWith("*") ? pattern.slice(1) : pattern;
-        if (ext !== patternExt.toLowerCase()) continue;
-      }
+      if (keep && !keep(entry.name)) continue;
 
       const fullPath = join(dirPath, entry.name);
       let size = 0;

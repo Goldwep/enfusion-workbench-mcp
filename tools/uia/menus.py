@@ -186,8 +186,9 @@ class FakeMenuProvider:
     "opensWindow": {...} (a window appears on Expand; owned or not, as given), node
     "expandRaises": "<text>" (Expand raises FakeProviderError after it is recorded, the way a
     COMError leaves the pattern call; the node is left half-open), node "collapseRaises": true
-    (Collapse raises too, state unchanged), top-level "foregroundAfterExpand": hwnd. Every
-    pattern call is recorded in `calls`.
+    (Collapse raises too, state unchanged), node "readRaises": "<text>" (a property read of the
+    node raises FakeProviderError, the way a COMError leaves GetCurrentPropertyValue), top-level
+    "foregroundAfterExpand": hwnd. Every pattern call is recorded in `calls`.
     """
 
     name = "fake"
@@ -223,6 +224,8 @@ class FakeMenuProvider:
         return list(el.get("children", []))
 
     def read(self, el):
+        if el.get("readRaises"):
+            raise FakeProviderError(el["readRaises"])
         return {
             "controlType": el.get("controlType", ""),
             "name": el.get("name", ""),
@@ -779,6 +782,15 @@ def run_menus(
         run.unwind()
         if s.handoff == FOREGROUND_HANDOFF:
             return _finish(doc, run, provider, redact, "refused-foreground", EXIT_REFUSED)
+        return _finish(doc, run, provider, redact, "stopped", EXIT_STOPPED)
+    except Exception as e:
+        # A provider error outside try_expand (a COMError from a property read or a Collapse,
+        # or the client timeout): unwind what this run opened and still answer with a document,
+        # so leftOpen and the Esc handoff reach the caller instead of a bare traceback.
+        doc["reason"] = redact("provider error: %s: %s" % (type(e).__name__, e))
+        run.unwind()
+        if any(c["call"] == "Expand" for c in run.calls):
+            doc["handoff"] = ESC_HANDOFF
         return _finish(doc, run, provider, redact, "stopped", EXIT_STOPPED)
     return _finish(doc, run, provider, redact, "ok", EXIT_OK)
 

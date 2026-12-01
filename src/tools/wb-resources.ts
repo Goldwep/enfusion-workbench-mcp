@@ -658,7 +658,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && mutating) {
       f.next = `The call was lost and is never retried; read back first (wb_resources resolve path: ${str(params.path)}).`;
     }
@@ -891,7 +891,7 @@ async function runGetInfo(
     r = await client.call<Raw>("GetResourceInfo", { path: p.path, expandResource: p.expand }, o);
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     f.warnings = warnings;
     return f;
   }

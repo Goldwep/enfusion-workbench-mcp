@@ -6,6 +6,11 @@ import { isHandlerError, handlerErrorResponse, modeGateResponse } from "../workb
 
 const MUTATING_CLIPBOARD_ACTIONS = new Set(["paste", "pasteAtCursor", "cut", "duplicate"]);
 
+/** True for 1, "1", true and "true": Enforce JSON writes booleans as 1/0. */
+function truthy(v: unknown): boolean {
+  return v === true || v === 1 || v === "1" || v === "true";
+}
+
 export function registerWbClipboard(server: McpServer, client: WorkbenchClient): void {
   server.registerTool(
     "wb_clipboard",
@@ -38,7 +43,7 @@ export function registerWbClipboard(server: McpServer, client: WorkbenchClient):
         }
 
         if (action === "hasCopied") {
-          const hasCopied = result.result === true;
+          const hasCopied = truthy(result.result);
           return {
             content: [
               {

@@ -127,12 +127,29 @@ export function tokenize(text: string, diags: Diagnostic[] = []): Token[] {
   return out;
 }
 
+// Line breaks of the last text diag() saw (`\n`, or a `\r` not followed by
+// `\n`), so each diagnostic costs a binary search instead of a rescan from
+// byte 0: a file with many stray tokens stays linear, not quadratic.
+let breaksText: string | undefined;
+let breaks: number[] = [];
+
 function diag(text: string, offset: number, message: string): Diagnostic {
-  let line = 1;
-  for (let k = 0; k < offset; k++) {
-    if (text[k] === "\n" || (text[k] === "\r" && text[k + 1] !== "\n")) line++;
+  if (breaksText !== text) {
+    breaks = [];
+    for (let k = 0; k < text.length; k++) {
+      if (text[k] === "\n" || (text[k] === "\r" && text[k + 1] !== "\n")) breaks.push(k);
+    }
+    breaksText = text;
   }
-  return { offset, line, message };
+  // line = 1 + number of breaks before `offset`
+  let lo = 0;
+  let hi = breaks.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (breaks[mid] < offset) lo = mid + 1;
+    else hi = mid;
+  }
+  return { offset, line: lo + 1, message };
 }
 
 // ── Tree ─────────────────────────────────────────────────────────────────────
@@ -370,6 +387,12 @@ function bareSafe(v: string): boolean {
 }
 
 function formatItem(v: ScalarItem, quoted: boolean | undefined): string {
+  if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") {
+    throw new CstEditError(
+      "INVALID_ARGUMENT",
+      `value must be a string, number or boolean, got ${v === null ? "null" : typeof v}`,
+    );
+  }
   if (typeof v === "boolean") return quoted === true ? quote(v ? "1" : "0") : v ? "1" : "0";
   if (typeof v === "number") {
     if (!Number.isFinite(v))
@@ -400,18 +423,39 @@ function formatGuid(g: string): string {
   return `"{${m[1].toUpperCase()}}"`;
 }
 
+/** Throws INVALID_ARGUMENT unless `v` is undefined or a string (specs arrive untyped from tools). */
+function optString(v: unknown, what: string): void {
+  if (v !== undefined && typeof v !== "string") {
+    throw new CstEditError("INVALID_ARGUMENT", `${what} must be a string, got ${v === null ? "null" : typeof v}`);
+  }
+}
+
 function formatEntry(e: EntrySpec, indent: string, unit: string, eol: string): string {
+  if (typeof e !== "object" || e === null) {
+    throw new CstEditError("INVALID_ARGUMENT", "an entry must be an object");
+  }
   if ("object" in e) return formatObject(e.object, indent, unit, eol);
   if ("key" in e) {
-    if (!IDENT.test(e.key)) throw new CstEditError("INVALID_ARGUMENT", `not a key: ${e.key}`);
+    if (typeof e.key !== "string" || !IDENT.test(e.key))
+      throw new CstEditError("INVALID_ARGUMENT", `not a key: ${String(e.key)}`);
     return `${indent}${e.key} ${formatValues(e.value, () => e.quoted)}`;
   }
   return `${indent}${formatValues(e.value, () => e.quoted)}`;
 }
 
 function formatObject(o: ObjectSpec, indent: string, unit: string, eol: string): string {
-  if (!/^\$?[A-Za-z_][A-Za-z0-9_]*$/.test(o.key)) {
-    throw new CstEditError("INVALID_ARGUMENT", `not a header word: ${o.key}`);
+  if (typeof o !== "object" || o === null) {
+    throw new CstEditError("INVALID_ARGUMENT", "an object spec must be an object");
+  }
+  if (typeof o.key !== "string" || !/^\$?[A-Za-z_][A-Za-z0-9_]*$/.test(o.key)) {
+    throw new CstEditError("INVALID_ARGUMENT", `not a header word: ${String(o.key)}`);
+  }
+  optString(o.className, "className");
+  optString(o.name, "name");
+  optString(o.guid, "guid");
+  optString(o.base, "base");
+  if (o.entries !== undefined && !Array.isArray(o.entries)) {
+    throw new CstEditError("INVALID_ARGUMENT", "entries must be an array");
   }
   const head = [o.key];
   if (o.className !== undefined) {

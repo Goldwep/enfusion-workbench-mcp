@@ -49,6 +49,8 @@ import {
 } from "../manifest/vocabulary.js";
 import { PakVirtualFS } from "../pak/vfs.js";
 import { isPathInsideRoot, pinnedProjectRoot } from "../utils/path-guard.js";
+import { backUp, backupRel } from "../utils/backup.js";
+import { readMetaGuid } from "../project-index/meta-guid.js";
 
 // ── Vocabulary of the format (vanilla layouts, build 1.9.0.37) ───────────────
 
@@ -413,7 +415,19 @@ const blockOf = (obj: CstObject, key: string): CstObject | undefined =>
 
 const slotOf = (w: Widget): CstObject | undefined => blockOf(w.obj, "Slot");
 
-const slotClassOf = (w: Widget): string | undefined => slotOf(w)?.head[1]?.text;
+/** A Slot header holding class and GUID in one string, as layout_create writes it. */
+const SLOT_CLASS_IN_STRING = /^"([A-Za-z_][A-Za-z0-9_]*)\s+(\{[0-9A-Fa-f]{16}\})"$/;
+
+/**
+ * The slot class a Slot header names: the word after `Slot` (`Slot FrameWidgetSlot "{GUID}"`) or
+ * the class inside `"FrameWidgetSlot {GUID}"`; undefined when the header names none (`Slot "{GUID}"`).
+ */
+const slotClassOf = (w: Widget): string | undefined => {
+  const t = slotOf(w)?.head[1];
+  if (t?.kind === "word") return t.text;
+  if (t?.kind === "string") return SLOT_CLASS_IN_STRING.exec(t.text)?.[1];
+  return undefined;
+};
 
 const isWithin = (w: Widget, ancestor: Widget): boolean => {
   for (let c: Widget | null = w; c; c = c.parent) if (c === ancestor) return true;
@@ -522,6 +536,23 @@ function relativePath(raw: string, root: string | undefined, label: string): str
   }
 }
 
+/**
+ * A244: a `{GUID}path` names one resource; the path alone may reach a different project file.
+ * When the project file's .meta carries another GUID, a write is refused (config-edit.ts checkRefGuid).
+ */
+function checkRefGuid(raw: string, abs: string, rel: string): void {
+  const asked = /^\{([0-9A-Fa-f]{16})\}/.exec(raw.trim().replace(/^path:/, ""))?.[1].toUpperCase();
+  if (!asked) return;
+  const have = readMetaGuid(`${abs}.meta`);
+  if (have && have !== asked) {
+    throw new LayoutError(
+      "INVALID_ARGUMENT",
+      `path names {${asked}} but the project file ${rel} is {${have}} (its .meta)`,
+      "Nothing was written. Pass the project file's own GUID, or the path without a GUID to edit that file.",
+    );
+  }
+}
+
 function insideFile(root: string, rel: string, label: string): string {
   const abs = resolve(root, rel);
   if (!isPathInsideRoot(abs, root)) {
@@ -552,6 +583,7 @@ function loadCtx(a: LayoutEditArgs, config: Config, forWrite: boolean): Ctx {
     if (existsSync(abs) && statSync(abs).isFile()) {
       file = abs;
       buf = readFileSync(abs);
+      if (forWrite) checkRefGuid(a.path, abs, rel);
     }
   }
   if (!buf) {
@@ -973,7 +1005,10 @@ function copyFragment(
       else if (names.has(cur)) next = uniq(cur);
       if (next !== undefined) {
         if (top && newName !== undefined) names.add(newName);
-        edits.push({ s: tok.start, e: tok.end, t: tok.kind === "string" ? `"${next}"` : next });
+        // The caller's name is always written quoted (planDuplicate refused what a quoted string
+        // cannot hold); a made-unique name keeps the token's own form.
+        const quoted = tok.kind === "string" || (top && newName !== undefined);
+        edits.push({ s: tok.start, e: tok.end, t: quoted ? `"${next}"` : next });
         renamed.push(`${cur} -> ${next}`);
       }
     }
@@ -991,6 +1026,8 @@ function planDuplicate(ctx: Ctx, a: LayoutEditArgs): Plan {
   const w = findWidget(ctx.model, a.widget, "widget");
   if (!w.parent) throw bad("the root widget cannot be duplicated");
   const parent = w.parent;
+  if (a.name !== undefined && (a.name === "" || /["\r\n]/.test(a.name) || a.name.endsWith("\\")))
+    throw bad(`name must be non-empty with no quote, line break or trailing backslash: ${a.name}`);
   if (a.name !== undefined && namesIn(ctx.model).has(a.name))
     throw bad(`a widget named "${a.name}" exists already`);
   const at = a.index ?? w.index + 1;
@@ -1156,10 +1193,27 @@ function planConvert(ctx: Ctx, a: LayoutEditArgs): Plan {
   if (childSlot) {
     for (const kid of w.kids) {
       const s = slotOf(kid);
+      const tok = s?.head[1];
+      if (!s || !tok) continue;
       const cur = slotClassOf(kid);
-      if (!s || !cur || cur === childSlot) continue;
-      edits.push({ s: s.head[1].start, e: s.head[1].end, t: childSlot });
-      changed.push({ path: `widget ${kid.path}.Slot.class`, before: cur, after: childSlot });
+      if (cur === childSlot) continue;
+      if (cur === undefined) {
+        // `Slot "{GUID}"`: the class goes in front of the GUID, which stays. Any other header
+        // shape is left alone.
+        if (tok.kind !== "string" || !GUID_TOKEN.test(tok.text)) continue;
+        edits.push({ s: tok.start, e: tok.start, t: `${childSlot} ` });
+      } else if (tok.kind === "string") {
+        // `Slot "FrameWidgetSlot {GUID}"`: swap the class inside the string, keep the GUID.
+        const m = SLOT_CLASS_IN_STRING.exec(tok.text) as RegExpExecArray;
+        edits.push({ s: tok.start, e: tok.end, t: `"${childSlot} ${m[2]}"` });
+      } else {
+        edits.push({ s: tok.start, e: tok.end, t: childSlot });
+      }
+      changed.push({
+        path: `widget ${kid.path}.Slot.class`,
+        before: cur ?? null,
+        after: childSlot,
+      });
       const keep = SLOT_KEYS[childSlot];
       for (const c of s.children) {
         if (c.kind !== "scalar" || !keep || keep.includes(c.key)) continue;
@@ -1590,15 +1644,28 @@ function commitNew(
     };
   }
   mkdirSync(dirname(abs), { recursive: true });
+  // A077: the file replaced is kept as its first free numbered backup, as the other offline writers.
+  const backup = exists
+    ? backUp(abs, (m) => {
+        throw bad(`${m}; nothing was written`);
+      })
+    : undefined;
   writeFileAtomic(abs, bytes);
   const verified = sha256(readFileSync(abs)) === base.sha256;
+  const backupName = backup ? backupRel(toRel, abs, backup) : undefined;
   return {
     ok: true,
     action: a.action,
     target: `path:${ctx.rel}`,
     changed,
-    readback: { dryRun: false, written: true, verified, ...base },
-    next,
+    readback: {
+      dryRun: false,
+      written: true,
+      verified,
+      ...base,
+      ...(backupName ? { backup: backupName } : {}),
+    },
+    next: backupName ? `${next} The replaced file is kept as ${backupName}.`.trim() : next,
     warnings: w,
   };
 }

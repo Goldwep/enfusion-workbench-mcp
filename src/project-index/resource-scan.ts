@@ -58,9 +58,43 @@ const SCANNABLE_EXTENSIONS = new Set<string>([
   ".afm",
 ]);
 
-/** True when the index parses this path as Enfusion text (and reads its refs). */
+/**
+ * A115: text files the legacy parser cannot read whole (multi-root world
+ * layers, scripts, behaviour trees, animation graphs) but that reference
+ * resources. Their `{GUID}path` strings are read by a regex sweep, so a
+ * prefab placed only in a layer, or named only in a script, is not reported
+ * as unused. A reference written without its `{GUID}` (a bare path in a
+ * script) is still not seen.
+ */
+const REF_SWEEP_EXTENSIONS = new Set<string>([
+  ".layer",
+  ".c",
+  ".bt",
+  ".ct",
+  ".agr",
+  ".agf",
+  ".asi",
+]);
+
+/** A `{GUID}path` reference with a path: bare braced ids (component ids) are not refs. */
+const SWEEP_REF_RE = /\{[0-9A-Fa-f]{16}\}[A-Za-z0-9_$.-][^"'\s<>|]*/g;
+
+/**
+ * Prefix on a swept file's `files.hash`. Bump it when the sweep changes so
+ * an existing index re-reads those files instead of skipping them as unchanged.
+ */
+const SWEEP_SIG_TAG = "sweep1;";
+
+/** A120: largest file handed to the legacy parser (about 22 bytes of heap per input byte). */
+const MAX_PARSE_BYTES = 8 * 1024 * 1024;
+
+/** A120: largest file read at all; between the two limits refs come from the regex sweep. */
+const MAX_READ_BYTES = 128 * 1024 * 1024;
+
+/** True when the index reads references from this path (parsed as Enfusion text, or swept). */
 export function isParsedTextPath(path: string): boolean {
-  return SCANNABLE_EXTENSIONS.has(extname(path).toLowerCase());
+  const ext = extname(path).toLowerCase();
+  return SCANNABLE_EXTENSIONS.has(ext) || REF_SWEEP_EXTENSIONS.has(ext);
 }
 
 /** Directories never recursed into during a project scan. */
@@ -135,7 +169,9 @@ export function scanProject(
      */
     projectId: string;
     /**
-     * Called once per successfully-parsed text file, regardless of GUID.
+     * Called once per successfully-parsed text file, regardless of GUID,
+     * and once per swept file (REF_SWEEP_EXTENSIONS, or a text file over
+     * MAX_PARSE_BYTES) with a stand-in node holding its `{GUID}path` values.
      * Lets the crawler hook the ref-scanner without double-walking the tree.
      */
     onParsed?: (filePath: string, root: EnfusionNode) => void;
@@ -217,6 +253,12 @@ export function scanProject(
     // The sidecar's stats ride in `hash`, so a .meta-only edit re-reads the file.
     const metaAbs = `${absPath}.meta`;
     const metaSig = cand.hasMeta ? statSignature(metaAbs) : null;
+    const ext = extname(absPath).toLowerCase();
+    const isSweep = REF_SWEEP_EXTENSIONS.has(ext);
+    // A115: a swept file's stored signature carries SWEEP_SIG_TAG, so a row
+    // written before the sweep existed (schema v4 indexed .c/.bt/.layer files
+    // with a sidecar but read no refs) no longer matches and is re-read once.
+    const fileSig = isSweep ? `${SWEEP_SIG_TAG}${metaSig ?? ""}` : metaSig;
 
     const existing = selectFile.get(projectId, relPath) as
       | { mtime: number; size: number; hash: string | null }
@@ -225,18 +267,25 @@ export function scanProject(
       existing &&
       existing.mtime === mtime &&
       existing.size === size &&
-      (existing.hash ?? null) === metaSig
+      (existing.hash ?? null) === fileSig
     ) {
       result.filesSkipped += 1;
       logger.debug(`skip unchanged: ${relPath}`);
       continue;
     }
 
-    const isGproj = extname(absPath).toLowerCase() === ".gproj";
-    const isText = isParsedTextPath(absPath);
+    const isGproj = ext === ".gproj";
+    const isText = SCANNABLE_EXTENSIONS.has(ext);
 
     let root: EnfusionNode | null = null;
-    if (isText) {
+    // The tree the ref-scanner reads: the parsed root, or a swept stand-in.
+    let refRoot: EnfusionNode | null = null;
+    if ((isText || isSweep) && size > MAX_READ_BYTES) {
+      result.errors.push({
+        path: relPath,
+        reason: `not read: ${size} bytes is over the ${MAX_READ_BYTES}-byte limit, so its references are not indexed`,
+      });
+    } else if (isText || isSweep) {
       let content: string;
       try {
         content = readFileSync(absPath, "utf-8");
@@ -248,12 +297,22 @@ export function scanProject(
         });
         continue;
       }
-      try {
-        root = parse(content);
-      } catch (e) {
-        const parseError = e instanceof Error ? e.message : String(e);
-        logger.debug(`parse failed for ${relPath}: ${parseError}`);
-        result.errors.push({ path: relPath, reason: `parse failed: ${parseError}` });
+      if (isText && size <= MAX_PARSE_BYTES) {
+        try {
+          root = parse(content);
+        } catch (e) {
+          const parseError = e instanceof Error ? e.message : String(e);
+          logger.debug(`parse failed for ${relPath}: ${parseError}`);
+          result.errors.push({ path: relPath, reason: `parse failed: ${parseError}` });
+        }
+        refRoot = root;
+      } else {
+        if (isText)
+          result.errors.push({
+            path: relPath,
+            reason: `not parsed: ${size} bytes is over the ${MAX_PARSE_BYTES}-byte parse limit; its {GUID}path references were read by a text sweep`,
+          });
+        refRoot = sweepRefs(content, ext);
       }
     }
 
@@ -306,7 +365,7 @@ export function scanProject(
         path: relPath,
         mtime,
         size,
-        hash: metaSig,
+        hash: fileSig,
         source,
         last_indexed: now,
       });
@@ -322,9 +381,9 @@ export function scanProject(
 
     // Notify caller of successful parse (independent of GUID validity).
     // Used by the crawler to drive the ref-scanner without a second walk.
-    if (root && options?.onParsed) {
+    if (refRoot && options?.onParsed) {
       try {
-        options.onParsed(relPath, root);
+        options.onParsed(relPath, refRoot);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         logger.debug(`onParsed callback failed for ${relPath}: ${msg}`);
@@ -415,8 +474,8 @@ function dropVanished(
 }
 
 /**
- * Iterate every resource candidate under `root`: Enfusion text files we
- * parse, plus any other file that has a `.meta` sidecar. Sidecars themselves
+ * Iterate every resource candidate under `root`: files we read references
+ * from (parsed or swept), plus any other file that has a `.meta` sidecar. Sidecars themselves
  * are not candidates. Skips node_modules / .git / dist / .emcp. Directories
  * readdir fails on are recorded in `state.unreadableDirs`.
  */
@@ -440,11 +499,25 @@ function* walk(root: string, state: WalkState, dir: string = root): Generator<Ca
       const lower = entry.name.toLowerCase();
       if (lower.endsWith(".meta")) continue;
       const hasMeta = fileNames.has(`${lower}.meta`);
-      if (hasMeta || SCANNABLE_EXTENSIONS.has(extname(lower))) {
+      if (hasMeta || isParsedTextPath(lower)) {
         yield { absPath: full, hasMeta };
       }
     }
   }
+}
+
+/**
+ * A stand-in tree for a file the parser does not read: one node whose values
+ * are the file's `{GUID}path` strings, which the ref-scanner records as
+ * `value` refs (context = the extension).
+ */
+function sweepRefs(content: string, ext: string): EnfusionNode {
+  return {
+    type: ext,
+    properties: [],
+    values: [...new Set(content.match(SWEEP_REF_RE) ?? [])],
+    children: [],
+  };
 }
 
 /** `mtime:size` of a file, or null when it cannot be stat'd. */

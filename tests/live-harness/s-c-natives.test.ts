@@ -2016,7 +2016,7 @@ describe("helpers", () => {
 
   it("the U4 edit adds the marker to every Ping message and refuses another file", () => {
     const edited = editPingSource(PING_BUNDLE.toString("utf-8"), "[S-C U4 x]");
-    expect(edited.split("[S-C U4 x]").length - 1).toBe(3);
+    expect(edited.split("[S-C U4 x]").length - 1).toBe(4);
     expect(() => editPingSource("class Other {}", "[m]")).toThrow(/not the shipped handler/);
   });
 

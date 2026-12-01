@@ -9,6 +9,59 @@ import { resolveGameDataPath } from "../utils/game-paths.js";
 import { listDirectory, getFileType, formatSize } from "../utils/dir-listing.js";
 import { logger } from "../utils/logger.js";
 
+/**
+ * Build a file-name filter from the `pattern` argument. A bare extension
+ * ('et', '.et') or '*.ext' matches by extension; any other form with '*' or
+ * '?' is a glob on the whole file name. Matching ignores case.
+ */
+export function fileNameFilter(pattern: string): (name: string) => boolean {
+  const p = pattern.trim();
+  if (!/[*?]/.test(p) || /^\*\.[^*?]+$/.test(p)) {
+    const want = (p.startsWith("*") ? p.slice(1) : p).replace(/^\.?/, ".").toLowerCase();
+    return (name) => extname(name).toLowerCase() === want;
+  }
+  const rx = new RegExp(
+    "^" +
+      p
+        .split("")
+        .map((c) => (c === "*" ? ".*" : c === "?" ? "." : c.replace(/[.+^${}()|[\]\\]/g, "\\$&")))
+        .join("") +
+      "$",
+    "i",
+  );
+  return (name) => rx.test(name);
+}
+
+/**
+ * Resolve a virtual directory in the pak VFS ignoring case. The paks hold
+ * folders that differ only by case ('UI' and 'ui'); the engine treats them as
+ * one, so every matching spelling is returned and the caller merges them.
+ */
+export function resolvePakDirs(
+  vfs: Pick<PakVirtualFS, "listDir">,
+  virtualPath: string,
+): string[] {
+  const parts = virtualPath
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((s) => s !== "" && s !== ".");
+  let current = [""];
+  for (const part of parts) {
+    const want = part.toLowerCase();
+    const next: string[] = [];
+    for (const dir of current) {
+      for (const e of vfs.listDir(dir)) {
+        if (e.isDirectory && e.name.toLowerCase() === want) {
+          next.push(dir ? `${dir}/${e.name}` : e.name);
+        }
+      }
+    }
+    if (next.length === 0) return [];
+    current = next;
+  }
+  return current;
+}
+
 export function registerGameBrowse(server: McpServer, config: Config): void {
   server.registerTool(
     "game_browse",
@@ -27,7 +80,9 @@ export function registerGameBrowse(server: McpServer, config: Config): void {
         pattern: z
           .string()
           .optional()
-          .describe("File extension filter (e.g., '*.et', '*.xob', '*.c')"),
+          .describe(
+            "File filter: an extension ('*.et', '.et' or 'et') or a file-name glob with * and ? ('SCR_*.c'). Case is ignored.",
+          ),
       },
     },
     async ({ path: subPath, pattern }) => {
@@ -47,33 +102,50 @@ export function registerGameBrowse(server: McpServer, config: Config): void {
       try {
         const targetPath = subPath ? validateProjectPath(basePath, subPath) : basePath;
 
-        const entries = existsSync(targetPath) ? listDirectory(targetPath, pattern) : [];
+        const keep = pattern ? fileNameFilter(pattern) : null;
+        const looseExists = existsSync(targetPath);
+        const entries = (looseExists ? listDirectory(targetPath) : []).filter(
+          (e) => e.isDirectory || !keep || keep(e.name),
+        );
+        let pakFound = false;
 
-        // Merge entries from .pak archives
+        // Merge entries from .pak archives. Directory names are matched
+        // ignoring case and every spelling of a split folder is merged.
         try {
           const pakVfs = PakVirtualFS.get(config.gamePath);
           if (pakVfs) {
-            const virtualPath = subPath || "";
-            const pakEntries = pakVfs.listDir(virtualPath);
+            const pakDirs = resolvePakDirs(pakVfs, subPath || "");
+            pakFound = pakDirs.length > 0;
             const existing = new Set(entries.map((e) => e.name.toLowerCase()));
 
-            for (const pe of pakEntries) {
-              if (existing.has(pe.name.toLowerCase())) continue;
-              if (pattern && !pe.isDirectory) {
-                const ext = extname(pe.name).toLowerCase();
-                const patternExt = pattern.startsWith("*") ? pattern.slice(1) : pattern;
-                if (ext !== patternExt.toLowerCase()) continue;
+            for (const dir of pakDirs) {
+              for (const pe of pakVfs.listDir(dir)) {
+                if (existing.has(pe.name.toLowerCase())) continue;
+                if (keep && !pe.isDirectory && !keep(pe.name)) continue;
+                existing.add(pe.name.toLowerCase());
+                entries.push({
+                  name: pe.name,
+                  isDirectory: pe.isDirectory,
+                  size: pe.size,
+                  type: pe.isDirectory ? "" : getFileType(pe.name),
+                });
               }
-              entries.push({
-                name: pe.name,
-                isDirectory: pe.isDirectory,
-                size: pe.size,
-                type: pe.isDirectory ? "" : getFileType(pe.name),
-              });
             }
           }
         } catch (e) {
           logger.debug(`PAK VFS unavailable for game_browse: ${e}`);
+        }
+
+        if (subPath && !looseExists && !pakFound) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Directory not found in the game data: ${subPath}. Browse its parent (or the root) to see the folder names.`,
+              },
+            ],
+            isError: true,
+          };
         }
 
         // Re-sort after merging

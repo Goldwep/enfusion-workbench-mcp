@@ -51,6 +51,13 @@ export function moduleAllowsRead(module: ModuleId): boolean {
   return !READ_REFUSED_MODULES.includes(module);
 }
 
+/**
+ * How a core tool's hint names undo: wb_undo_redo is in the extended toolset, so the core route
+ * (the allow-listed World Editor Edit > Undo through wb_module action) comes first (A299).
+ */
+export const UNDO_ROUTE =
+  'wb_module action module WorldEditor menuPath ["Edit","Undo"] confirm: true (or wb_undo_redo undo, extended toolset)';
+
 // Error codes: code -> default `next` text.
 
 export const ERROR_CODES = {
@@ -60,7 +67,8 @@ export const ERROR_CODES = {
   ABSOLUTE_PATH:
     "Use a project-relative resource path (no drive, root, filesystem prefix or '..').",
   PATH_NOT_FOUND: "Check the path against the sibling names listed.",
-  MODAL_OPEN: "A modal dialog is open; nothing was sent; ask the owner.",
+  MODAL_OPEN:
+    "A modal dialog is blocking Workbench; a call sent while it is open is reset with no answer. Ask the owner to close it.",
   LOST: "The call was lost in a queue reset; read back the state before any retry.",
   INVALID_ARGUMENT: "Fix the argument named in the message.",
   WEDGED:
@@ -90,7 +98,7 @@ export const ERROR_CODES = {
     "The layer or folder still holds entities or child items; move them out, or delete with withContents: true and confirm: true.",
   // Waves W2 and W3 offline tools (phase5-w2-spec.md section 1, phase5-w3-spec.md section 1; DEC-065).
   META_NOT_FOUND:
-    "No .meta sits beside the resource. Register a new resource through Workbench (wb_resources register); this tool never creates a meta.",
+    "No .meta sits beside the resource. Register a new resource through Workbench (wb_resources register, extended toolset); this tool never creates a meta.",
   UNSUPPORTED_TYPE:
     "The file is not a meta this writer can reproduce byte for byte; edit it in Workbench (wb_meta).",
   READ_ONLY_SOURCE: "The meta is game data (read only): copy the resource into the project first.",
@@ -185,13 +193,15 @@ export class VocabularyError extends Error {
 export type Target = { kind: "path"; path: string } | { kind: "open"; module: "WorldEditor" };
 
 const DRIVE = /^[A-Za-z]:/;
-const FS_PREFIX = /^\$[A-Za-z0-9_]*:/;
+/** `$<addon id>:`; an addon id may hold a hyphen, dot or blank (A143), so anything but `:`, `\` or `/`. */
+const FS_PREFIX = /^\$([^:\\/]+):/;
 /** Any scheme-like prefix (`file:`, `http:`, `file:///`); two chars minimum so `C:` stays a drive. */
 const URL_SCHEME = /^[A-Za-z][A-Za-z0-9+.-]+:/;
 
 /**
  * Checks a project-relative resource path. Absolute forms (drive, leading slash or backslash,
- * UNC, `$prefix:` filesystem roots, URLs) and any `..` segment throw ABSOLUTE_PATH.
+ * UNC, `$prefix:` filesystem roots, URLs) and any `..` segment throw ABSOLUTE_PATH; a colon
+ * anywhere else (an NTFS alternate stream) throws INVALID_ARGUMENT.
  * Returns the path with backslashes turned into forward slashes.
  */
 export function checkRelativePath(raw: string): string {
@@ -203,6 +213,8 @@ export function checkRelativePath(raw: string): string {
     p.startsWith("/") ||
     p.startsWith("\\") ||
     FS_PREFIX.test(p) ||
+    // Any other `$` start is a filesystem-root form too (`$:x`, `$Mod/...`): never project-relative.
+    p.startsWith("$") ||
     URL_SCHEME.test(p)
   ) {
     throw new VocabularyError("ABSOLUTE_PATH", `absolute path refused: ${p}`);
@@ -210,6 +222,11 @@ export function checkRelativePath(raw: string): string {
   const norm = p.replace(/\\/g, "/");
   if (norm.split("/").some((seg) => seg === "..")) {
     throw new VocabularyError("ABSOLUTE_PATH", `'..' refused in path: ${p}`);
+  }
+  // A colon past the start names an NTFS alternate data stream (`b.conf:x.conf`):
+  // writing one creates the base file empty even when the write then fails.
+  if (norm.includes(":")) {
+    throw new VocabularyError("INVALID_ARGUMENT", `':' refused in resource path: ${p}`);
   }
   return norm;
 }

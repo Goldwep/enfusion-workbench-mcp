@@ -554,10 +554,10 @@ describe("runView refusals and failures", () => {
     expect(!r.ok && r.next).not.toContain("never retried");
   });
 
-  it("maps any other client error to UNREACHABLE", async () => {
+  it("maps a client timeout to BUSY", async () => {
     const { client } = fakeClient(() => new WorkbenchError("no answer", "TIMEOUT"));
     const res = await runView(client, { action: "camera" });
-    expect(!res.ok && res.code).toBe("UNREACHABLE");
+    expect(!res.ok && res.code).toBe("BUSY");
   });
 });
 

@@ -3,15 +3,17 @@
  * transform (`transformDuplicate` in src/tools/game-duplicate.ts), the edits the tool makes to a
  * vanilla `.et` or `.conf` before it writes the copy into the project.
  *
- * The tool reads the source as UTF-8 text (PakVirtualFS.readTextFile or readTextFileBounded) and
- * writes the result as UTF-8, so each check here goes the same way: decode, transform, encode, and
- * compare bytes with the file in the pak.
+ * The tool reads the source as bytes, decodes them (decodeSource: UTF-16LE with a BOM, UTF-8 when
+ * the bytes round-trip, else latin-1) and writes the result back in the source's encoding
+ * (encodeDuplicate). Every vanilla text file decodes as UTF-8 (asserted below), so each check here
+ * goes the UTF-8 way: decode, transform, encode, and compare bytes with the file in the pak.
  *
  *   - identity: no ancestry, the ID the file already holds: the copy is the file byte for byte;
  *   - rename: a new ID: only the 16 ID digits differ;
  *   - injection: an ancestor component the file lacks: the copy is the file with one block
  *     inserted, every original byte kept in order;
- *   - flatten: only the parent reference of the class line goes.
+ *   - flatten: only the parent reference of the class line goes, unless an inherited component
+ *     would lose its body with it (flattenLoss), in which case the reference stays.
  *
  * The corpus is every vanilla `.et` and `.conf` in the installed game's paks (openVanillaCorpus,
  * as the other round-trip and corpus tests read it); injection and flatten are measured on the
@@ -158,6 +160,24 @@ describe("transformDuplicate on fixtures", () => {
   });
 
   it("with flatten, removes only the parent reference of the class line", () => {
+    const levels = chainOver("Prefabs/Test/Leaf.et", LEAF);
+    const injectedOnly = transformDuplicate(LEAF, {
+      levels,
+      flatten: false,
+      newEntityId: "56B2B4793051E7C9",
+    }).content;
+    const r = transformDuplicate(LEAF, { levels, flatten: true, newEntityId: "56B2B4793051E7C9" });
+    expect(r.flattenLoss).toEqual([]);
+    expect(r.content.startsWith("GenericEntity {")).toBe(true);
+    expect(r.content).toBe(
+      injectedOnly.replace(
+        'GenericEntity : "{1111111111111111}Prefabs/Test/Base.et" {',
+        "GenericEntity {",
+      ),
+    );
+  });
+
+  it("with flatten, keeps the parent reference when a component the ancestor declares is overridden", () => {
     const leaf = LEAF.replace("RigidBody", INJECTED_TYPE).replace(
       "2222222222222222",
       INJECTED_GUID,
@@ -167,9 +187,8 @@ describe("transformDuplicate on fixtures", () => {
       flatten: true,
       newEntityId: "56B2B4793051E7C9",
     });
-    expect(r.content).toBe(
-      leaf.replace('GenericEntity : "{1111111111111111}Prefabs/Test/Base.et" {', "GenericEntity {"),
-    );
+    expect(r.flattenLoss.some((l) => l.includes(`${INJECTED_TYPE} {${INJECTED_GUID}}`))).toBe(true);
+    expect(r.content).toBe(leaf);
   });
 });
 

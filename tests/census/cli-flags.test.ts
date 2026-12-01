@@ -118,12 +118,14 @@ const FILE_CLASS: Record<string, FileClass> = {
     role: "workbench",
     note: "wb_cli_run argv builder (planFor) and the prepare-only pack and publish forms (prepareFor)",
   },
-  "src/tools/wb-build-data.ts": { role: "workbench", note: "wb_build_data argv builder" },
+  "src/tools/wb-build-data.ts": {
+    role: "workbench",
+    note: "wb_build_data argv builder; mod build reuses this argv through executeBuildData",
+  },
   "src/tools/wb-validate-scripts.ts": {
     role: "workbench",
     note: "headless -validate allow-list (ALLOWED_FLAGS) and argv builder (buildValidateArgs), used by wb_cli_run buildScripts",
   },
-  "src/tools/mod.ts": { role: "workbench", note: "mod build argv (-buildData)" },
   "src/workbench/client.ts": { role: "workbench", note: "launchWorkbench argv (-gproj)" },
   "scripts/live/launch.ts": { role: "workbench", note: "live harness launch plan" },
   "scripts/live/s-a-headless.ts": {
@@ -228,7 +230,6 @@ const SPAWN_SITES: Record<string, string> = {
   "src/refactor/byte-edit.ts": "git",
   "src/server-mgmt/launch.ts": "tasklist or similar process probe",
   "src/server-mgmt/stop.ts": "taskkill",
-  "src/tools/mod.ts": "Workbench (-buildData)",
   "src/tools/server-launch.ts": "ArmaReforgerServer.exe (argv from src/server-mgmt/launch.ts)",
   "src/workbench/cli-runner.ts": "Workbench (argv from the wb-* tool builders), taskkill, tasklist",
   "src/workbench/client.ts": "Workbench (-gproj)",
@@ -515,7 +516,6 @@ ${fullTable()}`,
     expect(by("src/tools/wb-validate-scripts.ts")).toContain("validate");
     expect(by("src/tools/wb-cli-run.ts")).toContain("wbmodule");
     expect(by("src/tools/wb-build-data.ts")).toContain("builddata");
-    expect(by("src/tools/mod.ts")).toContain("filterpath");
     expect(by("scripts/live/launch.ts")).toContain("forcesettings");
     expect(by("src/server-mgmt/launch.ts")).toContain("config");
   });

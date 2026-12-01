@@ -53,18 +53,103 @@ async function wbCall(
   return res;
 }
 
-/** Delete all entities in the placed list (best-effort cleanup on failure). */
-async function cleanupEntities(client: WorkbenchClient, placed: string[]): Promise<string[]> {
+/**
+ * Create an entity and record what stands in the world:
+ *  - ok answer: the requested name goes to `placed`;
+ *  - error answer with `created` (the rename failed after the entity was placed):
+ *    the entity's actual name goes to `placed` so cleanup removes it, then throw;
+ *  - a thrown call (lost, timed out, refused): whether the entity exists is unknown,
+ *    so the requested name goes to `uncertain` (never deleted by name: the name may
+ *    belong to an entity that stood before this run).
+ */
+async function wbCreate(
+  client: WorkbenchClient,
+  params: { prefab: string; name: string; position?: string },
+  placed: string[],
+  uncertain: string[],
+): Promise<void> {
+  let res: Record<string, unknown>;
+  try {
+    res = await client.call<Record<string, unknown>>("EMCP_WB_CreateEntity", {
+      prefab: params.prefab,
+      name: params.name,
+      position: params.position,
+    });
+  } catch (e) {
+    uncertain.push(params.name);
+    throw e;
+  }
+  if (isHandlerError(res)) {
+    if (
+      (res.created === true || res.created === 1) &&
+      typeof res.entityName === "string" &&
+      res.entityName !== ""
+    ) {
+      placed.push(res.entityName);
+    }
+    throw new Error(`EMCP_WB_CreateEntity failed: ${handlerErrorMessage(res)}`);
+  }
+  placed.push(params.name);
+}
+
+/**
+ * Delete the placed entities, children first (best-effort cleanup on failure).
+ * Only a delete answered ok counts as cleaned; no auto-launch, so a crashed
+ * Workbench is not replaced by a fresh instance that answers "not found".
+ */
+async function cleanupEntities(
+  client: WorkbenchClient,
+  placed: string[],
+): Promise<{ cleaned: string[]; failed: string[] }> {
   const cleaned: string[] = [];
-  for (const entityName of placed) {
+  const failed: string[] = [];
+  for (const entityName of [...placed].reverse()) {
     try {
-      await client.call("EMCP_WB_DeleteEntity", { name: entityName });
-      cleaned.push(entityName);
-    } catch {
-      /* Entity might not exist */
+      const res = await client.call<Record<string, unknown>>(
+        "EMCP_WB_DeleteEntity",
+        { name: entityName },
+        { skipAutoLaunch: true },
+      );
+      if (isHandlerError(res)) {
+        failed.push(`${entityName} (${handlerErrorMessage(res)})`);
+      } else {
+        cleaned.push(entityName);
+      }
+    } catch (e) {
+      failed.push(`${entityName} (${e instanceof Error ? e.message : String(e)})`);
     }
   }
-  return cleaned;
+  return { cleaned, failed };
+}
+
+/** Cleanup summary lines for a failed placement. */
+function cleanupLines(result: { cleaned: string[]; failed: string[] }, uncertain: string[]): string[] {
+  const out: string[] = [];
+  if (result.cleaned.length > 0) {
+    out.push(`Cleaned up ${result.cleaned.length} entities: ${result.cleaned.join(", ")}`);
+  }
+  if (result.failed.length > 0) {
+    out.push(`Not deleted, may still be in the world: ${result.failed.join(", ")}`);
+  }
+  if (uncertain.length > 0) {
+    out.push(
+      `May stand in the world (the create call's outcome is unknown; check with wb_entity_list before retrying): ${uncertain.join(", ")}`,
+    );
+  }
+  if (out.length === 0) out.push("No entities needed cleanup.");
+  return out;
+}
+
+/**
+ * Parse a position the way the handler's ParseVectorString does: commas become
+ * blanks, then exactly three numbers.
+ */
+function parsePosition(position: string): [number, number, number] | null {
+  const parts = position.replace(/,/g, " ").split(" ").filter((s) => s !== "");
+  if (parts.length !== 3) return null;
+  const nums = parts.map(Number);
+  if (!nums.every((n) => Number.isFinite(n))) return null;
+  return nums as [number, number, number];
 }
 
 /** Set a component property via WB API. Collects warnings for properties that can't be set. */
@@ -106,6 +191,7 @@ async function resolvePosition(
   const camRes = await client.call<{ status: string; position?: string; message?: string }>(
     "EMCP_WB_GetCameraPos",
     {},
+    { access: "read" },
   );
   if (camRes.status === "ok" && camRes.position) {
     return { position: camRes.position };
@@ -164,7 +250,7 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
           .string()
           .optional()
           .describe(
-            "World position as 'x y z' (e.g. '1234 0 5678'). Omit to place at the current camera position.",
+            "World position as 'x y z' or 'x, y, z' (e.g. '1234 0 5678'). Omit to place at the current camera position.",
           ),
 
         // --- (objective) params ---
@@ -287,30 +373,27 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
           slotAI: `${taskName}_SlotAI`,
         };
         const placed: string[] = [];
+        const uncertain: string[] = [];
         const propWarnings: string[] = [];
 
         const posResult = await resolvePosition(client, position, "scenario_create");
         if ("error" in posResult) {
-          return { content: [{ type: "text" as const, text: posResult.error }] };
+          return { content: [{ type: "text" as const, text: posResult.error }], isError: true };
         }
         const resolvedPosition = posResult.position;
 
         try {
           // 1. Place Area at position
-          await wbCall(client, "EMCP_WB_CreateEntity", {
-            prefab: AREA_PREFAB,
-            name: names.area,
-            position: resolvedPosition,
-          });
-          placed.push(names.area);
+          await wbCreate(
+            client,
+            { prefab: AREA_PREFAB, name: names.area, position: resolvedPosition },
+            placed,
+            uncertain,
+          );
 
           // 2-5. Place children at world origin, reparent with transformChildToParentSpace=false
           // so their local coords stay 0 0 0 (at parent's origin).
-          await wbCall(client, "EMCP_WB_CreateEntity", {
-            prefab: p.layerTask,
-            name: names.layerTask,
-          });
-          placed.push(names.layerTask);
+          await wbCreate(client, { prefab: p.layerTask, name: names.layerTask }, placed, uncertain);
           await wbCall(client, "EMCP_WB_ModifyEntity", {
             action: "reparent",
             name: names.layerTask,
@@ -319,30 +402,21 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
 
           // SlotKill/SlotClearArea/SlotDestroy must be a DIRECT child of LayerTask (not inside Layer_AI).
           // GetSlotTask() only searches direct children of LayerTask for SCR_ScenarioFrameworkSlotTask.
-          await wbCall(client, "EMCP_WB_CreateEntity", { prefab: p.slot, name: names.slot });
-          placed.push(names.slot);
+          await wbCreate(client, { prefab: p.slot, name: names.slot }, placed, uncertain);
           await wbCall(client, "EMCP_WB_ModifyEntity", {
             action: "reparent",
             name: names.slot,
             value: names.layerTask,
           });
 
-          await wbCall(client, "EMCP_WB_CreateEntity", {
-            prefab: LAYER_PREFAB,
-            name: names.layerAI,
-          });
-          placed.push(names.layerAI);
+          await wbCreate(client, { prefab: LAYER_PREFAB, name: names.layerAI }, placed, uncertain);
           await wbCall(client, "EMCP_WB_ModifyEntity", {
             action: "reparent",
             name: names.layerAI,
             value: names.layerTask,
           });
 
-          await wbCall(client, "EMCP_WB_CreateEntity", {
-            prefab: SLOT_AI_PREFAB,
-            name: names.slotAI,
-          });
-          placed.push(names.slotAI);
+          await wbCreate(client, { prefab: SLOT_AI_PREFAB, name: names.slotAI }, placed, uncertain);
           await wbCall(client, "EMCP_WB_ModifyEntity", {
             action: "reparent",
             name: names.slotAI,
@@ -479,9 +553,7 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
                     "**scenario_create (objective) failed**",
                     `Error: ${msg}`,
                     "",
-                    cleaned.length > 0
-                      ? `Cleaned up ${cleaned.length} entities: ${cleaned.join(", ")}`
-                      : "No entities needed cleanup.",
+                    ...cleanupLines(cleaned, uncertain),
                   ].join("\n") + formatConnectionStatus(client),
               },
             ],
@@ -511,19 +583,29 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
         }
 
         const placed: string[] = [];
+        const uncertain: string[] = [];
         const propWarnings: string[] = [];
 
         const posResult = await resolvePosition(client, position, "scenario_create");
         if ("error" in posResult) {
-          return { content: [{ type: "text" as const, text: posResult.error }] };
+          return { content: [{ type: "text" as const, text: posResult.error }], isError: true };
         }
         const resolvedPosition = posResult.position;
 
-        // Parse position for patrol offsets
-        const posParts = resolvedPosition.trim().split(/\s+/);
-        const px = parseFloat(posParts[0] ?? "0");
-        const py = parseFloat(posParts[1] ?? "0");
-        const pz = parseFloat(posParts[2] ?? "0");
+        // Parse position for patrol offsets (refuse before anything is placed)
+        const parsedPos = parsePosition(resolvedPosition);
+        if (!parsedPos) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `**scenario_create (base) failed**\nInvalid position '${resolvedPosition}': expected three numbers as 'x y z' or 'x, y, z'. Nothing was placed.`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        const [px, py, pz] = parsedPos;
 
         const names = {
           base: `${baseName}_Base`,
@@ -532,12 +614,12 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
 
         try {
           // 1. Place base entity
-          await wbCall(client, "EMCP_WB_CreateEntity", {
-            prefab: CONFLICT_BASE_PREFAB,
-            name: names.base,
-            position: resolvedPosition,
-          });
-          placed.push(names.base);
+          await wbCreate(
+            client,
+            { prefab: CONFLICT_BASE_PREFAB, name: names.base, position: resolvedPosition },
+            placed,
+            uncertain,
+          );
 
           // 2. Wire base properties
           await setEntityProp(
@@ -596,12 +678,12 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
             const [ox, oz] = PATROL_OFFSETS[i]!;
             const patrolPos = `${px + ox} ${py} ${pz + oz}`;
             const patrolName = `${baseName}_Patrol_${i + 1}`;
-            await wbCall(client, "EMCP_WB_CreateEntity", {
-              prefab: patrolPrefab,
-              name: patrolName,
-              position: patrolPos,
-            });
-            placed.push(patrolName);
+            await wbCreate(
+              client,
+              { prefab: patrolPrefab, name: patrolName, position: patrolPos },
+              placed,
+              uncertain,
+            );
             patrolNames.push(patrolName);
             if (needsFactionProp) {
               await setEntityProp(
@@ -615,12 +697,12 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
           }
 
           // 4. Place spawn point
-          await wbCall(client, "EMCP_WB_CreateEntity", {
-            prefab: CONFLICT_SPAWN_PREFAB,
-            name: names.spawnPoint,
-            position: resolvedPosition,
-          });
-          placed.push(names.spawnPoint);
+          await wbCreate(
+            client,
+            { prefab: CONFLICT_SPAWN_PREFAB, name: names.spawnPoint, position: resolvedPosition },
+            placed,
+            uncertain,
+          );
           // m_sFaction is a root entity property on SCR_SpawnPoint, not inside a component
           await setEntityProp(client, propWarnings, names.spawnPoint, "m_sFaction", baseFaction);
 
@@ -673,9 +755,7 @@ export function registerScenarioTools(server: McpServer, client: WorkbenchClient
                     "**scenario_create (base) failed**",
                     `Error: ${msg}`,
                     "",
-                    cleaned.length > 0
-                      ? `Cleaned up ${cleaned.length} entities: ${cleaned.join(", ")}`
-                      : "No entities needed cleanup.",
+                    ...cleanupLines(cleaned, uncertain),
                   ].join("\n") + formatConnectionStatus(client),
               },
             ],

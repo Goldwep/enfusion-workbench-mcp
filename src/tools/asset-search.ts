@@ -39,7 +39,28 @@ const ASSET_EXTENSIONS = new Set([
   ".afm",
   ".ptc",
   ".nmn",
+  // Worlds and layers, AI trees, UI, animation and physics resources.
+  ".ent",
+  ".layer",
+  ".bt",
+  ".ct",
+  ".imageset",
+  ".styles",
+  ".fnt",
+  ".st",
+  ".agr",
+  ".agf",
+  ".asi",
+  ".ast",
+  ".aw",
+  ".ae",
+  ".anm",
+  ".gamemat",
+  ".physmat",
 ]);
+
+/** The indexed extensions as a no-match message names them. */
+const INDEXED_LIST = Array.from(ASSET_EXTENSIONS).join(" ");
 
 const TYPE_FILTER: Record<string, string[]> = {
   prefab: [".et"],
@@ -248,7 +269,7 @@ export function registerAssetSearch(server: McpServer, config: Config): void {
     "asset_search",
     {
       description:
-        "Search for base game assets (prefabs, models, textures, scripts, configs) by name. " +
+        "Search for base game assets by name: prefabs, models, textures, scripts, configs, materials, layouts, worlds and layers, audio projects, particles, behaviour trees, imagesets, animation resources and physics materials (sound samples such as .wav are not indexed). " +
         "Searches both unpacked files and .pak archives transparently. " +
         "Returns file paths and GUIDs (for prefabs) that can be used in prefab references. " +
         "The first search may take a few seconds to build the file index.",
@@ -329,7 +350,7 @@ export function registerAssetSearch(server: McpServer, config: Config): void {
             content: [
               {
                 type: "text",
-                text: `No ${type !== "any" ? type + " " : ""}assets found matching "${query}". Index contains ${index.length} files.`,
+                text: `No ${type !== "any" ? type + " " : ""}assets found matching "${query}". Index contains ${index.length} files; only these extensions are indexed: ${INDEXED_LIST} (sound samples such as .wav/.ogg are not).`,
               },
             ],
           };

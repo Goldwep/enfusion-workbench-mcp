@@ -1,14 +1,18 @@
 /**
  * The 1.x world-edit handlers checked over their Enforce text offline (Phase 7 total audit,
- * live-tools-a-03 and live-tools-a-02; live-tools-b-1 for EMCP_WB_Module action): every branch
+ * live-tools-a-03 and live-tools-a-02; live-tools-b-1 for EMCP_WB_Module action): in the handlers
+ * listed in CASES (Components, Clipboard, CreateEntity, DeleteEntity, EditorControl), every branch
  * that edits the open world runs the two checks of the W-wave edit handlers (EditApi of
  * EMCP_WB_Entity.c: EMCP_WB_Guard.IsProjectFound, then api.IsGameMode) before its first engine
  * edit call; CreateEntity answers the placed entity's origin, not the request; Module action
- * refuses a dialog label before ExecuteAction. Nothing here talks to Workbench.
+ * refuses a dialog label before ExecuteAction. Any other handler file that calls an engine
+ * world-edit method must name both checks, or be listed in NOT_GUARD_PAIR with the reason it
+ * lacks them (audit A294: EMCP_WB_ModifyEntity.c still edits with neither check). Nothing here
+ * talks to Workbench.
  */
 
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadContract } from "../../src/manifest/contract.js";
 
@@ -46,6 +50,27 @@ const CASES: Array<{ file: string; edits: string[] }> = [
   { file: "EMCP_WB_EditorControl.c", edits: ['menuPath.Insert("Undo")', 'menuPath.Insert("Redo")'] },
 ];
 
+/** An engine call that changes the open world (entity data, hierarchy, selection or a menu action). */
+const WORLD_EDIT =
+  /\.(SetVariableValue|ClearVariableValue|CreateEntity|DeleteEntity|DeleteEntities|RenameEntity|ParentEntity|CreateComponent|DeleteComponent|CreateObjectArrayVariableMember|RemoveObjectArrayVariableMember|CreateObjectVariableMember|BeginEntityAction|ExecuteAction|SetEntitySelection|AddToEntitySelection|RemoveFromEntitySelection|ClearEntitySelection|PasteEntities|CutSelectedEntities|DuplicateSelectedEntities)\(/;
+
+/** The project checks of EMCP_WB_Guard the handlers use (IsProjectFound, Project, ProjectId). */
+const PROJECT_CHECK = /EMCP_WB_Guard\.(IsProjectFound|Project|ProjectId)\(/;
+
+/**
+ * Handler files that call a world-edit method without naming both a project check of
+ * EMCP_WB_Guard and IsGameMode, with the reason. An entry here is a known gap or a different guard, not a pass.
+ */
+const NOT_GUARD_PAIR: Record<string, string> = {
+  "EMCP_WB_ModifyEntity.c":
+    "OPEN (audit A294/A146): SetVariableValue, RenameEntity, ParentEntity, ClearVariableValue and the array edits run with no project or play-mode check",
+  "EMCP_WB_ExecuteAction.c":
+    "OPEN (audit A294/A144): checks play mode but not the project before worldEditor.ExecuteAction",
+  "EMCP_WB_SelectEntity.c": "selection only: changes which entities are selected, never entity data",
+  "EMCP_WB_Module.c":
+    "module actions: IsProjectFound plus the MODAL_HAZARD and allow-list checks, pinned by the live-tools-b-1 tests below",
+};
+
 describe("1.x world-edit handlers run the W-wave edit guard (live-tools-a-03)", () => {
   for (const c of CASES) {
     it(`${c.file}: project found, then not in play mode, before each edit`, () => {
@@ -65,6 +90,17 @@ describe("1.x world-edit handlers run the W-wave edit guard (live-tools-a-03)", 
     expect(clip).toMatch(
       /req\.action == "cut" \|\| req\.action == "paste" \|\| req\.action == "pasteAtCursor" \|\| req\.action == "duplicate"/,
     );
+  });
+
+  it("every other handler that calls a world-edit method names both checks or is a listed exception (A294)", () => {
+    const covered = new Set(CASES.map((c) => c.file));
+    const unlisted: string[] = [];
+    for (const f of readdirSync(DIR).filter((n) => n.endsWith(".c")).sort()) {
+      const body = code(read(f));
+      if (!WORLD_EDIT.test(body) || covered.has(f) || f in NOT_GUARD_PAIR) continue;
+      if (!PROJECT_CHECK.test(body) || !body.includes("IsGameMode()")) unlisted.push(f);
+    }
+    expect(unlisted, "handlers that edit the world with neither the guard pair nor a listed reason").toEqual([]);
   });
 
   it("EditorControl marks undo and redo projectOnly in its contract", () => {

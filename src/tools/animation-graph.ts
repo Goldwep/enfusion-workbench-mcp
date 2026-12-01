@@ -23,6 +23,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { z } from "zod";
 import type { Config } from "../config.js";
 import { validateProjectPath } from "../utils/safe-path.js";
+import { generateGuid } from "../formats/guid.js";
 import { assertInsideRoot, pinnedProjectRoot } from "../utils/path-guard.js";
 import { PakVirtualFS } from "../pak/vfs.js";
 import {
@@ -98,14 +99,17 @@ interface VehicleConfig {
 
 // ── Author helpers (from animation-graph-author.ts) ───────────────────────────
 
-function generateAgrAuthor(cfg: VehicleConfig): string {
+/**
+ * astRel: the project-relative path the .ast is written to, so the link names that file (audit
+ * A222). Only the link's resource GUID stays a placeholder until the files are registered; the
+ * in-file object ids are real 16-hex ids.
+ */
+function generateAgrAuthor(cfg: VehicleConfig, astRel: string): string {
   const lines: string[] = [];
 
   lines.push("AnimSrcGraph {");
-  lines.push(
-    ` AnimSetTemplate "{PLACEHOLDER_GUID}${cfg.vehicleType}/${cfg.vehicleName}/workspaces/${cfg.vehicleName}.ast"`,
-  );
-  lines.push(' ControlTemplate AnimSrcGCT "{PLACEHOLDER_GUID_2}" {');
+  lines.push(` AnimSetTemplate "{PLACEHOLDER_GUID}${astRel}"`);
+  lines.push(` ControlTemplate AnimSrcGCT "{${generateGuid()}}" {`);
 
   // Variables
   lines.push("  Variables {");
@@ -489,7 +493,7 @@ function generateAgrAuthor(cfg: VehicleConfig): string {
   lines.push("  }");
 
   lines.push(" }");
-  lines.push(' Debug AnimSrcGD "{PLACEHOLDER_GUID_3}" {');
+  lines.push(` Debug AnimSrcGD "{${generateGuid()}}" {`);
   lines.push(" }");
   lines.push(" GraphFilesResourceNames {");
   lines.push(" }");
@@ -522,7 +526,7 @@ function generateAstAuthor(cfg: VehicleConfig): string {
     const groupName = seatGroupMap[seatType] ?? seatType;
     const anims = animsByGroup[groupName] ?? ["Idle", "GetIn", "GetOut", "Death"];
 
-    lines.push('  AnimSetTemplateSource_AnimationGroup "{PLACEHOLDER_GUID}" {');
+    lines.push(`  AnimSetTemplateSource_AnimationGroup "{${generateGuid()}}" {`);
     lines.push(`   Name "${groupName}"`);
     lines.push("   Animations {");
     for (const anim of anims) {
@@ -867,6 +871,7 @@ export interface AnimationGraphArgs {
   raw?: string;
   index?: number;
   confirm?: boolean;
+  overwrite?: boolean;
 }
 
 export interface ToolText {
@@ -1145,15 +1150,29 @@ function runValidate(
       ),
     );
   }
+  // V06 (checked against every node of the graph), V14 and V15 read only the .agr: they are
+  // reported once, on the .agr, not once per .agf it lists (audit A223).
+  const graphLevel = new Set(["V06", "V14", "V15"]);
+  let agrIssues: ValidationIssue[] | undefined;
+  const perAgf: { rel: string; issues: ValidationIssue[] }[] = [];
   for (const f of agfs) {
     const others = agfs
       .filter((x) => x !== f)
       .flatMap((x) => x.agf.sheets.flatMap((s) => s.nodes.map((n) => n.name)));
-    record(
-      f.rel,
-      validateGraph(f.agf, agr, asi, f.rel, { agrContent, graphNodeNames: others }).issues,
-    );
+    const issues = validateGraph(f.agf, agr, asi, f.rel, {
+      agrContent,
+      graphNodeNames: others,
+    }).issues;
+    agrIssues ??= issues.filter((i) => graphLevel.has(i.id));
+    perAgf.push({ rel: f.rel, issues: issues.filter((i) => !graphLevel.has(i.id)) });
   }
+  // The .agr's own issues count in the totals and the list; files keeps one row per .agf.
+  for (const i of agrIssues ?? []) {
+    if (i.severity === "error") out.errorCount++;
+    else out.warningCount++;
+    out.issues.push({ file: main.rel, ...i });
+  }
+  for (const f of perAgf) record(f.rel, f.issues);
   return out;
 }
 
@@ -1453,18 +1472,26 @@ function doEdit(a: AnimationGraphArgs, config: Config): ActionResponse {
   });
   writeFileAtomic(abs, newBytes);
   const verified = readFileSync(abs).equals(newBytes);
+  const backupName = backupRel(rel, abs, backup);
+  // A read-back that differs is a failed write, as the sibling tools answer it (audit A219):
+  // never ok, and never a next that says Written.
+  if (!verified) {
+    throw new Refusal(
+      "SAVE_FAILED",
+      `the file read back differs from what was written: ${rel} may be corrupt`,
+      `Restore ${backupName} over ${rel}.`,
+    );
+  }
   readback.written = true;
   readback.verified = verified;
-  readback.backup = backupRel(rel, abs, backup);
+  readback.backup = backupName;
   return {
     ...base,
     next:
       `Written; the old file is beside it as ${readback.backup}. An Animation Editor` +
       " tab that has this file open keeps its own copy: reopen it there. " +
       "readback.inverse undoes the edit.",
-    warnings: verified
-      ? warnings
-      : [...warnings, "the file read back differs from what was written"],
+    warnings,
   };
 }
 
@@ -1484,24 +1511,53 @@ function vehicleConfig(a: AnimationGraphArgs): VehicleConfig {
   };
 }
 
+/**
+ * Writes the author scaffold (<outputPath>/<vehicleName>.agr and .ast). No outputPath is refused,
+ * not written under a folder named "undefined" (audit A216). A file already there is kept unless
+ * overwrite:true, which copies each replaced file to a numbered backup first (audit A068/A215).
+ * Throws an Error naming why nothing was written. Returns the backup names, project-relative.
+ */
+function writeScaffold(a: AnimationGraphArgs, basePath: string, cfg: VehicleConfig): string[] {
+  if (!a.outputPath) {
+    throw new Error("outputPath (a folder in the project) is required to write the .agr and .ast");
+  }
+  const rels = [`${a.outputPath}/${a.vehicleName}.agr`, `${a.outputPath}/${a.vehicleName}.ast`];
+  const abs = rels.map((r) => validateProjectPath(basePath, r));
+  for (const p of abs) assertInsideRoot(p, basePath, "outputPath");
+  const existing = rels.filter((_, i) => existsSync(abs[i]));
+  if (existing.length > 0 && a.overwrite !== true) {
+    throw new Error(
+      `${existing.join(" and ")} already exist${existing.length === 1 ? "s" : ""}: nothing written. ` +
+        "Pass overwrite:true to replace it with the template (the old file is kept beside it as .bak).",
+    );
+  }
+  const contents = [generateAgrAuthor(cfg, rels[1]), generateAstAuthor(cfg)];
+  mkdirSync(dirname(abs[0]), { recursive: true });
+  const backups: string[] = [];
+  for (let i = 0; i < abs.length; i++) {
+    if (!existsSync(abs[i])) continue;
+    const b = backUp(abs[i], (m) => {
+      throw new Error(m);
+    });
+    backups.push(backupRel(rels[i], abs[i], b));
+  }
+  for (let i = 0; i < abs.length; i++) writeFileAtomic(abs[i], contents[i]);
+  return backups;
+}
+
 function doAuthor(a: AnimationGraphArgs, config: Config): ToolText {
   const basePath = a.projectPath || config.projectPath;
   if (!basePath) return { text: "No project path configured.", isError: true };
   if (!a.vehicleName) return { text: "author action requires vehicleName.", isError: true };
   const cfg = vehicleConfig(a);
   try {
-    const agrContent = generateAgrAuthor(cfg);
-    const astContent = generateAstAuthor(cfg);
-    const agrPath = validateProjectPath(basePath, `${a.outputPath}/${a.vehicleName}.agr`);
-    const astPath = validateProjectPath(basePath, `${a.outputPath}/${a.vehicleName}.ast`);
-    mkdirSync(dirname(agrPath), { recursive: true });
-    writeFileAtomic(agrPath, agrContent);
-    writeFileAtomic(astPath, astContent);
+    const backups = writeScaffold(a, basePath, cfg);
     return {
       text: [
         `Generated animation graph files for ${a.vehicleName}:`,
         `  AGR: ${a.outputPath}/${a.vehicleName}.agr`,
         `  AST: ${a.outputPath}/${a.vehicleName}.ast`,
+        ...(backups.length ? [`  Replaced; the old files are kept as ${backups.join(", ")}`] : []),
         "",
         "Next steps:",
         "1. Open Workbench and register both files (right-click -> Add to project)",
@@ -1619,19 +1675,16 @@ function doSetup(a: AnimationGraphArgs, config: Config): ToolText {
     const basePath = a.projectPath || config.projectPath;
     if (basePath) {
       try {
-        const agrContent = generateAgrAuthor(cfg);
-        const astContent = generateAstAuthor(cfg);
-        const agrFilePath = validateProjectPath(basePath, `${a.outputPath}/${a.vehicleName}.agr`);
-        const astFilePath = validateProjectPath(basePath, `${a.outputPath}/${a.vehicleName}.ast`);
-        mkdirSync(dirname(agrFilePath), { recursive: true });
-        writeFileAtomic(agrFilePath, agrContent);
-        writeFileAtomic(astFilePath, astContent);
+        const backups = writeScaffold(a, basePath, cfg);
+        const replaced = backups.length
+          ? `\nReplaced; the old files are kept as ${backups.join(", ")}.`
+          : "";
         parts.push(
-          `## Step 1: AGR + AST Files Generated\n- ${a.outputPath}/${a.vehicleName}.agr\n- ${a.outputPath}/${a.vehicleName}.ast\nRegister both files in Workbench to assign GUIDs.`,
+          `## Step 1: AGR + AST Files Generated\n- ${a.outputPath}/${a.vehicleName}.agr\n- ${a.outputPath}/${a.vehicleName}.ast${replaced}\nRegister both files in Workbench to assign GUIDs.`,
         );
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        parts.push(`## Step 1: AGR + AST — Error\n${msg}`);
+        parts.push(`## Step 1: AGR + AST — Not written\n${msg}`);
       }
     } else {
       parts.push(
@@ -1731,7 +1784,13 @@ export function registerAnimationGraph(server: McpServer, config: Config): void 
         outputPath: z
           .string()
           .optional()
-          .describe("(author/setup) Destination folder in the project."),
+          .describe("(author/setup) Destination folder in the project; required to write."),
+        overwrite: z
+          .boolean()
+          .optional()
+          .describe(
+            "(author/setup) true replaces an existing .agr/.ast with the template, keeping a .bak; otherwise an existing file is not written.",
+          ),
         modName: z.string().optional().describe("(author/setup) Addon folder name."),
         projectPath: z
           .string()
@@ -1778,7 +1837,7 @@ export function registerAnimationGraph(server: McpServer, config: Config): void 
         step: z
           .enum(["all", "agr", "agf_instructions", "prefab_setup", "checklist"])
           .default("all")
-          .describe("(setup) Section to return."),
+          .describe("(setup) Section to return; all and agr also write the .agr/.ast (author)."),
         agfPath: z.string().optional().describe("(setup suggest) The .agf to analyse."),
         preset: z
           .enum(["character", "weapon", "prop", "custom"])

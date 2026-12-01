@@ -315,6 +315,34 @@ export function readCurrentBuild(censusRoot: string): string | null {
   }
 }
 
+/**
+ * The build tag of a running Workbench from its executable's version string (uia.ts
+ * listWindows `fileVersion`): the leading dotted number run, e.g. "1.9.0.42" from
+ * "1.9.0.42 (stable)". Null when the string holds no such run.
+ */
+export function buildFromExeVersion(version: string | null | undefined): string | null {
+  if (typeof version !== "string") return null;
+  const m = /^\s*(\d+(?:\.\d+)+)/.exec(version);
+  return m ? m[1] : null;
+}
+
+/**
+ * The running Workbench's build against the census tag (A207). `running` is null when the
+ * executable's version could not be read; `matches` is then false, so a caller gating drive
+ * actions on "this build" refuses rather than assumes.
+ */
+export function compareRunningBuild(
+  censusTag: string | null,
+  exeVersion: string | null | undefined,
+): { census: string | null; running: string | null; matches: boolean } {
+  const running = buildFromExeVersion(exeVersion);
+  return {
+    census: censusTag,
+    running,
+    matches: censusTag !== null && running !== null && running === censusTag,
+  };
+}
+
 const fileCache = new Map<string, { mtimeMs: number; size: number; value: unknown }>();
 
 /** Keyed on mtime and size: a rewrite inside one mtime tick (coarse clocks) still reloads. */

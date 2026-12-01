@@ -330,7 +330,9 @@ describe("redact-e05 export transform", () => {
     const shipped = loadExportAllow(
       join(dirname(fileURLToPath(import.meta.url)), "../../scripts/export-allow.json"),
     );
-    expect(shipped.transforms).toEqual({ "redact-e05": ["data/census/ledger*.jsonl"] });
+    expect(shipped.transforms).toEqual({
+      "redact-e05": ["data/census/ledger*.jsonl", "data/census/observations/E04/*.jsonl"],
+    });
   });
 });
 

@@ -459,6 +459,15 @@ export interface CloseAllResult {
   remaining?: string[];
 }
 
+/**
+ * A step the live gate stopped: a dry run or a platform skip is ok (skipped), a refusal (the lane
+ * does not hold the lease) fails, as pre-flight's notRun does, so --really never exits 0 with
+ * nothing done.
+ */
+function notRefused(reason: string): boolean {
+  return !reason.startsWith("refused");
+}
+
 export async function closeStep(ctx: PostflightContext): Promise<{
   step: PostStep;
   graceful: boolean;
@@ -492,7 +501,7 @@ export async function closeStep(ctx: PostflightContext): Promise<{
       step: {
         step: 2,
         name,
-        ok: true,
+        ok: notRefused(reason),
         skipped: true,
         detail: ctx.partial
           ? `${reason}; partial mode: would check that pid ${pid} is gone and send no close`
@@ -864,7 +873,7 @@ export function registryStep(
     return {
       step: 3,
       name,
-      ok: true,
+      ok: notRefused(reason),
       skipped: true,
       detail: `${reason}; would export the key again and compare`,
     };
@@ -966,7 +975,7 @@ export function probePackStep(ctx: PostflightContext, stillRunning: boolean): Po
     return {
       step: 4,
       name,
-      ok: true,
+      ok: notRefused(reason),
       skipped: true,
       detail: `${reason}; would delete ${files.join(", ")} from ${where} and check they are gone`,
     };
@@ -1048,7 +1057,7 @@ export function removeProbeStep(ctx: PostflightContext, stillRunning: boolean): 
     return {
       step: 4,
       name,
-      ok: true,
+      ok: notRefused(reason),
       skipped: true,
       detail: `${reason}; would delete ${files.join(", ")} from ${where} once no Workbench image runs, and check they are gone`,
     };
@@ -1207,6 +1216,24 @@ export function releaseStep(
         released: false,
       };
     }
+  }
+  // A lease this lane no longer holds (expired, another session's, or none under this --id) is
+  // not released here: the steps before it were refused, so nothing was closed or checked.
+  const status = ctx.lane.status();
+  if (!status.heldByLane) {
+    const lease = status.lease;
+    const holder = "lease" in lease ? ` by ${lease.lease.session}` : "";
+    return {
+      step: {
+        step: 5,
+        name,
+        ok: false,
+        detail:
+          `refused: ${ctx.lane.session} does not hold a live lease (lease ${lease.state}${holder}); ` +
+          "nothing is released. Ask the owner.",
+      },
+      released: false,
+    };
   }
   let r;
   try {

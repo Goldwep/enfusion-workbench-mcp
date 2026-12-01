@@ -9,16 +9,7 @@ Read: config, handler script locations, lease holder, no-autolaunch marker, nati
 | --- | --- |
 | Tier | core |
 | Registered under ENFUSION_TOOLSET | core, extended, all |
-| Handler contract | `contracts/EMCP_WB_Info.json` (EMCP_WB_Info) |
 | Census KB page | [data/kb/census/tools/wb_diagnose.md](../../../data/kb/census/tools/wb_diagnose.md) |
-
-## Actions (1)
-
-| Action | Writes | Project only | Summary | Parameters |
-| --- | --- | --- | --- | --- |
-| `info` | no | no | Answer the bridge facts; opens nothing, writes nothing | none |
-
-`*` marks a required parameter of that action.
 
 ## Input parameters (0)
 

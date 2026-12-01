@@ -1041,7 +1041,9 @@ describe("wb_entity_duplicate (createTemplate, W1 create on the original's layer
     expect(r.created.length).toBe(0);
     expect(r.deleted.length).toBe(0);
     expect(r.text).toContain("NOT deleted");
-    expect(r.fileExists).toBe(true);
+    // A038: refused before createTemplate, so no .et is written.
+    expect(r.templates).toHaveLength(0);
+    expect(r.fileExists).toBe(false);
   });
 
   it("never deletes the original when the read-back copy is elsewhere", async () => {
@@ -1083,7 +1085,8 @@ describe("wb_entity_duplicate (createTemplate, W1 create on the original's layer
     expect(r.created.length).toBe(0);
     expect(r.deleted.length).toBe(0);
     expect(r.text).toContain("is a child of Building");
-    expect(r.fileExists).toBe(true);
+    expect(r.templates).toHaveLength(0);
+    expect(r.fileExists).toBe(false);
   });
 
   it("never deletes the original when create answers an error with nothing created", async () => {

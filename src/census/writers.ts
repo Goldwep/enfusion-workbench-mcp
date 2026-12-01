@@ -45,7 +45,8 @@ function appendLine(file: string, line: string): void {
 
 /**
  * Checks an evidence id for a write: the record exists, its session matches
- * the id, and (when the record names a build) it is the current build.
+ * the id, and it names the current build (a record with no build is refused:
+ * a result of unknown build cannot count as current-build evidence).
  */
 export function requireEvidence(paths: CensusPaths, evidence: string, session?: string): string {
   const ev = checkEvidence(paths, evidence);
@@ -55,7 +56,12 @@ export function requireEvidence(paths: CensusPaths, evidence: string, session?: 
     throw new Error(`session ${session} does not match evidence ${evidence}`);
   }
   const build = loadCurrentBuild(paths).tag;
-  if (ev.record?.build !== undefined && ev.record.build !== build) {
+  if (ev.record?.build === undefined) {
+    throw new Error(
+      `evidence ${evidence} names no build; only a record of the current build (${build}) can be cited`,
+    );
+  }
+  if (ev.record.build !== build) {
     throw new Error(
       `evidence ${evidence} was recorded on build ${ev.record.build}, current build is ${build}`,
     );

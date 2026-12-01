@@ -46,6 +46,7 @@ import {
 } from "../manifest/vocabulary.js";
 import { PakVirtualFS } from "../pak/vfs.js";
 import { assertInsideRoot, pinnedProjectRoot } from "../utils/path-guard.js";
+import { extractMetaGuid } from "../project-index/meta-guid.js";
 
 // ── Response ────────────────────────────────────────────────────────────────
 
@@ -264,6 +265,23 @@ function writeBlocker(doc: CstDocument, bytes: Buffer): string | undefined {
 
 const stripGuid = (ref: string): string => ref.replace(/^\{[0-9A-Fa-f]{16}\}/, "");
 
+/**
+ * A244: a `{GUID}path` names one resource; the path alone may reach a different project file.
+ * When the located .meta's Name carries another GUID, a write is refused (config-edit.ts checkRefGuid).
+ */
+function checkRefGuid(raw: string, res: string, metaBytes: Buffer): void {
+  const asked = /^\{([0-9A-Fa-f]{16})\}/.exec(raw.trim().replace(/^path:/, ""))?.[1].toUpperCase();
+  if (!asked) return;
+  const have = extractMetaGuid(metaBytes.toString("utf8"));
+  if (have && have !== asked) {
+    throw new MetaFileError(
+      "INVALID_ARGUMENT",
+      `path names {${asked}} but ${res}.meta in the project is {${have}}`,
+      "Nothing was written. Pass the project file's own GUID, or the path without a GUID to edit that file.",
+    );
+  }
+}
+
 function vfsOf(config: Config): PakVirtualFS | null {
   try {
     return config.gamePath ? PakVirtualFS.get(config.gamePath) : null;
@@ -324,7 +342,9 @@ function locateMeta(
     const file = resolve(root, `${res}.meta`);
     assertInsideRoot(file, root, "path");
     if (existsSync(file) && statSync(file).isFile()) {
-      return { res, file, source: "project", bytes: readFileSync(file) };
+      const bytes = readFileSync(file);
+      if (forWrite) checkRefGuid(pathArg, res, bytes);
+      return { res, file, source: "project", bytes };
     }
     // A source that registers as another resource keeps its .meta beside that resource (W2 run 1:
     // W2_tex_co.png registered as W2_tex_co.edds, with W2_tex_co.edds.meta; no .png.meta).
@@ -333,7 +353,9 @@ function locateMeta(
       const alt = resolve(root, `${registered}.meta`);
       assertInsideRoot(alt, root, "path");
       if (existsSync(alt) && statSync(alt).isFile()) {
-        return { res: registered, file: alt, source: "project", bytes: readFileSync(alt) };
+        const bytes = readFileSync(alt);
+        if (forWrite) checkRefGuid(pathArg, registered, bytes);
+        return { res: registered, file: alt, source: "project", bytes };
       }
     }
   } else if (forWrite) {

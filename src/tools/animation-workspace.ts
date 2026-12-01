@@ -611,7 +611,9 @@ function readAction(req: WorkspaceRequest, env: Env): WorkspaceResponse {
       otherLinks: links.filter((l) => !KNOWN_EXTS.has(l.ext)),
       graph,
     },
-    warnings.slice(0, 50),
+    warnings.length > 50
+      ? [...warnings.slice(0, 50), `${warnings.length - 50} more warning(s) not shown`]
+      : warnings,
   );
 }
 
@@ -999,6 +1001,7 @@ async function duplicateAction(
       const err = new WorkspaceRefusal(
         m.code as ErrorCode,
         `${m.message}. The copies written so far are left in place: ${copies.map((x) => x.to).join(", ")}. Read their state before retrying.`,
+        m.next,
       );
       throw err;
     }
@@ -1326,9 +1329,20 @@ async function createAction(
       true,
     );
   }
-  for (const f of files) {
-    mkdirSync(dirname(f.file), { recursive: true });
-    writeFileSync(f.file, f.text, { flag: "wx" });
+  // A failed write removes the files this run already wrote, so a retry is not refused.
+  const created: string[] = [];
+  try {
+    for (const f of files) {
+      mkdirSync(dirname(f.file), { recursive: true });
+      writeFileSync(f.file, f.text, { flag: "wx" });
+      created.push(f.file);
+    }
+  } catch (e) {
+    for (const c of created) rmQuiet(c);
+    throw new WorkspaceRefusal(
+      "HANDLER_ERROR",
+      `${e instanceof Error ? e.message : String(e)}. The files written before the failure were removed again; nothing was written.`,
+    );
   }
   const registered: string[] = [];
   if (!client) {

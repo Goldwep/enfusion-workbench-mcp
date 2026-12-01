@@ -31,6 +31,7 @@ import { isMainModule as isMain, liveGateReason, parseArgs } from "../../live/cl
 import { checkPlan, formatResult, type PlanAction } from "../../live/dry-run.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../live/evidence.js";
 import { Lane } from "../../live/lane.js";
+import { bundleDigest } from "../../../src/workbench/client.js";
 import {
   REPO_ROOT,
   SANDBOX_NAME,
@@ -1146,6 +1147,8 @@ export interface WalkerOptions {
   evidenceDir: string | null;
   ph: PlaceholderContext;
   build: string;
+  /** EMCP_WB_Ping's buildStamp, checked equal to the bundle digest at the start of the run (A277). */
+  handlerStamp?: string;
   /** The lane of `--id`/`--lease-path`/`--marker-path` (a dry run or test: id ""). */
   lane?: WalkerLane;
   /** The handler port (`--port`, default DEFAULT_PORT). */
@@ -1382,6 +1385,7 @@ export async function runWalkerSteps(
         {
           ran: `${opts.script} ${r.step}`,
           build: opts.build,
+          handler_stamp: opts.handlerStamp,
           result_summary: `${r.step}: ${r.status}${r.stop ? ` (${r.stop})` : ""}; ${r.summary}`,
           artifacts: [path, ...r.artifacts],
         },
@@ -1580,6 +1584,28 @@ export interface RunWalkerOverrides {
   session?: string;
   /** The evidence folder (default: --evidence-dir or DEFAULT_EVIDENCE_DIR); null writes none. */
   evidenceDir?: string | null;
+  /**
+   * The project the lane's lease records (default: lane.recordedProject() on a real run; a run on
+   * injected `deps` skips the check unless this is given).
+   */
+  recordedProject?: () => string | null;
+  /**
+   * EMCP_WB_Ping's buildStamp (default: a Ping on `--port` on a real run; a run on injected `deps`
+   * skips the stamp check unless this is given).
+   */
+  handlerStamp?: () => Promise<string | null>;
+  /** The digest of the handlers in this tree (default: bundleDigest()). */
+  bundleDigest?: () => string | null;
+}
+
+/** EMCP_WB_Ping's buildStamp on `port`, or null when the call fails or carries none. */
+async function pingStamp(port: number): Promise<string | null> {
+  const r = await rawNetCall("EMCP_WB_Ping", {}, { port, timeoutMs: 10_000 });
+  const s =
+    r.ok && r.response && typeof r.response === "object"
+      ? (r.response as Record<string, unknown>).buildStamp
+      : undefined;
+  return typeof s === "string" && s ? s : null;
 }
 
 const VALUED = [
@@ -1751,7 +1777,12 @@ export function realWalkerDeps(lane: Lane, port: number): WalkerDeps {
  * The CLI of every L-script. Without `--really`: print the outline, build the ACTION PLAN, check it
  * against policy.json, write `--out`/`--outline`; exit 0 on a pass, 1 on a violation. With
  * `--really`: the live gate (win32, the lease held by `--id`), the sandbox folder, the run folder inside the artifacts folder, then the steps named by `--from`/`--only`
- * against the pid the lane recorded, the heartbeat running for the whole run.
+ * against the pid the lane recorded, the heartbeat running for the whole run. A `--really` run that
+ * writes evidence (the default evidence folder, or `--evidence-dir`) also needs `--build <tag>`, the
+ * Tools build pre-flight step 2 read, or it exits with EXIT.usage before anything runs (A277). A
+ * real run refuses unless the lease records `<sandbox>/EMCP2_sandbox.gproj` (A278), and stops
+ * unless EMCP_WB_Ping's buildStamp equals the bundle digest; that stamp goes into each evidence
+ * record as handler_stamp (A277).
  */
 export async function runWalker(
   def: WalkerDef,
@@ -1838,17 +1869,59 @@ export async function runWalker(
     say(gate);
     return EXIT.refused;
   }
+  // DEC-032 (A278): drive only a Workbench the lease records on the sandbox project, as s-c/s-d/s-e.
+  const leaseProject = over.recordedProject
+    ? over.recordedProject()
+    : over.deps
+      ? undefined
+      : lane.recordedProject();
+  if (leaseProject !== undefined) {
+    const gproj = join(resolve(o.sandbox), `${SANDBOX_NAME}.gproj`);
+    if (leaseProject === null || resolve(leaseProject).toLowerCase() !== gproj.toLowerCase()) {
+      say(
+        toPlaceholders(
+          leaseProject === null
+            ? "refused: the lease records no project: run preflight.ts (default variant) first"
+            : `refused: the lease records the project ${leaseProject}, not ${gproj}`,
+          { ...ph, sandbox: resolve(o.sandbox) },
+        ),
+      );
+      return EXIT.refused;
+    }
+  }
   const runDir = resolve(o["run-dir"]);
   const outside = outsideArtifacts(runDir, over.artifactsRoot ?? artifactsDir());
   if (outside) {
     say(toPlaceholders(`refused: ${outside}`, ph));
     return EXIT.refused;
   }
+  const evidenceDir =
+    over.evidenceDir !== undefined ? over.evidenceDir : (o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR);
+  // An evidence record without a build cannot be tied to the Tools build that answered (A277).
+  if (evidenceDir && !o.build) {
+    say("--really writes evidence and needs --build <the Tools build pre-flight step 2 read>");
+    return EXIT.usage;
+  }
   mkdirSync(runDir, { recursive: true });
   const port = o.port ? Number(o.port) : DEFAULT_PORT;
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
     say(`--port ${o.port} is not a port`);
     return EXIT.usage;
+  }
+  // A277: the handlers that answer must be the ones in this tree, and the evidence says which.
+  const stampOf = over.handlerStamp ?? (over.deps ? undefined : () => pingStamp(port));
+  let handlerStamp: string | undefined;
+  if (stampOf) {
+    const stamp = await stampOf();
+    const digest = (over.bundleDigest ?? (() => bundleDigest()))();
+    if (!stamp || !digest || stamp !== digest) {
+      say(
+        `stopped: the handler build stamp (${stamp ?? "none"}) does not match the bundle digest ` +
+          `(${digest ?? "none"}): rebuild the handlers and reload the scripts first`,
+      );
+      return EXIT.stopped;
+    }
+    handlerStamp = stamp;
   }
   const deps = over.deps ?? realWalkerDeps(lane, port);
   if (!over.deps) lane.startHeartbeat(HEARTBEAT_MS);
@@ -1861,12 +1934,11 @@ export async function runWalker(
       module,
       state,
       allowOwned: sel.allowOwned,
-      evidenceDir:
-        over.evidenceDir !== undefined
-          ? over.evidenceDir
-          : (o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR),
+      evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
+      // Reached without --build only when no evidence is written.
       build: o.build ?? "unrecorded",
+      handlerStamp,
       lane: { id: lane.id, leasePath: o["lease-path"], markerPath: o["marker-path"] },
       port,
     });

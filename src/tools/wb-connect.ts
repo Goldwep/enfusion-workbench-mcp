@@ -4,7 +4,7 @@ import { checkLease, leaseBlocker, resolveLeasePath } from "../workbench/lease.j
 import type { Config } from "../config.js";
 import { formatConnectionStatus } from "../workbench/status.js";
 import { isHandlerError, handlerErrorResponse } from "../workbench/response.js";
-import { readNativeReadiness } from "./wb-scripts.js";
+import { pingFailureText, readNativeReadiness } from "./wb-scripts.js";
 
 export function registerWbConnect(
   server: McpServer,
@@ -77,7 +77,13 @@ ${ready.error.code}: ${ready.error.message}${formatConnectionStatus(client)}`,
           `- **ScriptsCompiled:** ${ready.scriptsCompiled === null ? "not reported" : String(ready.scriptsCompiled)}`,
         );
         lines.push(
-          `- **Handlers:** ${ready.handlersAnswer ? "EMCP_WB_Ping answers" : "NOT loaded (EMCP_WB_Ping did not answer)"}`,
+          `- **Handlers:** ${
+            ready.handlersAnswer
+              ? "EMCP_WB_Ping answers"
+              : ready.pingFailure?.kind === "timeout" || ready.pingFailure?.kind === "error"
+                ? `EMCP_WB_Ping did not answer: ${pingFailureText(ready)}`
+                : "NOT loaded (EMCP_WB_Ping did not answer)"
+          }`,
         );
         if (ready.buildStamp) {
           lines.push(`- **Build stamp:** ${ready.buildStamp.status}`);
@@ -87,7 +93,11 @@ ${ready.error.code}: ${ready.error.message}${formatConnectionStatus(client)}`,
           lines.push("- **Warning:** scripts are not compiled; wb_scripts status for detail");
         }
         if (!ready.handlersAnswer) {
-          lines.push("- **Next:** wb_scripts status, then wb_scripts reload or wb_launch");
+          lines.push(
+            ready.pingFailure?.kind === "timeout"
+              ? "- **Next:** retry wb_connect once Workbench is idle"
+              : "- **Next:** wb_scripts status, then wb_scripts reload or wb_launch",
+          );
         } else {
           // Mode and message come from the handler's Ping detail.
           const details = await client.probe<Record<string, unknown>>(

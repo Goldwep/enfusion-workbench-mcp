@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { writeFileAtomic as writeAtomic } from "../utils/atomic-write.js";
 import { splitLines } from "./canon.js";
 import type { Row } from "./schemas.js";
@@ -28,8 +29,10 @@ export class CensusDataError extends Error {
 // ── Paths ─────────────────────────────────────────────────────────────────────
 
 /** `<repo>/data/census`, from both `src/census/` and a compiled `dist/census/`. */
+// fileURLToPath(import.meta.url), not import.meta.dirname: the latter is Node >=20.11 only and
+// engines allows 20.0, where a "." fallback would resolve against the client's cwd.
 export const DEFAULT_CENSUS_ROOT = resolve(
-  import.meta.dirname ?? ".",
+  dirname(fileURLToPath(import.meta.url)),
   "..",
   "..",
   "data",

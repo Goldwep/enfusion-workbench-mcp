@@ -8,9 +8,11 @@
  * `dry_run` to TRUE — stamping mutates production layer files, so the safe
  * default is preview-and-confirm.
  *
- * Placeholder GUIDs (`{0000000000000001}...`) in the template are intentional
- * — agents downstream call `refactor_replace_guid` to substitute real prefab
- * GUIDs.
+ * The templates use placeholder refs (`{0000000000000001}Prefabs/...`). The
+ * caller passes `prefabs` to map each to a real `{GUID}path` ref, which is
+ * written in the stamped entities' place (audit A070: refactor_replace_guid
+ * cannot do this — it refuses a GUID another resource owns and never changes
+ * the path).
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -35,14 +37,47 @@ function rejectFlagShape(label: string, raw: string): void {
   }
 }
 
+/** A real resource ref: `{16 hex}path`, no quote or line break. */
+const RESOURCE_REF_RE = /^\{[0-9A-Fa-f]{16}\}[^"\r\n]+$/;
+
+/**
+ * Replace each mapped placeholder ref with its real ref, only inside the span
+ * applyTemplate inserted (the text between the longest common prefix and
+ * suffix of the old and new text), so existing bytes stay as they were.
+ */
+export function substitutePlaceholders(
+  oldText: string,
+  newText: string,
+  prefabs: Record<string, string>,
+): string {
+  const max = Math.min(oldText.length, newText.length);
+  let p = 0;
+  while (p < max && oldText[p] === newText[p]) p++;
+  let s = 0;
+  while (
+    s < max - p &&
+    oldText[oldText.length - 1 - s] === newText[newText.length - 1 - s]
+  ) {
+    s++;
+  }
+  let middle = newText.slice(p, newText.length - s);
+  for (const [placeholder, real] of Object.entries(prefabs)) {
+    middle = middle.split(`"${placeholder}"`).join(`"${real}"`);
+  }
+  return newText.slice(0, p) + middle + newText.slice(newText.length - s);
+}
+
 function formatPlan(opts: {
   template: TemplateName;
   targetPath: string;
   count: number;
   placeholders: string[];
+  substituted: Record<string, string>;
   position: { x: number; y: number; z: number };
   yawDeg: number;
   mode: "dry-run" | "written";
+  /** The pre-write copy this write made (EditResult.backupPath). */
+  backupPath?: string;
 }): string {
   const lines: string[] = [];
   lines.push(`## scenario_apply_template: ${opts.mode === "dry-run" ? "DRY-RUN" : "WRITTEN"}`);
@@ -53,20 +88,35 @@ function formatPlan(opts: {
   lines.push(`- Yaw:      ${opts.yawDeg}°`);
   lines.push(`- Entities stamped: ${opts.count}`);
   lines.push("");
-  lines.push("### Placeholder resources to replace");
-  lines.push(
-    "These resource refs are templated with sentinel GUIDs " +
-      "(`{0000000000000001}...` etc). Use `refactor_replace_guid` to swap in real prefab GUIDs:",
-  );
-  for (const p of opts.placeholders) {
-    lines.push(`  - ${p}`);
+  const remaining = opts.placeholders.filter((p) => !(p in opts.substituted));
+  const substituted = Object.entries(opts.substituted);
+  if (substituted.length > 0) {
+    lines.push("### Prefabs substituted");
+    for (const [p, real] of substituted) {
+      lines.push(`  - ${p} -> ${real}`);
+    }
+    lines.push("");
   }
-  lines.push("");
+  if (remaining.length > 0) {
+    lines.push("### Placeholder resources left in the stamp");
+    lines.push(
+      "These refs point at no real prefab. Re-run with `prefabs` mapping each one to a real " +
+        '`{GUID}path` ref (e.g. `prefabs: { "<placeholder>": "{GUID}Prefabs/...et" }`):',
+    );
+    for (const p of remaining) {
+      lines.push(`  - ${p}`);
+    }
+    lines.push("");
+  }
   if (opts.mode === "dry-run") {
     lines.push("DRY-RUN. Pass `dry_run: false` to actually write the target layer.");
-    lines.push("`.bak` sidecar will be created next to the target on write.");
+    lines.push(
+      "A pre-write copy (`<path>.bak`, or `<path>.bak.<uuid>` when an older `.bak` exists) is kept next to the target on write.",
+    );
   } else {
-    lines.push(`Wrote ${opts.targetPath} (.bak sidecar preserved next to the file).`);
+    lines.push(
+      `Wrote ${opts.targetPath}${opts.backupPath ? ` (pre-write copy: ${opts.backupPath})` : ""}.`,
+    );
   }
   return lines.join("\n");
 }
@@ -80,7 +130,7 @@ export function registerScenarioApplyTemplate(server: McpServer, config: Config)
       description:
         "Stamp a curated template (`fob_basic` / `checkpoint` / `patrol_grid`) into an existing scenario layer at a world position. " +
         "Appends the template's entities as new top-level entries; existing entities in the target are left untouched. " +
-        "Placeholder resource refs use sentinel GUIDs that agents are expected to replace via `refactor_replace_guid`. " +
+        "The templates use placeholder prefab refs (sentinel GUIDs, listed by a dry run); pass `prefabs` to write real `{GUID}path` refs in their place, or they stay unresolvable in the layer. " +
         "Defaults to `dry_run: true` — stamping mutates layer files, so the safe default is preview-first. " +
         "Refuses on uncommitted git changes to the target unless `force: true`. " +
         "Available templates: " +
@@ -120,9 +170,23 @@ export function registerScenarioApplyTemplate(server: McpServer, config: Config)
           .boolean()
           .default(false)
           .describe("Bypass the git-clean refusal when writing. Default false."),
+        prefabs: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe(
+            "Real prefab refs for the template's placeholders: keys are placeholder refs exactly as a dry run lists them, values are `{GUID}path` refs. Placeholders left out stay in the stamp.",
+          ),
       },
     },
-    async ({ target_layer_path, template_name, position, rotation_yaw_deg, dry_run, force }) => {
+    async ({
+      target_layer_path,
+      template_name,
+      position,
+      rotation_yaw_deg,
+      dry_run,
+      force,
+      prefabs,
+    }) => {
       try {
         rejectFlagShape("target_layer_path", target_layer_path);
 
@@ -168,7 +232,35 @@ export function registerScenarioApplyTemplate(server: McpServer, config: Config)
           yawDeg: rotation_yaw_deg,
           singleRoot: isSingleRoot,
         });
-        const newText = result.text;
+        const substitutedMap: Record<string, string> = prefabs ?? {};
+        for (const [placeholder, real] of Object.entries(substitutedMap)) {
+          if (!result.placeholders.includes(placeholder)) {
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text: `Refused: prefabs key ${placeholder} is not a placeholder of template ${template_name} (placeholders: ${result.placeholders.join(", ")}). Nothing was written.`,
+                },
+              ],
+              isError: true,
+            };
+          }
+          if (!RESOURCE_REF_RE.test(real)) {
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text: `Refused: prefabs value for ${placeholder} must be a {16-hex GUID}path ref with no quote or line break, got: ${real}. Nothing was written.`,
+                },
+              ],
+              isError: true,
+            };
+          }
+        }
+        const newText =
+          Object.keys(substitutedMap).length > 0
+            ? substitutePlaceholders(targetBytes.toString("utf-8"), result.text, substitutedMap)
+            : result.text;
 
         if (dry_run) {
           return {
@@ -180,6 +272,7 @@ export function registerScenarioApplyTemplate(server: McpServer, config: Config)
                   targetPath: targetAbs,
                   count: result.entityCount,
                   placeholders: result.placeholders,
+                  substituted: substitutedMap,
                   position,
                   yawDeg: rotation_yaw_deg,
                   mode: "dry-run",
@@ -189,7 +282,7 @@ export function registerScenarioApplyTemplate(server: McpServer, config: Config)
           };
         }
 
-        writeWithBackup(targetAbs, newText, { force, keepBackup: true });
+        const written = writeWithBackup(targetAbs, newText, { force, keepBackup: true });
 
         return {
           content: [
@@ -200,9 +293,11 @@ export function registerScenarioApplyTemplate(server: McpServer, config: Config)
                 targetPath: targetAbs,
                 count: result.entityCount,
                 placeholders: result.placeholders,
+                substituted: substitutedMap,
                 position,
                 yawDeg: rotation_yaw_deg,
                 mode: "written",
+                backupPath: written.backupPath,
               }),
             },
           ],

@@ -46,6 +46,8 @@ import {
 } from "../manifest/vocabulary.js";
 import { PakVirtualFS } from "../pak/vfs.js";
 import { assertInsideRoot, pinnedProjectRoot } from "../utils/path-guard.js";
+import { backUp, backupRel } from "../utils/backup.js";
+import { readMetaGuid } from "../project-index/meta-guid.js";
 
 // ── Errors ───────────────────────────────────────────────────────────────────
 
@@ -694,6 +696,22 @@ function locate(rawPath: string, projectPath: string | undefined): Located {
   return { rel, file, root };
 }
 
+/**
+ * A244: a `{GUID}path` names one resource; the path alone may reach a different project file.
+ * When the project file's .meta carries another GUID, a write is refused (config-edit.ts checkRefGuid).
+ */
+function checkRefGuid(raw: string, loc: Located): void {
+  const asked = /^\{([0-9A-Fa-f]{16})\}/.exec(raw.trim().replace(/^path:/, ""))?.[1].toUpperCase();
+  if (!asked || !loc.file || !existsSync(loc.file)) return;
+  const have = readMetaGuid(`${loc.file}.meta`);
+  if (have && have !== asked)
+    throw new ImagesetError(
+      "INVALID_ARGUMENT",
+      `path names {${asked}} but the project file ${loc.rel} is {${have}} (its .meta); nothing was written. ` +
+        "Pass the project file's own GUID, or the path without a GUID to edit that file.",
+    );
+}
+
 function vfsOf(config: Config): PakVirtualFS | null {
   try {
     return config.gamePath ? PakVirtualFS.get(config.gamePath) : null;
@@ -831,12 +849,24 @@ function commit(
     );
   }
   const file = loc.file!;
+  let backup: string | undefined;
   if (creating) {
     mkdirSync(dirname(file), { recursive: true });
     try {
       // A new file is created exclusively; an overwrite goes through write-then-rename (F9).
-      if (req.overwrite) writeFileAtomic(file, bytes);
-      else writeFileSync(file, bytes, { flag: "wx" });
+      if (req.overwrite) {
+        // A077: the file replaced is kept as its first free numbered backup, as the other offline writers.
+        if (existsSync(file)) {
+          backup = backupRel(
+            loc.rel,
+            file,
+            backUp(file, (m) => {
+              throw new ImagesetError("INVALID_ARGUMENT", `${m}; nothing was written`);
+            }),
+          );
+        }
+        writeFileAtomic(file, bytes);
+      } else writeFileSync(file, bytes, { flag: "wx" });
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "EEXIST")
         throw new ImagesetError(
@@ -874,9 +904,12 @@ function commit(
       textures: view.textures.length,
       groups: view.groups.length,
       quads: view.quads.length + view.groups.reduce((n, g) => n + g.quads.length, 0),
+      ...(backup ? { backup } : {}),
     },
     op.warnings,
-    creating
+    backup
+      ? `The replaced file is kept as ${backup}; restore it over the file to undo.`
+      : creating
       ? "A new file is not yet known to the engine: register it with wb_resources register."
       : "An open Resource Manager tab keeps its own copy: reopen the imageset there, and do not save the old tab over this file.",
     false,
@@ -889,6 +922,7 @@ function writeAction(req: ImagesetRequest, loc: Located, config: Config): Action
       "NOT_IN_PROJECT",
       "writes need a project path (ENFUSION_PROJECT_PATH or projectPath)",
     );
+  checkRefGuid(req.path, loc);
   if (req.action === "create") {
     const exists = existsSync(loc.file);
     if (exists && !req.overwrite)

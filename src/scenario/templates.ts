@@ -5,8 +5,8 @@
  * Each template emits a fresh array of top-level `EnfusionNode` entities
  * (regenerated GUIDs, positions rotated and translated relative to the stamp
  * origin). `ResourceName` references are intentionally PLACEHOLDER GUIDs —
- * downstream the caller is expected to invoke `refactor_replace_guid` to
- * substitute real prefab GUIDs from their project's asset library.
+ * pass scenario_apply_template `prefabs` to substitute real refs from the
+ * project's asset library.
  *
  * Pure — no FS, no MCP. Tool wrapper owns I/O.
  */
@@ -40,8 +40,8 @@ export interface ApplyTemplateResult {
 // ── Placeholder resource refs ────────────────────────────────────────────────
 //
 // Sixteen-zero GUIDs with descriptive paths. Real prefabs live behind the
-// project's asset library — agents downstream call `refactor_replace_guid`
-// to swap these for project-specific resources.
+// project's asset library — pass scenario_apply_template `prefabs` to
+// substitute real refs for these.
 
 const PLACEHOLDER_SANDBAG_WALL = "{0000000000000001}Prefabs/Cover/Sandbag_Wall.et";
 const PLACEHOLDER_SPAWN_POINT = "{0000000000000002}Prefabs/Spawn/SpawnPoint.et";

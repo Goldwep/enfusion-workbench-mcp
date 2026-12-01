@@ -2,15 +2,17 @@
  * Live verification for the wb_entity_modify rotate fix (2026-08-16): rotate must
  * write the single "angles" vector property, and the live transform must reflect it.
  *
- * Run with Workbench up + a world open in edit mode, AFTER a Workbench restart has
- * recompiled the WorkbenchGame handler scripts:
- *   npx tsx scripts/verify-rotate-fix.ts
+ * Run with Workbench up on the EMCP2_sandbox project + a world open in edit mode, AFTER
+ * a Workbench restart has recompiled the WorkbenchGame handler scripts, and with no
+ * other session holding the Workbench lease:
+ *   npx tsx scripts/verify-rotate-fix.ts --really
  *
  * Uses a frame-aware reader so it also works while Workbench is mid-operation and
  * not closing sockets promptly (seen during a 7-minute "Reload Game Scripts" run).
  */
 import { Socket } from "node:net";
 import { encodeRequest, decodePascalString } from "../src/workbench/protocol.js";
+import { checkLease, leaseBlocker, resolveLeasePath } from "../src/workbench/lease.js";
 
 function call(
   apiFunc: string,
@@ -61,6 +63,28 @@ function log(label: string, v: unknown) {
   console.log(JSON.stringify(v, null, 2));
 }
 
+// Gate before any call that writes: this script talks to port 5775 over a raw socket, so
+// it bypasses the client queue and lease. Refuse unless asked for, unless no other session
+// holds the Workbench lease, and unless the open project is the 2.0 sandbox.
+if (!process.argv.includes("--really")) {
+  console.log("REFUSED: creates, edits and deletes an entity in the open world; pass --really to run.");
+  process.exit(2);
+}
+const blocker = leaseBlocker(checkLease(resolveLeasePath()), "verify-rotate-fix");
+if (blocker) {
+  console.log(`REFUSED: Workbench lease: ${blocker}`);
+  process.exit(2);
+}
+const SANDBOX_NAME = "EMCP2_sandbox";
+const info = await call("EMCP_WB_Info");
+if (!(info.projectFound === true || info.projectFound === "true") || info.projectName !== SANDBOX_NAME) {
+  console.log(
+    `REFUSED: EMCP_WB_Info says projectFound=${String(info.projectFound)} projectName=${String(info.projectName)}; ` +
+      `this script runs only on ${SANDBOX_NAME}.`,
+  );
+  process.exit(2);
+}
+
 const state = await call("EMCP_WB_GetState");
 log("GetState", { status: state.status, mode: state.mode, entityCount: state.entityCount });
 if (state.mode !== "edit") {
@@ -84,20 +108,24 @@ const created = await call("EMCP_WB_CreateEntity", {
 });
 log("Create", created);
 
-const rotated = await call("EMCP_WB_ModifyEntity", { name, action: "rotate", value: "0 90 0" });
-log("Rotate to 0 90 0", rotated);
+let inspected: Record<string, unknown>;
+try {
+  const rotated = await call("EMCP_WB_ModifyEntity", { name, action: "rotate", value: "0 90 0" });
+  log("Rotate to 0 90 0", rotated);
 
-const inspected = await call("EMCP_WB_GetEntity", { name });
-log("Inspect (live transform)", {
-  position: inspected.position,
-  rotation: inspected.rotation,
-});
+  inspected = await call("EMCP_WB_GetEntity", { name });
+  log("Inspect (live transform)", {
+    position: inspected.position,
+    rotation: inspected.rotation,
+  });
 
-const gwt = await call("EMCP_WB_ModifyEntity", { name, action: "getWorldTransform" });
-log("getWorldTransform (source)", gwt.properties);
-
-const deleted = await call("EMCP_WB_DeleteEntity", { name });
-log("Delete (cleanup)", { status: deleted.status, message: deleted.message });
+  const gwt = await call("EMCP_WB_ModifyEntity", { name, action: "getWorldTransform" });
+  log("getWorldTransform (source)", gwt.properties);
+} finally {
+  // Always remove the test entity, even when a step above threw.
+  const deleted = await call("EMCP_WB_DeleteEntity", { name });
+  log("Delete (cleanup)", { status: deleted.status, message: deleted.message });
+}
 
 const rot = String(inspected.rotation ?? "");
 console.log(`\n>>> Live entity rotation after rotate: '${rot}'`);

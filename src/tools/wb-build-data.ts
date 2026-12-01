@@ -76,15 +76,20 @@ export function buildBuildDataArgs(
   platform: BuildPlatform,
   outDirFull: string,
   gprojFull: string,
+  filterPathFull?: string,
 ): string[] {
-  return withScriptAuthorizeAll([
+  const args = [
     "-wbModule=ResourceManager",
     "-buildData",
     platform,
     outDirFull,
     "-gproj",
     gprojFull,
-  ]);
+  ];
+  // BIKI "ResourceManager Module → filterPath" (data/wiki/export.xml ~line 100661): optional with
+  // -buildData, limits the build to one folder or file; a separate entry like -gproj.
+  if (filterPathFull !== undefined) args.push("-filterPath", filterPathFull);
+  return withScriptAuthorizeAll(args);
 }
 
 /** Bounded recursive walk — enough to answer "did the build write anything?". */
@@ -143,6 +148,8 @@ export interface BuildDataParams {
   platform: BuildPlatform;
   timeout_seconds: number;
   launcher_nudge: boolean;
+  /** Limit the build to one folder or file (`-filterPath`); the whole project when absent. */
+  filter_path?: string;
 }
 
 export interface BuildDataOutcome {
@@ -161,11 +168,13 @@ export async function executeBuildData(
   config: Config,
   log: (line: string) => void = () => {},
 ): Promise<BuildDataOutcome> {
-  const { gproj_path, out_dir, platform, timeout_seconds, launcher_nudge } = params;
+  const { gproj_path, out_dir, platform, timeout_seconds, launcher_nudge, filter_path } = params;
   try {
     // Audit-fix L3 B1: flag-smuggle guard MUST run on raw user input,
     // BEFORE resolve() prepends cwd and masks the leading dash.
-    for (const p of [gproj_path, out_dir]) {
+    for (const p of filter_path === undefined
+      ? [gproj_path, out_dir]
+      : [gproj_path, out_dir, filter_path]) {
       if (p.startsWith("-") || p.includes("\0") || p.includes('"')) {
         return {
           text: `Path may not start with '-' or contain NULL bytes or double quotes: ${p}`,
@@ -175,12 +184,15 @@ export async function executeBuildData(
     }
     const gprojFull = resolve(gproj_path);
     const outFull = resolve(out_dir);
+    const filterFull = filter_path === undefined ? undefined : resolve(filter_path);
     if (!existsSync(gprojFull)) {
       return { text: `.gproj not found: ${gprojFull}`, isError: true };
     }
     // Post-resolve defense-in-depth (rare but possible if path includes
     // dot-traversal that resolves into a leading dash).
-    for (const p of [gprojFull, outFull]) {
+    const resolved =
+      filterFull === undefined ? [gprojFull, outFull] : [gprojFull, outFull, filterFull];
+    for (const p of resolved) {
       if (p.startsWith("-")) {
         return { text: `Path may not start with '-': ${p}`, isError: true };
       }
@@ -207,7 +219,7 @@ export async function executeBuildData(
     const blocker = headlessSpawnBlocker(undefined, config);
     if (blocker) return { text: blocker, isError: true };
 
-    const args = buildBuildDataArgs(platform, outFull, gprojFull);
+    const args = buildBuildDataArgs(platform, outFull, gprojFull, filterFull);
     const logsRoot = config.logsPath;
     const tracker = new WorkbenchLaunchTracker(logsRoot, snapshotSessionDirs(logsRoot));
     if (launcher_nudge) {
@@ -259,6 +271,7 @@ export async function executeBuildData(
     lines.push(`## wb_build_data: ${platform} → ${outFull}`);
     lines.push("");
     lines.push(`Source: ${gprojFull}`);
+    if (filterFull !== undefined) lines.push(`Filter: ${filterFull} (-filterPath)`);
     lines.push(
       "Note: the -buildData plus -gproj form is unmeasured (DEC-047 L7); the verified evidence is the fresh file in out_dir, not the exit code.",
     );

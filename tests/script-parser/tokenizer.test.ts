@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { tokenize, withoutTrivia } from "../../src/script-parser/tokenizer.ts";
+import { tokenize, withoutTrivia } from "../../src/script-parser/tokenizer.js";
 
 describe("tokenize", () => {
   it("emits eof for empty input", () => {

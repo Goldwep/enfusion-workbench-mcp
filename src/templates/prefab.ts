@@ -44,6 +44,9 @@ export interface PrefabOptions {
   ancestorComponents?: ComponentDef[];
 }
 
+/** A component property key is written raw into the file, so it must be one identifier. */
+const PROPERTY_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
 /**
  * Generate an Enfusion .et prefab file.
  * Loads recipe from JSON, merges with ancestry and user components.
@@ -88,6 +91,12 @@ export function generatePrefab(opts: PrefabOptions): string {
 
       if (comp.properties) {
         for (const [key, value] of Object.entries(comp.properties)) {
+          // The key is written raw into the file, so it must be one identifier (as layout.ts).
+          if (!PROPERTY_KEY_RE.test(key)) {
+            throw new Error(
+              `component "${comp.type}": property key "${key}" is not an identifier (letters, digits, underscore)`,
+            );
+          }
           compNode.properties.push({ key, value });
         }
       }

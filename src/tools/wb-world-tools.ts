@@ -132,8 +132,10 @@ export type WorldToolsResponse = ActionOk | WorldToolsError;
 export type WorldToolsClient = Pick<WorkbenchClient, "call">;
 
 export interface WorldToolsOptions {
-  /** The project root a CSV `path` resolves under (Config.projectPath). */
+  /** The project addon root a CSV `path` resolves under (resolveAddonRoot of the config). */
   projectPath?: string;
+  /** Why no addon root resolved, when projectPath is unset; carried into the refusal. */
+  projectRefusal?: string;
 }
 
 const KNOWN_CODES: ReadonlySet<string> = new Set(Object.keys(ERROR_CODES));
@@ -432,7 +434,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && mutating) {
       f.next =
         "The call was lost and is never retried; read the world back (wb_entity list) and check wb_undo_redo before any retry.";
@@ -490,7 +492,8 @@ export function parseGrid(lines: string[]): number[][] {
 
 /**
  * The notes an ok handler answer carries only in its message (review round 1, W6-01): a false
- * scale write of importObjects and resetFlags' RELATIVE_Y rows that kept their coords.
+ * scale write of importObjects, resetFlags' RELATIVE_Y rows that kept their coords, and a
+ * floaters camera-sphere query stopped at its entity cap.
  */
 export function handlerNotes(action: string, message: string): string[] {
   const out: string[] = [];
@@ -501,6 +504,14 @@ export function handlerNotes(action: string, message: string): string[] {
   if (action === "resetFlags") {
     const m = /(\d+) RELATIVE_Y changes kept coords \(no terrain under them\)/.exec(message);
     if (m) out.push(`${m[1]} RELATIVE_Y change(s) kept their coords: no terrain under them`);
+  }
+  if (action === "floaters") {
+    const m = /sphere query was capped at (\d+) entities/.exec(message);
+    if (m) {
+      out.push(
+        `the camera-sphere scan stopped at ${m[1]} entities, so entities past the cap were not scanned: pass a smaller radius`,
+      );
+    }
   }
   return out;
 }
@@ -544,6 +555,7 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ActionOk 
         hits,
         missing,
       };
+      warnings.push(...handlerNotes(action, str(r.message)));
       if (hits.length > 0)
         next =
           "wb_view select with the hit ids selects them; wb_world_tools snapToTerrain moves them";
@@ -626,11 +638,14 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ActionOk 
 export function readImportCsv(
   rel: string,
   projectPath: string | undefined,
+  projectRefusal?: string,
 ): { file: string; rows: Array<{ line: number; row: string }>; header: boolean } {
   if (!projectPath) {
     throw new VocabularyError(
       "NOT_IN_PROJECT",
-      "path needs a project path (ENFUSION_PROJECT_PATH); or send rows",
+      projectRefusal
+        ? `path needs the project addon: ${projectRefusal}; or send rows`
+        : "path needs a project path (ENFUSION_PROJECT_PATH); or send rows",
     );
   }
   const file = resolve(projectPath, rel);
@@ -677,7 +692,7 @@ async function importFromCsv(
   const rel = str(params.path);
   let csv: ReturnType<typeof readImportCsv>;
   try {
-    csv = readImportCsv(rel, opts.projectPath);
+    csv = readImportCsv(rel, opts.projectPath, opts.projectRefusal);
   } catch (e) {
     if (e instanceof VocabularyError) return fail(action, `path:${rel}`, e.code, e.message);
     throw e;
@@ -1143,7 +1158,11 @@ export function registerWbWorldTools(
       // The CSV path is relative to the project addon (src/utils/addon-root.ts), resolved per call.
       const addon = resolveAddonRoot(config);
       return toToolResult(
-        await runWorldTools(client, input, { projectPath: addon.ok ? addon.root : undefined }),
+        await runWorldTools(
+          client,
+          input,
+          addon.ok ? { projectPath: addon.root } : { projectRefusal: addon.message },
+        ),
       );
     },
   );

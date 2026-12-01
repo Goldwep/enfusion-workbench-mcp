@@ -21,7 +21,7 @@
  *   npx --no tsx scripts/census/live/L01-snapshot.ts [--out <plan.json>] [--outline <file>]
  *       [--emit-queue <file>] [--module WorldEditor] [--state mode=edit,selection=none]
  *   npx --no tsx scripts/census/live/L01-snapshot.ts --really --id <lane> --sandbox <dir>
- *       --run-dir <dir> --module WorldEditor [--state ...] [--allow-owned] --only <step>
+ *       --run-dir <dir> --build <tag> --module WorldEditor [--state ...] [--allow-owned] --only <step>
  */
 
 import { createHash } from "node:crypto";

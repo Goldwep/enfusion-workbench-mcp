@@ -227,24 +227,111 @@ export function formatScenarioSummary(
   s: ScenarioSummary,
   filename: string,
   layerFiles: string[] = [],
+  layerScan?: LayerScan,
 ): string {
-  const cls = s.className ?? "(no className)";
+  // The header's own type is the mission-header class; there is no className
+  // qualifier on a vanilla header, so do not print a placeholder for it (audit A095).
+  const cls = s.className ? `${s.className} [${s.rootType}]` : s.rootType;
   const world = s.world ?? "(not set)";
   const factions = s.factions.length > 0 ? s.factions.join(", ") : "(none detected)";
   const lines = [
     `## Scenario: ${filename}`,
     "",
-    `- **Game mode**: ${cls} [${s.rootType}]`,
+    `- **Game mode**: ${cls}`,
     `- **Linked world**: ${world}`,
-    `- **Factions** (${s.factions.length}): ${factions}`,
-    `- **Bases/spawns**: ${s.baseCount}`,
-    `- **Objectives**: ${s.objectiveCount}`,
+    `- **Factions** (${s.factions.length}): ${factions} — named in the mission header`,
+    `- **Bases/spawns**: ${s.baseCount} — mission header entries`,
+    `- **Objectives**: ${s.objectiveCount} — mission header entries`,
     `- **Layer files**: ${layerFiles.length}${layerFiles.length > 0 ? ` (${layerFiles.join(", ")})` : ""}`,
-    "",
-    "### Detected scenario shape",
-    describeShape(s, layerFiles.length),
   ];
+  if (layerScan) {
+    lines.push(
+      `- **World layers** (${layerScan.dir}): game-mode entities ${layerScan.gameModeEntities.length > 0 ? layerScan.gameModeEntities.join(", ") : "none"}; ` +
+        `faction managers ${layerScan.factionManagers}; bases/spawn points ${layerScan.baseEntities}; capture-and-hold areas ${layerScan.objectiveEntities}`,
+    );
+    lines.push(
+      "  (counted by entity/component type name in the .layer text; an entity known only by its prefab path is not counted, and faction keys set in a prefab are not read)",
+    );
+  } else if (layerFiles.length === 0) {
+    lines.push(
+      "- **World layers**: not found in the project — the counts above come from the mission header only; factions, bases and objectives usually live in the world's layer files",
+    );
+  }
+  lines.push("", "### Detected scenario shape", describeShape(s, layerFiles.length));
   return lines.join("\n");
+}
+
+/** Type-name tallies from a world's `.layer` files (audit A095). */
+export interface LayerScan {
+  /** Layers directory, as found on disk. */
+  dir: string;
+  gameModeEntities: string[];
+  factionManagers: number;
+  baseEntities: number;
+  objectiveEntities: number;
+}
+
+/**
+ * Count known entity and component types in layer-file text. Layer files hold
+ * many top-level entities (and `$grp` blocks) so they are scanned as text, not
+ * parsed as one node. Brace depth is tracked (string values and `//` comments
+ * stripped first) so that an entity is told apart from a component: an entity
+ * opens a block at depth 0, or is a direct child of a `$grp Type` block (each
+ * child is one instance of that type). Only entity positions can name a game
+ * mode, so a component such as SCR_GameModeHealthSettings overridden inside the
+ * game-mode entity's `components {}` is not listed as one (audit A095).
+ */
+export function scanLayerTexts(dir: string, texts: string[]): LayerScan {
+  const gameModes = new Set<string>();
+  let factionManagers = 0;
+  let baseEntities = 0;
+  let objectiveEntities = 0;
+  const tallyBaseOrObjective = (type: string): void => {
+    if (/FactionManager$/.test(type)) factionManagers++;
+    else if (type === "SCR_CampaignMilitaryBaseComponent" || BASE_NODE_TYPES.has(type)) baseEntities++;
+    else if (OBJECTIVE_NODE_TYPES.has(type)) objectiveEntities++;
+  };
+  const tallyEntity = (type: string): void => {
+    if (/^SCR_\w*GameMode\w*$/.test(type) && !/Component$/.test(type)) gameModes.add(type);
+    else tallyBaseOrObjective(type);
+  };
+  type Frame = { grpType?: string };
+  for (const text of texts) {
+    const stack: Frame[] = [];
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/, "");
+      const lead = /^\s*(\$grp\s+)?([A-Za-z_]\w*)\b/.exec(line);
+      let first = true;
+      for (const ch of line) {
+        if (ch === "}") {
+          stack.pop();
+          continue;
+        }
+        if (ch !== "{") continue;
+        const frame: Frame = {};
+        if (first && lead) {
+          const parent = stack[stack.length - 1];
+          if (stack.length === 0) {
+            if (lead[1]) frame.grpType = lead[2];
+            else tallyEntity(lead[2]);
+          } else if (stack.length === 1 && parent?.grpType) {
+            tallyEntity(parent.grpType);
+          } else {
+            tallyBaseOrObjective(lead[2]);
+          }
+        }
+        first = false;
+        stack.push(frame);
+      }
+    }
+  }
+  return {
+    dir,
+    gameModeEntities: [...gameModes].sort(),
+    factionManagers,
+    baseEntities,
+    objectiveEntities,
+  };
 }
 
 /**
@@ -267,26 +354,39 @@ function resolveScenarioPath(scenarioPath: string, projectPath: string | undefin
  * Naming convention follows scenario_create: layers live in a sibling directory
  * named after the scenario stem under Worlds/. Returns just filenames (sorted).
  */
-function findSiblingLayers(confPath: string): string[] {
+export function findSiblingLayers(
+  confPath: string,
+  worldRef?: string,
+  projectPath?: string,
+): { dir: string | null; files: string[] } {
   const stem = basename(confPath, extname(confPath));
   // .conf usually lives under Missions/, with layers under Worlds/<stem>_Layers/
   const projectRoot = dirname(dirname(confPath));
-  const candidates = [
-    join(projectRoot, "Worlds", `${stem}_Layers`),
-    join(dirname(confPath), `${stem}_Layers`),
-  ];
+  const candidates: string[] = [];
+  // Follow the header's World ref first: the layers sit beside the world .ent as
+  // `<worldStem>_Layers`, and the world name need not match the .conf name (audit A095).
+  const worldPath = worldRef?.replace(/^\{[0-9A-Fa-f]{16}\}/, "").trim();
+  if (worldPath && /\.ent$/i.test(worldPath)) {
+    const worldDir = dirname(worldPath);
+    const worldStem = basename(worldPath, extname(worldPath));
+    for (const root of [projectPath, projectRoot]) {
+      if (root) candidates.push(join(root, worldDir, `${worldStem}_Layers`));
+    }
+  }
+  candidates.push(join(projectRoot, "Worlds", `${stem}_Layers`), join(dirname(confPath), `${stem}_Layers`));
   for (const dir of candidates) {
     if (!existsSync(dir)) continue;
     try {
       if (!statSync(dir).isDirectory()) continue;
-      return readdirSync(dir)
+      const files = readdirSync(dir)
         .filter((f) => f.toLowerCase().endsWith(".layer"))
         .sort();
+      return { dir, files };
     } catch {
       // best-effort — sibling layers are informational
     }
   }
-  return [];
+  return { dir: null, files: [] };
 }
 
 export function registerScenarioInspect(server: McpServer, config?: Config): void {
@@ -295,8 +395,9 @@ export function registerScenarioInspect(server: McpServer, config?: Config): voi
     {
       description:
         "Read-only inspector for an Enfusion scenario .conf file. " +
-        "Parses the mission header and reports the game mode class, linked world, factions, " +
-        "base/spawn-point count, objective count, and any sibling *_Layers/*.layer files. " +
+        "Parses the mission header and reports its class, linked world, and the factions, base/spawn and objective entries the header itself names. " +
+        "Follows the header's World ref to the project's `<World>_Layers/*.layer` files, lists them, and counts game-mode, faction-manager, base/spawn-point and capture-and-hold entities in them by type name " +
+        "(entities known only by prefab are not counted; a world outside the project is not read). " +
         "Pure filesystem operation — no project-index DB required. " +
         "Complement to `scenario_create_conflict` (which writes scenarios).",
       inputSchema: {
@@ -323,13 +424,25 @@ export function registerScenarioInspect(server: McpServer, config?: Config): voi
         const content = readFileSync(fullPath, "utf-8");
         const root = parse(content);
         const summary = extractScenarioSummary(root);
-        const layerFiles = findSiblingLayers(fullPath);
+        const layers = findSiblingLayers(fullPath, summary.world, config?.projectPath);
+        let layerScan: LayerScan | undefined;
+        if (layers.dir) {
+          const texts: string[] = [];
+          for (const f of layers.files) {
+            try {
+              texts.push(readFileSync(join(layers.dir, f), "utf-8"));
+            } catch {
+              // best-effort — an unreadable layer is skipped
+            }
+          }
+          layerScan = scanLayerTexts(layers.dir, texts);
+        }
 
         return {
           content: [
             {
               type: "text" as const,
-              text: formatScenarioSummary(summary, basename(fullPath), layerFiles),
+              text: formatScenarioSummary(summary, basename(fullPath), layers.files, layerScan),
             },
           ],
         };

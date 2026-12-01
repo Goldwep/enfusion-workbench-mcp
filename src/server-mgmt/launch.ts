@@ -45,12 +45,23 @@ export const DEFAULT_SERVER_EXE_PATH =
  */
 const EXTRA_ARG_RE = /^-[a-zA-Z0-9_=:.,/\\-]+$/;
 
+/**
+ * A value entry for the flag just before it (`-maxFPS`, `60`; `-profile`,
+ * `C:\srv\my profile`): the dedicated server's value flags are
+ * space-separated (data/wiki/pages.json: `ArmaReforgerServer.exe -maxFPS 60`,
+ * `-profile <dir> -maxFPS 60`). It must not start
+ * with '-' and carries no double quote or control character; spaces are safe
+ * because the spawn passes argv as an array with `shell: false`.
+ */
+const EXTRA_ARG_VALUE_RE = /^[^-"\u0000-\u001f\u007f][^"\u0000-\u001f\u007f]*$/;
+
 /** Hard cap on extra args — prevents argv explosion. */
 const MAX_EXTRA_ARGS = 10;
 
 /**
  * Per-arg validator. Throws on the first bad arg; returns silently on a
- * clean set.
+ * clean set. An entry not starting with '-' is accepted only as the single
+ * value of the flag right before it, and only when that flag has no `=`.
  */
 export function validateExtraArgs(extraArgs: readonly string[]): void {
   if (extraArgs.length > MAX_EXTRA_ARGS) {
@@ -58,16 +69,23 @@ export function validateExtraArgs(extraArgs: readonly string[]): void {
       `Too many extra_args: ${extraArgs.length} (max ${MAX_EXTRA_ARGS})`,
     );
   }
+  let prevTakesValue = false;
   for (const arg of extraArgs) {
     if (typeof arg !== "string" || arg.length === 0) {
       throw new Error("extra_args entries must be non-empty strings");
     }
+    if (prevTakesValue && EXTRA_ARG_VALUE_RE.test(arg)) {
+      prevTakesValue = false;
+      continue;
+    }
     if (!EXTRA_ARG_RE.test(arg)) {
       throw new Error(
         `Invalid extra_args entry: ${JSON.stringify(arg)} — must match ${EXTRA_ARG_RE} ` +
-          "(starts with '-', no shell metacharacters)",
+          "(starts with '-', no shell metacharacters), or be the one value of the flag before it " +
+          "(no leading '-', no double quote or control character; that flag has no '=')",
       );
     }
+    prevTakesValue = !arg.includes("=");
   }
 }
 
@@ -226,18 +244,29 @@ export function pidFilePathFor(serverConfigPath: string): string {
 }
 
 /**
- * Atomic write: write to `<path>.tmp` then rename over the target. Prevents
- * a half-written PID file if the process is killed mid-write.
+ * Atomic write: write to `<path>.<pid>.tmp` then rename over the target.
+ * Prevents a half-written PID file if the process is killed mid-write. The
+ * temp name is per process so two MCP servers writing the same PID file at
+ * once do not share (and tear) one temp file (audit A253).
  */
 export function writePidFile(
   pidFilePath: string,
   contents: PidFileContents,
 ): void {
-  const tmp = `${pidFilePath}.tmp`;
-  writeFileSync(tmp, JSON.stringify(contents, null, 2), {
-    encoding: "utf-8",
-  });
-  renameSync(tmp, pidFilePath);
+  const tmp = `${pidFilePath}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, JSON.stringify(contents, null, 2), {
+      encoding: "utf-8",
+    });
+    renameSync(tmp, pidFilePath);
+  } catch (e) {
+    try {
+      unlinkSync(tmp);
+    } catch {
+      // best-effort — the temp file may not exist
+    }
+    throw e;
+  }
 }
 
 /**

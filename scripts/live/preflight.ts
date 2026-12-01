@@ -85,7 +85,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadConfig } from "../../src/config.js";
 import { LAUNCHER_WINDOW_TITLE } from "../../src/workbench/launcher-nudge.js";
 import { LeaseError } from "../../src/workbench/lease.js";
@@ -1104,7 +1104,8 @@ export async function stepAssertProject(ctx: PreflightContext): Promise<StepResu
   }
   // Read until the line appears or the deadline passes. An automatic log must
   // be born after this lane's spawn, or the assertion would read the PREVIOUS
-  // session's log; a log named on the command line is read as given.
+  // session's log; a log named on the command line is read as given only
+  // when this run spawned nothing, and otherwise must be born after the spawn.
   const clock = ctx.clock ?? Date.now;
   const sleep = ctx.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const deadline = clock() + (ctx.assertWaitMs ?? ctx.logWaitMs ?? ASSERT_WAIT_MS);
@@ -1114,6 +1115,20 @@ export async function stepAssertProject(ctx: PreflightContext): Promise<StepResu
   for (;;) {
     if (auto) logPath = newestSessionLog(ctx.logsPath ?? "", ctx.state.launchedAt) ?? logPath;
     if (logPath && existsSync(logPath)) {
+      // After a real launch a named log counts only when its logs_ folder was born after the
+      // spawn: one named before the launch is a previous session's.
+      const launchedAt = ctx.state.launchedAt;
+      if (!auto && launchedAt !== undefined && !bornAtOrAfter(dirname(logPath), launchedAt)) {
+        return {
+          step: 9,
+          name,
+          ok: false,
+          detail:
+            "the session log named with --session-log was born before this launch; refusing to " +
+            "read a previous session's log (omit --session-log to find this launch's log)",
+          instruction,
+        };
+      }
       opened = openedProjectFromLog(readFileSync(logPath, "utf-8"), pattern);
       if (opened !== null) break;
     }
@@ -1199,6 +1214,32 @@ export function formatStep(r: StepResult): string {
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Why `gproj` is not the 2.0 sandbox project, or null. The sandbox folder must be named
+ * `EMCP2_sandbox` and the project must be `<sandbox>/EMCP2_sandbox.gproj` (plan 5.1): pre-flight
+ * launches it and step 9 asserts against the same path, so a wrong --gproj would pass both.
+ * Case is ignored (Windows paths). Pure.
+ */
+export function sandboxProjectRefusal(sandboxDir: string, gproj: string): string | null {
+  if (basename(resolve(sandboxDir)).toLowerCase() !== SANDBOX_NAME.toLowerCase()) {
+    return `Refusing: the sandbox folder ${sandboxDir} is not named ${SANDBOX_NAME}; pre-flight launches only the 2.0 sandbox (plan 5.1)`;
+  }
+  const want = resolve(sandboxDir, `${SANDBOX_NAME}.gproj`);
+  if (resolve(gproj).toLowerCase() !== want.toLowerCase()) {
+    return `Refusing to launch ${gproj}: pre-flight launches only ${want} (plan 5.1)`;
+  }
+  return null;
+}
+
+/** True when `dir` was born at or after `t` (ms). A birth time that cannot be read is false. */
+function bornAtOrAfter(dir: string, t: number): boolean {
+  try {
+    return statSync(dir).birthtimeMs >= t;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The newest `logs_*` directory's console.log under `logsPath`, or null. With
@@ -1355,6 +1396,11 @@ export async function main(argv: string[]): Promise<number> {
       now: () => new Date(),
       state: {},
     };
+    const notSandbox = sandboxProjectRefusal(ctx.sandboxDir, ctx.gproj);
+    if (notSandbox) {
+      console.error(toPlaceholders(notSandbox, ph));
+      return 2;
+    }
     const saa = scriptAuthorizeAllRefusal(ctx);
     if (saa) {
       console.error(toPlaceholders(saa, ph));

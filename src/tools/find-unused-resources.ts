@@ -56,6 +56,22 @@ export function decodeCursor(
 
 // ── Formatter ────────────────────────────────────────────────────────────────
 
+/**
+ * A087: the index parses references from resource-scan.ts SCANNABLE_EXTENSIONS
+ * and regex-sweeps REF_SWEEP_EXTENSIONS (.layer .c .bt .ct .agr .agf .asi) for
+ * `{GUID}path` strings only. A reference there written as a bare path (e.g. a
+ * script's Resource.Load("Prefabs/X.et")) is not seen, and meshes (.xob, which
+ * name their materials) are not read, so such a resource is listed as unused.
+ * A115: the parser reads only the first root node of a parsed file, so a
+ * reference that sits only in a later root of a multi-root file is not seen.
+ */
+export const UNSCANNED_REFERRERS_CAVEAT =
+  "Caveat: references are parsed from .gproj .conf .et .layout .ent .emat .ptc .styles .st .acp .sig .afm files. " +
+  "In world layers (.layer), scripts (.c), behaviour trees (.bt), .ct, animation graphs (.agr .agf) and .asi files only references written with their {GUID} are counted; " +
+  "a bare path there (e.g. Resource.Load(\"Prefabs/X.et\") in a script) is NOT counted, a reference only in a later root of a multi-root parsed file is NOT counted, " +
+  "and meshes (.xob, which name their .emat materials) are not read, " +
+  "so a resource listed here can still be in use. Check prefabs, configs and materials against those files before deleting anything.";
+
 export function formatUnusedPage(input: {
   rows: ResourceRow[];
   total: number;
@@ -92,6 +108,8 @@ export function formatUnusedPage(input: {
   } else {
     lines.push("(no more pages)");
   }
+  lines.push("");
+  lines.push(UNSCANNED_REFERRERS_CAVEAT);
   return lines.join("\n");
 }
 
@@ -106,7 +124,11 @@ export function registerFindUnusedResources(
     {
       description:
         "List resources with zero inbound references — orphans that no inheritance / asset_path / dep / value entry points at. " +
-        "Use this before publishing a mod to find dead assets you can prune, or for general index hygiene. " +
+        "Use this before publishing a mod to find candidate dead assets, or for general index hygiene. " +
+        "References are parsed from .gproj/.conf/.et/.layout/.ent/.emat/.ptc/.styles/.st/.acp/.sig/.afm files; " +
+        ".layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, and meshes (.xob) are not read, " +
+        "so a resource used only by a bare path with no {GUID} (e.g. in a script), only in a later root of a multi-root parsed file, " +
+        "or only by a mesh is still listed; verify before pruning. " +
         "Read-only; pair with `refactor_remove_unused` (L5) when ready to actually delete. Paginate via `cursor`.",
       inputSchema: {
         source: z

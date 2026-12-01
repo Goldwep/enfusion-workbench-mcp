@@ -11,7 +11,7 @@
  */
 
 import chokidar, { type FSWatcher } from "chokidar";
-import { relative } from "node:path";
+import { isAbsolute, relative, sep } from "node:path";
 import Database from "better-sqlite3";
 import { logger } from "../utils/logger.js";
 import { crawl } from "../project-index/crawler.js";
@@ -63,7 +63,7 @@ export class ProjectWatcher {
       persistent: true,
       // Don't replay existing files as add events at startup.
       ignoreInitial: true,
-      ignored: (watchedPath) => isIgnoredPath(watchedPath),
+      ignored: (watchedPath) => isIgnoredPath(watchedPath, this.projectRoot),
     });
 
     this.watcher.on("add", (path) => this.handleChange(path));
@@ -171,27 +171,59 @@ export class ProjectWatcher {
   }
 
   /**
-   * Flush pending changes by re-crawling the project root. The files-table
-   * mtime/size check inside scanProject makes this incremental: only the
-   * actually-changed files re-parse. Re-walking the directory tree is cheap
-   * (microseconds for small projects, ~tens of ms for large ones).
-   *
-   * Future optimization: scan only `pending` files instead of the whole root.
+   * Flush pending changes by re-crawling only the projects that own them
+   * (audit A126): a change in one addon of a large source (a workshop folder)
+   * no longer re-walks every addon. The files-table mtime/size check inside
+   * scanProject keeps each re-crawl incremental. A path with no indexed owner
+   * inside the watched root (a new addon, a .gproj added or removed) falls
+   * back to re-crawling the whole root.
    */
   private flush(): void {
-    const changedCount = this.pending.size;
+    const changed = [...this.pending];
     this.pending.clear();
-    if (changedCount === 0) return;
+    if (changed.length === 0) return;
 
-    logger.debug(`[watcher] flush ${changedCount} change(s) — re-crawling ${this.projectRoot}`);
+    const roots = crawlRootsFor(this.db, this.projectRoot, changed);
+    logger.debug(
+      `[watcher] flush ${changed.length} change(s) — re-crawling ${roots.join(", ")}`,
+    );
     try {
-      crawl(this.db, [{ path: this.projectRoot, kind: this.source }]);
+      crawl(
+        this.db,
+        roots.map((path) => ({ path, kind: this.source })),
+      );
     } catch (e) {
       logger.warn(
         `[watcher] crawl failed for ${this.projectRoot}: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
   }
+}
+
+/**
+ * The roots a flush re-crawls for `changed` paths under `watchRoot`: each
+ * path's owning project root, or `[watchRoot]` alone when any path is a
+ * .gproj or has no indexed owner inside `watchRoot`. Exported for tests.
+ */
+export function crawlRootsFor(
+  db: Database.Database,
+  watchRoot: string,
+  changed: string[],
+): string[] {
+  const roots = new Set<string>();
+  for (const p of changed) {
+    if (p.toLowerCase().endsWith(".gproj")) return [watchRoot];
+    const owner = resolveOwningProject(db, p);
+    if (owner === null || !isInsideOrSame(owner.root_path, watchRoot)) return [watchRoot];
+    roots.add(owner.root_path);
+  }
+  return [...roots];
+}
+
+/** True when `p` is `root` or lies below it (case-insensitive on Windows). */
+function isInsideOrSame(p: string, root: string): boolean {
+  const rel = relative(root, p);
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel));
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -201,10 +233,16 @@ function hasWatchedExtension(path: string): boolean {
   return isParsedTextPath(path) || isMetaSidecar(path);
 }
 
-function isIgnoredPath(watchedPath: string): boolean {
+/**
+ * True when `watchedPath` lies in a skipped directory BELOW `projectRoot`.
+ * chokidar passes absolute paths, the root itself included, so only the
+ * root-relative segments are tested: a root such as `C:\dev\dist\addons`
+ * must not ignore itself (audit A130). Exported for tests.
+ */
+export function isIgnoredPath(watchedPath: string, projectRoot: string): boolean {
   // chokidar passes directory and file paths through this matcher. We only
   // need to filter out junk dirs; file-level extension filtering happens in
   // the event handlers.
-  const parts = watchedPath.split(/[\\/]/);
+  const parts = relative(projectRoot, watchedPath).split(/[\\/]/);
   return parts.some((p) => SKIP_DIRS.has(p));
 }

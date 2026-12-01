@@ -29,6 +29,7 @@ import {
   copyFileSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmdirSync,
   rmSync,
   statSync,
@@ -37,11 +38,16 @@ import { createHash, randomBytes } from "node:crypto";
 import { findGameAcrossSteamLibraries, steamRootOf } from "../utils/steam.js";
 import { basename, join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { encodeRequest, decodeResponse } from "./protocol.js";
 import { logger } from "../utils/logger.js";
 import type { Config } from "../config.js";
-import { killProcessTree, runningWorkbenchPids, tailLines } from "./cli-runner.js";
+import {
+  killProcessTree,
+  probeWorkbenchPids,
+  resolveWorkbenchExe,
+  tailLines,
+} from "./cli-runner.js";
 import {
   LeaseError,
   acquireLease,
@@ -66,7 +72,7 @@ import {
   buildTimeoutDiagnostics,
   scriptCompileFailure,
 } from "./launch-reports.js";
-import { checkWorkbenchVisibleDeps, type WbDepsCheck } from "./wb-deps.js";
+import { checkWorkbenchVisibleDeps, extractGprojDeps, type WbDepsCheck } from "./wb-deps.js";
 
 const DEFAULT_CLIENT_ID = "EnfusionMCP";
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -75,6 +81,8 @@ const MAX_RESPONSE_SIZE = 10 * 1024 * 1024;
 const WORKBENCH_EXE = "ArmaReforgerWorkbenchSteamDiag.exe";
 const WORKBENCH_SUBDIR = "Workbench";
 const HANDLER_FOLDER = "EnfusionMCP";
+/** Suffix of a handler file staged during install (not ".c": never compiled). */
+const HANDLER_STAGE_SUFFIX = ".emcp-tmp";
 const LAUNCH_POLL_INTERVAL_MS = 3_000;
 const LAUNCH_TIMEOUT_MS = 90_000;
 /** How long to wait for Workbench to recompile handler scripts after installation. */
@@ -151,6 +159,8 @@ export interface DiagnosticReport {
   bundledScripts: { path: string; exists: boolean };
   standaloneAddon: { path: string; exists: boolean; fileCount: number };
   installedMods: Array<{ modDir: string; handlerDir: string; fileCount: number }>;
+  /** Where installedMods was looked for, as text for messages (empty: nowhere). */
+  installedModsSearched?: string[];
   /** Result of the NET API probe. */
   netApi: "up_with_handlers" | "up_no_handlers" | "refused" | "timeout" | "error";
   netApiError?: string;
@@ -195,6 +205,8 @@ export class WorkbenchError extends Error {
   connectionDropped = false;
   /** Set on a LOST that came from the client's own timer: no answer at all in the time given. */
   timedOut = false;
+  /** Set when the TCP connect succeeded before the failure: something listens on the NET API port. */
+  connected = false;
 
   constructor(
     message: string,
@@ -433,12 +445,34 @@ export function findDefaultModGproj(config: Config | undefined): string | null {
 
 /** Outcome of mapping a GetLoadedProjects payload onto .gproj files on disk. */
 export interface OpenProjectResolution {
-  /** The single resolved .gproj, or null when none or several resolved. */
+  /**
+   * The single resolved .gproj, or null when none or several resolved, or
+   * when other non-base-game entries did not resolve (one may be the open
+   * project) and that .gproj does not declare enough dependencies to cover them.
+   */
   gproj: string | null;
   /** Every distinct .gproj a loaded-project entry resolved to. */
   candidates: string[];
   /** The entries Workbench reported, rendered as text for messages. */
   entries: string[];
+  /** Per entry (same order as `entries`): the .gproj it resolved to, or null. */
+  resolved: Array<string | null>;
+  /** Entries, other than the base game, that resolved to no .gproj on disk. */
+  unresolved: string[];
+}
+
+/** Loaded-project names of the base game, which never resolve under projectPath. */
+const BASE_GAME_PROJECTS = new Set(["armareforger"]);
+/** Project GUID of the base game (ArmaReforger), a dependency of every mod. */
+const BASE_GAME_GUID = "58D0FB3206B6F859";
+
+/** Non-base-game dependency GUIDs a .gproj declares; null when it cannot be read or parsed. */
+function nonBaseDeps(gproj: string): string[] | null {
+  try {
+    return extractGprojDeps(readFileSync(gproj, "utf-8")).filter((g) => g !== BASE_GAME_GUID);
+  } catch {
+    return null;
+  }
 }
 
 /** True for a bare addon name (no separators, not "." or ".."). */
@@ -458,7 +492,17 @@ function isPlainName(s: string): boolean {
  * with a `path` resolves to that .gproj (or the .gproj inside that
  * directory). Exactly one distinct result is required: several (the open
  * project plus a user-addon dependency) are ambiguous because the entry
- * order is [unverified], so the caller refuses rather than guesses.
+ * order is [unverified], so the caller refuses rather than guesses. One
+ * result beside entries that resolve to nothing (other than the base game)
+ * is refused too, since an unresolved entry may be the open project, kept
+ * outside projectPath, and the resolved one only its dependency; unless the
+ * resolved .gproj itself declares at least as many non-base dependencies as
+ * there are unresolved entries (the open project plus Workshop addons it
+ * depends on). That rule relies on Workbench listing dependencies of
+ * dependencies too [unverified]; with direct dependencies only, an open
+ * project outside projectPath whose one resolved dependency has its own
+ * dependency would be taken for that dependency. A name
+ * cannot tell two same-named folders apart; that case is not detected here.
  * Exported for tests.
  */
 export function resolveLoadedProjectGproj(
@@ -486,26 +530,54 @@ export function resolveLoadedProjectGproj(
   };
 
   const entries: string[] = [];
+  const resolved: Array<string | null> = [];
+  const unresolved: string[] = [];
   const found = new Map<string, string>();
   for (const entry of list) {
     let gproj: string | null = null;
+    let name: string | undefined;
     if (typeof entry === "string") {
       entries.push(entry);
+      name = entry;
       gproj = entry.toLowerCase().endsWith(".gproj") ? byPath(entry) : byName(entry);
     } else if (entry && typeof entry === "object") {
       const e = entry as Record<string, unknown>;
-      const name =
-        typeof e.name === "string" ? e.name : typeof e.id === "string" ? e.id : undefined;
+      name = typeof e.name === "string" ? e.name : typeof e.id === "string" ? e.id : undefined;
       const path = typeof e.path === "string" ? e.path : undefined;
       entries.push(JSON.stringify(entry));
       gproj = path ? byPath(path, name) : name ? byName(name) : null;
     } else {
       entries.push(String(entry));
     }
+    resolved.push(gproj);
     if (gproj) found.set(normalizeGprojKey(gproj), gproj);
+    else if (!(name && BASE_GAME_PROJECTS.has(name.toLowerCase()))) {
+      unresolved.push(entries[entries.length - 1]);
+    }
   }
   const candidates = [...found.values()];
-  return { gproj: candidates.length === 1 ? candidates[0] : null, candidates, entries };
+  // One resolved project beside unresolved entries is accepted only when its
+  // own .gproj declares at least that many non-base dependencies: then every
+  // unresolved entry can be one of them (a Workshop addon outside
+  // projectPath). If instead the open project were the unresolved entry, the
+  // resolved one would be its dependency, whose own dependencies are loaded
+  // too and either resolve (a second candidate) or add to `unresolved`, so
+  // the unresolved count always exceeds its dependency count: refused.
+  let gproj: string | null = null;
+  if (candidates.length === 1) {
+    if (unresolved.length === 0) gproj = candidates[0];
+    else {
+      const deps = nonBaseDeps(candidates[0]);
+      if (deps && new Set(deps).size >= unresolved.length) gproj = candidates[0];
+    }
+  }
+  return {
+    gproj,
+    candidates,
+    entries,
+    resolved,
+    unresolved,
+  };
 }
 
 // ── Serial call queue (U30, U6; DEC-048 package A) ───────────────────────────
@@ -858,8 +930,9 @@ export class WorkbenchClient {
   /**
    * PIDs of running Workbench processes, checked right before a GUI spawn
    * (the same tasklist probe the headless runs use); replaceable for tests.
+   * null = the process table could not be read, which is not "none running".
    */
-  workbenchPids: () => number[] = () => runningWorkbenchPids();
+  workbenchPids: () => number[] | null = () => probeWorkbenchPids();
 
   /** Serial queue every NET exchange goes through (U30); replaceable for tests. */
   queue: CallQueue = new CallQueue();
@@ -996,8 +1069,8 @@ export class WorkbenchClient {
         throw new WorkbenchError(
           "A Workbench launch is already in progress for a different project " +
             `(${this.launchTargetDisplay ?? this.launchTarget}); refusing to launch ${gprojPath}. ` +
-            "Wait for the in-flight launch to finish (wb_state / wb_diagnose), then stop Workbench " +
-            "with wb_stop before launching another project.",
+            "Wait for the in-flight launch to finish (wb_state / wb_diagnose), then close that " +
+            "Workbench by hand (no tool closes it) before launching another project.",
           "LAUNCH_MISMATCH",
         );
       }
@@ -1105,7 +1178,9 @@ export class WorkbenchClient {
     if (resolution.entries.length === 0) return { match: "unknown", reported };
     const want = normalizeGprojKey(gprojPath);
     // An entry is a name (the folder name or the .gproj ID; which one is
-    // [unverified]) or a path that resolved to a .gproj on disk.
+    // [unverified]) or a path that resolved to a .gproj on disk. A name match
+    // counts only for an entry that resolved to no .gproj: one that resolved
+    // to a different .gproj is a different project of the same name.
     const names = new Set([basename(dirname(resolve(gprojPath))).toLowerCase()]);
     try {
       const id = /^\s*ID\s+"([^"\r\n]+)"/m.exec(readFileSync(gprojPath, "utf-8"));
@@ -1115,7 +1190,9 @@ export class WorkbenchClient {
     }
     const loaded =
       resolution.candidates.some((c) => normalizeGprojKey(c) === want) ||
-      resolution.entries.some((e) => names.has(e.toLowerCase()));
+      resolution.entries.some(
+        (e, i) => resolution.resolved[i] === null && names.has(e.toLowerCase()),
+      );
     return { match: loaded ? "loaded" : "other", reported };
   }
 
@@ -1133,8 +1210,8 @@ export class WorkbenchClient {
         : `Workbench is running, but which project it has open could not be read (${reported})`;
     throw new WorkbenchError(
       `${what}; ${gprojPath} is not loaded in it. Nothing was installed, opened or launched. ` +
-        "Stop that Workbench (wb_stop, or close it) before launching this project, or call " +
-        "wb_launch without gprojPath to use the open project.",
+        "Close that Workbench by hand (no tool closes it; wb_stop only leaves play mode) " +
+        "before launching this project, or call wb_launch without gprojPath to use the open project.",
       "LAUNCH_MISMATCH",
     );
   }
@@ -1251,32 +1328,60 @@ export class WorkbenchClient {
       fileCount: standaloneFileCount,
     };
 
-    // Scan project path for mods that have handler scripts installed
+    // --- Lease and no-autolaunch marker (read-only; never takes the lease) ---
+    let lease: DiagnosticReport["lease"] = null;
+    let noAutolaunch: DiagnosticReport["noAutolaunch"] = null;
+    if (this.config) {
+      const leasePath = resolveLeasePath(this.config);
+      const check = checkLease(leasePath, this.leaseDeps);
+      lease = {
+        path: leasePath,
+        check,
+        ours: "lease" in check && check.lease.session === LEASE_SESSION,
+        session: LEASE_SESSION,
+      };
+      const markerPath = resolveNoAutolaunchPath(this.config);
+      noAutolaunch = { path: markerPath, exists: isNoAutolaunch(markerPath) };
+    }
+
+    // Mods that have handler scripts installed: every addon directly under
+    // projectPath, projectPath itself (when it is the mod folder), and the
+    // project the lease records as launched (wb_launch may open a project
+    // outside projectPath, DEC-058).
     const installedMods: DiagnosticReport["installedMods"] = [];
-    if (this.config?.projectPath && existsSync(this.config.projectPath)) {
+    const installedModsSearched: string[] = [];
+    const seen = new Set<string>();
+    const addMod = (modDir: string): void => {
+      const key = resolve(modDir).toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      const handlerDir = join(modDir, "Scripts", "WorkbenchGame", HANDLER_FOLDER);
       try {
-        for (const entry of readdirSync(this.config.projectPath, { withFileTypes: true })) {
-          if (!entry.isDirectory()) continue;
-          if (entry.name === HANDLER_FOLDER) continue; // standalone, covered above
-          const handlerDir = join(
-            this.config.projectPath,
-            entry.name,
-            "Scripts",
-            "WorkbenchGame",
-            HANDLER_FOLDER,
-          );
-          if (existsSync(handlerDir)) {
-            const fileCount = readdirSync(handlerDir).filter((f) => f.endsWith(".c")).length;
-            installedMods.push({
-              modDir: join(this.config.projectPath, entry.name),
-              handlerDir,
-              fileCount,
-            });
-          }
+        if (existsSync(handlerDir)) {
+          const fileCount = readdirSync(handlerDir).filter((f) => f.endsWith(".c")).length;
+          installedMods.push({ modDir, handlerDir, fileCount });
         }
       } catch {
         /* ignore */
       }
+    };
+    if (this.config?.projectPath && existsSync(this.config.projectPath)) {
+      installedModsSearched.push(`${this.config.projectPath} and the addons directly under it`);
+      addMod(this.config.projectPath);
+      try {
+        for (const entry of readdirSync(this.config.projectPath, { withFileTypes: true })) {
+          if (!entry.isDirectory()) continue;
+          if (entry.name === HANDLER_FOLDER) continue; // standalone, covered above
+          addMod(join(this.config.projectPath, entry.name));
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    const leaseProject = lease && "lease" in lease.check ? lease.check.lease.project : null;
+    if (leaseProject) {
+      installedModsSearched.push(`${dirname(leaseProject)} (the project the lease records)`);
+      addMod(dirname(leaseProject));
     }
 
     // --- NET API probe ---
@@ -1303,22 +1408,6 @@ export class WorkbenchClient {
       }
     }
 
-    // --- Lease and no-autolaunch marker (read-only; never takes the lease) ---
-    let lease: DiagnosticReport["lease"] = null;
-    let noAutolaunch: DiagnosticReport["noAutolaunch"] = null;
-    if (this.config) {
-      const leasePath = resolveLeasePath(this.config);
-      const check = checkLease(leasePath, this.leaseDeps);
-      lease = {
-        path: leasePath,
-        check,
-        ours: "lease" in check && check.lease.session === LEASE_SESSION,
-        session: LEASE_SESSION,
-      };
-      const markerPath = resolveNoAutolaunchPath(this.config);
-      noAutolaunch = { path: markerPath, exists: isNoAutolaunch(markerPath) };
-    }
-
     return {
       host,
       port,
@@ -1328,6 +1417,7 @@ export class WorkbenchClient {
       bundledScripts,
       standaloneAddon,
       installedMods,
+      installedModsSearched,
       netApi,
       netApiError,
       lease,
@@ -1404,10 +1494,15 @@ export class WorkbenchClient {
       if (mode === "edit") {
         this._state.mode = "edit";
       } else if (mode === "play" || mode === "game") {
-        // Scripts return "game" when in play mode (WorldEditorAPI unavailable)
+        // EMCP_WB_GetState answers "play", "edit" or "no_world"; "game" is the
+        // pre-A019 handlers' play answer, still accepted.
         this._state.mode = "play";
+      } else if (mode === "no_world") {
+        // No world loaded: drop any cached "edit"/"play" so the mode gates
+        // (requireEditMode, menuRunGate) ask for a fresh read.
+        this._state.mode = "unknown";
       }
-      // "no_world_editor" and unrecognised values leave mode as-is (stays "unknown")
+      // "no_world_editor" and unrecognised values leave mode as-is
     }
   }
 
@@ -1626,7 +1721,12 @@ export class WorkbenchClient {
       resolution.candidates.length > 1
         ? `several loaded projects resolve to addons on disk (${resolution.candidates.join(", ")}) ` +
           "and which one is open cannot be told apart"
-        : `none of the loaded projects resolves to a .gproj under ${this.config?.projectPath ?? "(no projectPath)"}`;
+        : resolution.candidates.length === 1
+          ? `only ${resolution.candidates[0]} resolves to an addon on disk; ` +
+            `${resolution.unresolved.join(", ")} resolve to no .gproj under ` +
+            `${this.config?.projectPath ?? "(no projectPath)"}, and the open project may be one of ` +
+            "them (kept elsewhere) with the resolved addon only its dependency"
+          : `none of the loaded projects resolves to a .gproj under ${this.config?.projectPath ?? "(no projectPath)"}`;
     throw new WorkbenchError(
       `Handler recovery refused: the open project could not be resolved — ${why}. ` +
         `Workbench reported: ${reported}. ${remedy}`,
@@ -1670,6 +1770,43 @@ export class WorkbenchClient {
       });
     } catch (e) {
       throw new WorkbenchError(e instanceof Error ? e.message : String(e), "LAUNCH_FAILED");
+    }
+    // A path that is not an existing file must not get a handler folder created
+    // beside it (A138).
+    let isFile = false;
+    try {
+      isFile = statSync(resolvedGproj).isFile();
+    } catch {
+      /* missing or unreadable: refused below */
+    }
+    if (!isFile) {
+      throw new WorkbenchError(
+        `Project file not found: ${resolvedGproj}. Nothing was installed or launched.`,
+        "LAUNCH_FAILED",
+      );
+    }
+    // A refused port is no proof that no Workbench runs: it may be starting,
+    // have the NET API off, or be another session's (or a headless run's).
+    // Never spawn beside one, and refuse before any handler is copied (A003).
+    const pids = this.workbenchPids();
+    if (pids === null) {
+      throw new WorkbenchError(
+        "Could not read the process table (tasklist failed), so it is unknown whether a " +
+          `Workbench (${WORKBENCH_EXE}) is already running. No Workbench was started and nothing ` +
+          "was installed: spawning beside a running one would drop its session. Retry, or start " +
+          "Workbench by hand.",
+        "LAUNCH_FAILED",
+      );
+    }
+    if (pids.length > 0) {
+      throw new WorkbenchError(
+        `Workbench is already running (${WORKBENCH_EXE}, pid ${pids.join(", ")}) but its NET API ` +
+          "refused the connection (still starting, NET API off, or opened by hand). No second " +
+          "Workbench was started and nothing was installed: Steam's launcher would forward the " +
+          "arguments to the open one and drop its session. Wait and retry, enable File > Options > " +
+          "General > Net API, or close that Workbench first.",
+        "LAUNCH_FAILED",
+      );
     }
     this.installHandlerScripts(dirname(resolvedGproj));
     // Remove any leftover standalone addon to prevent duplicate class errors.
@@ -1728,29 +1865,37 @@ export class WorkbenchClient {
       });
     }
 
-    // A refused port is no proof that no Workbench runs: it may be starting,
-    // have the NET API off, or be another session's. Never spawn beside one.
-    const pids = this.workbenchPids();
-    if (pids.length > 0) {
-      throw new WorkbenchError(
-        `Workbench is already running (${WORKBENCH_EXE}, pid ${pids.join(", ")}) but its NET API ` +
-          "refused the connection (still starting, NET API off, or opened by hand). No second " +
-          "Workbench was started: Steam's launcher would forward the arguments to the open one " +
-          "and drop its session. Wait and retry, enable File > Options > General > Net API, or " +
-          "close that Workbench first.",
-        "LAUNCH_FAILED",
-      );
-    }
-
     logger.info(
       `Launching Workbench: ${exePath}${args.length ? ` ${args.join(" ")}` : ""} (cwd: ${cwd})`,
     );
     const launchStartedAt = Date.now();
-    const proc = spawn(exePath, args, {
-      detached: true,
-      stdio: "ignore",
-      cwd,
+    let proc: ChildProcess;
+    try {
+      proc = spawn(exePath, args, {
+        detached: true,
+        stdio: "ignore",
+        cwd,
+      });
+    } catch (e) {
+      throw new WorkbenchError(
+        `Workbench could not be started (${exePath}): ${e instanceof Error ? e.message : String(e)}`,
+        "LAUNCH_FAILED",
+      );
+    }
+    // A failed spawn (EACCES, ENOENT, ...) arrives as an async 'error' event;
+    // with no listener it is thrown and kills the MCP process (A106). Keep a
+    // listener for the child's lifetime and wait for 'spawn' or 'error'.
+    proc.on("error", (e) => logger.warn(`Workbench process error: ${e.message}`));
+    const spawnError = await new Promise<Error | null>((res) => {
+      proc.once("spawn", () => res(null));
+      proc.once("error", (e) => res(e));
     });
+    if (spawnError) {
+      throw new WorkbenchError(
+        `Workbench could not be started (${exePath}): ${spawnError.message}`,
+        "LAUNCH_FAILED",
+      );
+    }
     proc.unref();
     // The lease now names the Workbench process this session started, so a
     // reader can tell a live sitting from an orphaned one.
@@ -1763,6 +1908,10 @@ export class WorkbenchClient {
     const deadline = Date.now() + LAUNCH_TIMEOUT_MS;
     const remaining = () => deadline - Date.now();
     let lastErrorCode: WorkbenchError["code"] | undefined;
+    // True once any ping got past the TCP connect. A TIMEOUT or PROTOCOL_ERROR
+    // alone proves nothing: the timer starts before connect and the last ping
+    // may get only a few ms, less than a refused connect takes on Windows (A010).
+    let sawConnect = false;
     while (remaining() > 0) {
       try {
         const pong = await this.rawCall(
@@ -1785,6 +1934,7 @@ export class WorkbenchClient {
       } catch (err) {
         if (err instanceof WorkbenchError) {
           lastErrorCode = err.code;
+          if (err.connected || err.code === "API_ERROR") sawConnect = true;
           logger.debug(`Workbench poll (${err.code}): ${err.message}`);
           // The NET API answers but has no handlers, and the log says a script module failed
           // to compile: the handlers cannot load, so stop pinging. Workbench stays open for the fix.
@@ -1795,7 +1945,7 @@ export class WorkbenchClient {
                 "Workbench is running, but its scripts failed to compile, so the EnfusionMCP " +
                   "handlers cannot load (the error may be in a dependency addon):\n" +
                   errors.map((e) => `- ${e}`).join("\n") +
-                  "\n\nFix the script error, then reload scripts (wb_reload, or Plugins > Reload " +
+                  "\n\nFix the script error, then reload scripts (wb_scripts action reload, or Plugins > Reload " +
                   `Scripts). Workbench was left open.${tracker.sessionDir ? ` Log session: ${tracker.sessionDir}` : ""}`,
                 "LAUNCH_FAILED",
               );
@@ -1848,6 +1998,17 @@ export class WorkbenchClient {
         "Check for script compilation errors in Workbench (Script Editor). " +
         "Fix any errors in the project's scripts so the EnfusionMCP handlers can compile, " +
         "then try again.";
+    } else if (sawConnect && lastErrorCode === "CONNECTION_REFUSED") {
+      hint =
+        "Workbench accepted a NET API connection earlier but now refuses it: it may have " +
+        "closed or crashed. Check whether Workbench is still running, then retry.";
+    } else if (sawConnect) {
+      // A ping got past connect, so the NET API is on: Workbench is up but
+      // did not answer Ping in time (still loading, or held by a dialog).
+      hint =
+        `Workbench accepted the NET API connection but its last Ping failed (${lastErrorCode}): ` +
+        "it is still loading or blocked by a dialog. Check the Workbench window, then retry " +
+        "wb_connect.";
     } else {
       hint =
         "NET API port never responded. Ensure NET API is enabled in Workbench: " +
@@ -1872,13 +2033,10 @@ export class WorkbenchClient {
 
   private findWorkbenchExe(): string | null {
     if (!this.config) return null;
-    const subPath = join(this.config.workbenchPath, WORKBENCH_SUBDIR, WORKBENCH_EXE);
-    if (existsSync(subPath)) return subPath;
-
-    const rootPath = join(this.config.workbenchPath, WORKBENCH_EXE);
-    if (existsSync(rootPath)) return rootPath;
-
-    return null;
+    // One resolver shared with the headless runs (A009): <path>/Workbench/<exe>,
+    // then <path>/<exe>. It returns the first candidate when neither exists.
+    const exePath = resolveWorkbenchExe(this.config.workbenchPath);
+    return existsSync(exePath) ? exePath : null;
   }
 
   /**
@@ -1962,19 +2120,55 @@ export class WorkbenchClient {
     mkdirSync(targetScriptsDir, { recursive: true });
 
     const files = readdirSync(bundledDir).filter((f) => f.endsWith(".c"));
+    // Stage every file under a temporary name first (not ".c", so Workbench
+    // does not compile it), then rename each over its target. A failure never
+    // deletes the folder: the installed set and any other file in it stay
+    // (A008/A252/A302). Only this call's temporary files are removed.
+    const staged: string[] = [];
+    const removeStaged = (): void => {
+      for (const tmp of staged) {
+        try {
+          rmSync(tmp, { force: true });
+        } catch {
+          /* best-effort cleanup */
+        }
+      }
+    };
+    let current = "";
     try {
       for (const file of files) {
-        copyFileSync(join(bundledDir, file), join(targetScriptsDir, file));
+        current = file;
+        const tmp = join(targetScriptsDir, `${file}${HANDLER_STAGE_SUFFIX}`);
+        copyFileSync(join(bundledDir, file), tmp);
+        staged.push(tmp);
       }
     } catch (e) {
-      // Partial installation — clean up to avoid broken state on next attempt
-      logger.error(`Failed to install handler scripts, rolling back: ${e}`);
-      try {
-        rmSync(targetScriptsDir, { recursive: true, force: true });
-      } catch {
-        /* best-effort cleanup */
+      removeStaged();
+      const msg = e instanceof Error ? e.message : String(e);
+      logger.error(`Failed to stage handler scripts in ${targetScriptsDir}: ${msg}`);
+      throw new WorkbenchError(
+        `Could not install the handler scripts into ${targetScriptsDir}: copying ${current} ` +
+          `failed (${msg}). The handler files already there were left unchanged.`,
+        "LAUNCH_FAILED",
+      );
+    }
+    let renamed = 0;
+    try {
+      for (const file of files) {
+        current = file;
+        renameSync(join(targetScriptsDir, `${file}${HANDLER_STAGE_SUFFIX}`), join(targetScriptsDir, file));
+        renamed++;
       }
-      throw e;
+    } catch (e) {
+      removeStaged();
+      const msg = e instanceof Error ? e.message : String(e);
+      logger.error(`Failed to install handler scripts into ${targetScriptsDir}: ${msg}`);
+      throw new WorkbenchError(
+        `Could not install the handler scripts into ${targetScriptsDir}: replacing ${current} ` +
+          `failed (${msg}; read-only or held open?). ${renamed} of ${files.length} files were ` +
+          "updated, the rest were left as they were; the set may be mixed until the next install.",
+        "LAUNCH_FAILED",
+      );
     }
 
     logger.info(`Installed ${files.length} handler scripts.`);
@@ -2050,10 +2244,32 @@ export class WorkbenchClient {
     const startedAt = Date.now();
     const requestBuf = encodeRequest(this.clientId, apiFunc, params);
 
-    return new Promise<T>((resolve, reject) => {
+    return new Promise<T>((resolve, rejectPromise) => {
       const chunks: Buffer[] = [];
       let totalBytes = 0;
       let settled = false;
+      // True once the request was handed to the socket: a failure after that
+      // may follow a handler that ran (or half ran).
+      let sent = false;
+      // Every failure records whether the connect got through, so a caller can
+      // tell "port never opened" from "port open, no usable answer" (A010).
+      const reject = (e: unknown): void => {
+        if (e instanceof WorkbenchError) e.connected = sent;
+        rejectPromise(e);
+      };
+
+      // A connection that ended without a complete answer after the request
+      // was sent: PROTOCOL_ERROR for a read-only call; for a mutating one LOST
+      // (connection dropped), since whether it took effect is unknown (A249).
+      const afterSendError = (message: string): WorkbenchError => {
+        if (access === "read" || !sent) return new WorkbenchError(message, "PROTOCOL_ERROR");
+        const e = new WorkbenchError(
+          `${message}: whether it took effect is unknown (LOST, not retried). Read the state back.`,
+          "LOST",
+        );
+        e.connectionDropped = true;
+        return e;
+      };
 
       const socket = new Socket();
 
@@ -2132,7 +2348,7 @@ export class WorkbenchClient {
             reject(new WorkbenchError(`Connection error: ${err.message}`, "PROTOCOL_ERROR"));
           }
         } else {
-          reject(new WorkbenchError(`Connection error: ${err.message}`, "PROTOCOL_ERROR"));
+          reject(afterSendError(`Connection error for "${apiFunc}": ${err.message}`));
         }
       });
 
@@ -2167,9 +2383,8 @@ export class WorkbenchClient {
         const responseBuf = Buffer.concat(chunks);
         if (responseBuf.length === 0) {
           reject(
-            new WorkbenchError(
+            afterSendError(
               `Empty response from Workbench for "${apiFunc}" — connection closed without data`,
-              "PROTOCOL_ERROR",
             ),
           );
           return;
@@ -2183,10 +2398,9 @@ export class WorkbenchClient {
           const errMsg = err instanceof Error ? err.message : String(err);
           const isApiError = errMsg.startsWith("Workbench error:");
           reject(
-            new WorkbenchError(
-              isApiError ? errMsg : `Failed to decode response for "${apiFunc}": ${errMsg}`,
-              isApiError ? "API_ERROR" : "PROTOCOL_ERROR",
-            ),
+            isApiError
+              ? new WorkbenchError(errMsg, "API_ERROR")
+              : afterSendError(`Failed to decode response for "${apiFunc}": ${errMsg}`),
           );
         }
       });
@@ -2198,24 +2412,14 @@ export class WorkbenchClient {
         cleanup();
 
         if (hadError) {
-          reject(
-            new WorkbenchError(
-              `Connection to Workbench closed with error for "${apiFunc}"`,
-              "PROTOCOL_ERROR",
-            ),
-          );
+          reject(afterSendError(`Connection to Workbench closed with error for "${apiFunc}"`));
           return;
         }
 
         // No end event + no error = unusual. Try to decode what we have.
         const responseBuf = Buffer.concat(chunks);
         if (responseBuf.length === 0) {
-          reject(
-            new WorkbenchError(
-              `Connection closed without response for "${apiFunc}"`,
-              "PROTOCOL_ERROR",
-            ),
-          );
+          reject(afterSendError(`Connection closed without response for "${apiFunc}"`));
           return;
         }
 
@@ -2226,16 +2430,16 @@ export class WorkbenchClient {
           const errMsg = err instanceof Error ? err.message : String(err);
           const isApiError = errMsg.startsWith("Workbench error:");
           reject(
-            new WorkbenchError(
-              isApiError ? errMsg : `Failed to decode response for "${apiFunc}": ${errMsg}`,
-              isApiError ? "API_ERROR" : "PROTOCOL_ERROR",
-            ),
+            isApiError
+              ? new WorkbenchError(errMsg, "API_ERROR")
+              : afterSendError(`Failed to decode response for "${apiFunc}": ${errMsg}`),
           );
         }
       });
 
       socket.connect(this.port, this.host, () => {
         logger.debug(`Connected to Workbench at ${this.host}:${this.port}, calling "${apiFunc}"`);
+        sent = true;
         socket.end(requestBuf);
       });
     });

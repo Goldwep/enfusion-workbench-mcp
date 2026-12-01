@@ -12,8 +12,9 @@
  *      globs, then any file carrying a tag listed in `excludeTags` (by default the
  *      `executable-derived` label tables, decision D2).
  *   2a. Rewrites the kept files named under `transforms` (by default `redact-e05` on
- *      `data/census/ledger*.jsonl`: E05 quotes and `exe:0x` refs replaced by a length and a
- *      hash, decision D2). A rewritten file becomes a new blob; the source tree is unchanged.
+ *      `data/census/ledger*.jsonl` and `data/census/observations/E04/*.jsonl`: E05 quotes and
+ *      `exe:0x` refs replaced by a length and a hash, decision D2). A rewritten file becomes a
+ *      new blob; the source tree is unchanged.
  *   3. Builds the tree in the index of a temporary worktree of <repo>, commits it
  *      with the current <target> tip as the only parent (or as a root commit when
  *      <target> does not exist yet), and moves <target> with a compare-and-swap
@@ -217,14 +218,15 @@ export function withheldRef(ref: string): string {
 interface LedgerLineShape {
   sources?: { enumerator?: unknown; quote?: unknown; ref?: unknown }[];
   tier_evidence?: { ref?: unknown }[];
-  unverified?: { claim?: unknown }[];
+  unverified?: (string | { claim?: unknown })[];
 }
 
 /**
  * Decision D2 for the census ledger: rewrites every JSONL row that carries an E05 source.
  * Each E05 source keeps its enumerator, build and confidence; its `quote` becomes
  * {@link withheldQuote} and its `exe:0x` ref {@link withheldRef}. The same refs in
- * `tier_evidence` and the `exe:0x` offsets inside `unverified` claims get the same stand-ins,
+ * `tier_evidence` and the `exe:0x` offsets inside `unverified` claims (a `{claim}` object, or a
+ * plain string in the E04 observation shards) get the same stand-ins,
  * so a row's evidence still pairs with its sources. Row ids, labels, tiers, paths and all other
  * sources stay as they are, and a line without an E05 source or an `exe:` ref is not touched
  * (byte for byte). Deterministic and idempotent. A line it must inspect that is not JSON throws:
@@ -253,8 +255,13 @@ export const redactE05Ledger: Transform = (text) => {
     for (const e of Array.isArray(row.tier_evidence) ? row.tier_evidence : []) {
       if (typeof e?.ref === "string") e.ref = withheldRef(e.ref);
     }
-    for (const u of Array.isArray(row.unverified) ? row.unverified : []) {
-      if (typeof u?.claim === "string") u.claim = u.claim.replace(EXE_OFFSET, withheldRef);
+    // Ledger rows hold `{claim}` objects; the E04 observation shards hold plain strings.
+    if (Array.isArray(row.unverified)) {
+      row.unverified = row.unverified.map((u) => {
+        if (typeof u === "string") return u.replace(EXE_OFFSET, withheldRef);
+        if (typeof u?.claim === "string") u.claim = u.claim.replace(EXE_OFFSET, withheldRef);
+        return u;
+      });
     }
     const out = JSON.stringify(row);
     if (out !== body) {
@@ -272,7 +279,7 @@ export const TRANSFORMS: Readonly<Record<string, Transform>> = {
 
 /** Applied when the allow-list names no transforms (decision D2). */
 export const DEFAULT_TRANSFORMS: Readonly<Record<string, string[]>> = {
-  "redact-e05": ["data/census/ledger*.jsonl"],
+  "redact-e05": ["data/census/ledger*.jsonl", "data/census/observations/E04/*.jsonl"],
 };
 
 /** The transforms that apply to a path, in allow-list order. */

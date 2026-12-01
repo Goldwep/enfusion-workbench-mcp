@@ -89,7 +89,8 @@ function comparable(p: string): string {
 export function isPathInsideRoot(resolved: string, root: string): boolean {
   const target = comparable(canonicalizePath(resolved));
   const rootCanon = comparable(canonicalizePath(root));
-  return target === rootCanon || target.startsWith(rootCanon + sep);
+  const prefix = rootCanon.endsWith(sep) ? rootCanon : rootCanon + sep;
+  return target === rootCanon || target.startsWith(prefix);
 }
 
 /**

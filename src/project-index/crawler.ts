@@ -9,7 +9,7 @@
 
 import Database from "better-sqlite3";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
 import { parse, type EnfusionNode } from "../formats/enfusion-text.js";
 import { logger } from "../utils/logger.js";
 import { recoverFromJournal } from "../refactor/byte-edit.js";
@@ -24,6 +24,18 @@ const GUID_RE = /^[0-9A-Fa-f]{16}$/;
 
 /** Directories never recursed into during .gproj discovery. */
 const SKIP_DIRS = new Set<string>(["node_modules", ".git", "dist", ".emcp"]);
+
+/** Which copy owns a project ID found under two roots: lower wins. */
+const SOURCE_RANK: Record<ResourceSource, number> = { user: 0, workshop: 1, core: 2 };
+
+/** Path equality as the filesystem sees it (case-insensitive on Windows). */
+function samePath(a: string, b: string): boolean {
+  const norm = (p: string): string => {
+    const r = resolve(p);
+    return process.platform === "win32" ? r.toLowerCase() : r;
+  };
+  return norm(a) === norm(b);
+}
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -83,6 +95,35 @@ export interface PruneResult {
  * stale dep changes get picked up on every crawl.
  */
 export function crawl(db: Database.Database, sources: CrawlSource[]): CrawlResult {
+  const steps = crawlSteps(db, sources);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/**
+ * {@link crawl}, yielding the event loop (setImmediate) after each project so
+ * a large source (a workshop folder) does not block stdio traffic for the
+ * whole walk (audit A126). Each project is still indexed synchronously.
+ */
+export async function crawlAsync(
+  db: Database.Database,
+  sources: CrawlSource[],
+): Promise<CrawlResult> {
+  const steps = crawlSteps(db, sources);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    await new Promise<void>((r) => setImmediate(r));
+  }
+}
+
+/** The crawl itself; yields once after each project. */
+function* crawlSteps(
+  db: Database.Database,
+  sources: CrawlSource[],
+): Generator<void, CrawlResult, void> {
   logger.info(`Starting project crawl: ${sources.length} source(s)`);
 
   const result: CrawlResult = {
@@ -107,10 +148,14 @@ export function crawl(db: Database.Database, sources: CrawlSource[]): CrawlResul
   result.staleProjectsRemoved = pruneStaleProjects(db).removed;
 
   for (const source of sources) {
+    // A067/A246: only user sources can hold a journal this server wrote; the
+    // refactor tools never write to workshop or core roots, so a journal found
+    // there (e.g. shipped inside a downloaded addon) is never replayed.
+    const sweepJournals = source.kind === "user";
     // RBE-9: replay/roll back any torn atomic-commit journal that a crashed
     // refactor left under the source root (legacy location) before we index
     // content that may be mid-write.
-    mergeRecovery(result, recoverFromJournal(source.path));
+    if (sweepJournals) mergeRecovery(result, recoverFromJournal(source.path));
 
     const gprojs = findGprojs(source.path);
     result.projectsFound += gprojs.length;
@@ -118,7 +163,7 @@ export function crawl(db: Database.Database, sources: CrawlSource[]): CrawlResul
     for (const gprojPath of gprojs) {
       // RBE-9: journals anchor at the project root (`.git`, `.emcp`, or the
       // .gproj dir itself) — sweep it before scanning the project's files.
-      mergeRecovery(result, recoverFromJournal(dirname(gprojPath)));
+      if (sweepJournals) mergeRecovery(result, recoverFromJournal(dirname(gprojPath)));
       try {
         indexOneProject(db, gprojPath, source.kind, result);
         result.projectsIndexed += 1;
@@ -127,6 +172,7 @@ export function crawl(db: Database.Database, sources: CrawlSource[]): CrawlResul
         logger.debug(`crawl: failed to index ${gprojPath}: ${reason}`);
         result.errors.push({ path: gprojPath, reason });
       }
+      yield;
     }
   }
 
@@ -185,6 +231,24 @@ function projectRootIsLive(rootPath: string): boolean {
   }
 }
 
+/** True when a .gproj directly under `rootPath` still declares project ID `id`. */
+function rootDeclaresId(rootPath: string, id: string): boolean {
+  try {
+    if (!existsSync(rootPath) || !statSync(rootPath).isDirectory()) return false;
+    return readdirSync(rootPath)
+      .filter((n) => n.toLowerCase().endsWith(".gproj"))
+      .some((n) => {
+        try {
+          return propertyAsString(parse(readFileSync(join(rootPath, n), "utf-8")), "ID") === id;
+        } catch {
+          return false;
+        }
+      });
+  } catch {
+    return false;
+  }
+}
+
 function mergeRecovery(
   result: CrawlResult,
   rec: { recovered: number; errors: string[] },
@@ -220,7 +284,7 @@ function findGprojs(root: string): string[] {
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue;
       out.push(...findGprojs(full));
-    } else if (entry.isFile() && entry.name.endsWith(".gproj")) {
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".gproj")) {
       out.push(full);
     }
   }
@@ -257,6 +321,26 @@ function indexOneProject(
   const projectRoot = dirname(gprojPath);
   const now = Date.now();
   const deps = extractDeps(root);
+
+  // A114: one row per ID. A second live root with the same ID (a user mod
+  // also subscribed in the workshop folder) must not take the row over and
+  // flip ownership on every crawl: the higher-priority source keeps it
+  // (user > workshop > core; the first root found on a tie) and the other
+  // root is reported as not indexed.
+  const existing = db
+    .prepare("SELECT root_path, source FROM projects WHERE id = ?")
+    .get(id) as { root_path: string; source: ResourceSource } | undefined;
+  if (
+    existing &&
+    !samePath(existing.root_path, projectRoot) &&
+    rootDeclaresId(existing.root_path, id) &&
+    SOURCE_RANK[source] >= SOURCE_RANK[existing.source]
+  ) {
+    throw new Error(
+      `project ID "${id}" is already indexed from ${existing.root_path} (${existing.source}); ` +
+        `this copy (${source}) is not indexed while both roots exist`,
+    );
+  }
 
   // Upsert projects + project_deps in one transaction.
   const projectTx = db.transaction(() => {

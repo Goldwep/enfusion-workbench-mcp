@@ -39,7 +39,15 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type Database from "better-sqlite3";
-import { readFileSync, existsSync, renameSync, mkdirSync, rmSync, statSync } from "node:fs";
+import {
+  readFileSync,
+  existsSync,
+  renameSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  realpathSync,
+} from "node:fs";
 import { resolve, dirname, basename, relative, sep } from "node:path";
 import { z } from "zod";
 import { ProjectIndex } from "../project-index/project-index.js";
@@ -136,11 +144,14 @@ export function buildPlan(
   const oldAbsPath = resolve(projectRoot, oldPath);
   const newAbsPath = resolve(projectRoot, newPath);
   const fileExists = existsSync(oldAbsPath);
-  const newPathOccupied = existsSync(newAbsPath);
+  // Audit A079: on a case-insensitive file system a case-only rename finds
+  // the source itself at the destination; that is a rename, not a collision.
+  const newPathOccupied = existsSync(newAbsPath) && !isCaseOnlySameFile(oldAbsPath, newAbsPath);
   const oldMetaAbsPath = `${oldAbsPath}.meta`;
   const newMetaAbsPath = `${newAbsPath}.meta`;
   const metaExists = existsSync(oldMetaAbsPath);
-  const newMetaOccupied = existsSync(newMetaAbsPath);
+  const newMetaOccupied =
+    existsSync(newMetaAbsPath) && !isCaseOnlySameFile(oldMetaAbsPath, newMetaAbsPath);
 
   // The resource GUID is the key to the ref edits. Its authority is the
   // sidecar's Name line (audit refactor-index-01: an .et root `ID` is an
@@ -268,6 +279,23 @@ export function buildPlan(
     }
   }
   return plan;
+}
+
+/**
+ * True when `a` and `b` differ only in letter case AND name the same file on
+ * disk (same device and inode/file index), i.e. a case-only rename on a
+ * case-insensitive file system. Distinct files (case-sensitive FS) are false.
+ */
+export function isCaseOnlySameFile(a: string, b: string): boolean {
+  if (a === b || a.toLowerCase() !== b.toLowerCase()) return false;
+  try {
+    const sa = statSync(a, { bigint: true });
+    const sb = statSync(b, { bigint: true });
+    if (sa.ino !== 0n && sb.ino !== 0n) return sa.dev === sb.dev && sa.ino === sb.ino;
+    return realpathSync.native(a) === realpathSync.native(b);
+  } catch {
+    return false;
+  }
 }
 
 /** mtime and size of a file, or null when it cannot be read. */

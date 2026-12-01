@@ -1477,11 +1477,13 @@ class EMCP_WB_Container : NetApiHandler
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! True for a target whose describe walk may be kept between pages: a project file or a class
-	//! schema. Never an open: module document or an entity: of the edited world.
+	//! True for a target whose describe walk may be kept between pages: a class schema only. Never a
+	//! path: file (another tool, another handler or a save in Workbench can change it between pages,
+	//! and only this handler's own writes drop the kept walk), an open: module document or an
+	//! entity: of the edited world; those walk again on every page, so STALE_CURSOR can fire.
 	protected static bool KeepsWalk(string target)
 	{
-		return target.StartsWith("path:") || target.StartsWith("class:");
+		return target.StartsWith("class:");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1519,9 +1521,10 @@ class EMCP_WB_Container : NetApiHandler
 			resp.columns = SCHEMA_COLUMN_NAMES;
 		}
 
-		// A later page of the walk the page before it kept: no load, no walk. Only a path: or class:
-		// target keeps its walk; an open: or entity: target can change under the caller (another
-		// world opened, an edit by another tool), so its every page walks again (review round 1, F6).
+		// A later page of the walk the page before it kept: no load, no walk. Only a class: target
+		// keeps its walk; a path:, open: or entity: target can change under the caller (another
+		// world opened, an edit or save by another tool), so its every page walks again (review
+		// round 1, F6; audit A017 for path:).
 		array<string> all = null;
 		EMCP_WB_ContainerTarget t = null;
 		if (mode == "page" && req.cursor != "" && s_WalkRows && s_WalkTarget == req.target && s_WalkSchema == schema && KeepsWalk(req.target))

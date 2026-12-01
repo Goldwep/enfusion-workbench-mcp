@@ -98,14 +98,32 @@ export function tokenizeQuotedStrings(body: string): string[] {
  * Run the lint pass over raw AGR text. Caller is responsible for I/O — pass
  * `content` directly. `expectedTags` defaults to the character-AGR set; pass
  * a custom list to lint against a different profile (e.g. weapon prefab AGR
- * has its own canonical tag set).
+ * has its own canonical tag set). With the default set, an AGR that has no
+ * `GlobalTags` block passes (globalTagsBlockFound false, no findings); with
+ * an explicit list it fails with one error per expected tag.
  */
 export function lintWeaponPose(
   content: string,
-  expectedTags: readonly string[] = DEFAULT_EXPECTED_TAGS,
+  expectedTagsArg?: readonly string[],
 ): PoseLintResult {
+  const expectedTags = expectedTagsArg ?? DEFAULT_EXPECTED_TAGS;
   const body = extractGlobalTagsBody(content);
   const findings: PoseLintFinding[] = [];
+
+  if (body === null && expectedTagsArg === undefined) {
+    // GlobalTags identify the graph type (KB core-concepts); character graphs such as
+    // player_main.agr carry no block at all. With only the built-in default set to
+    // compare against, a missing block is not evidence of a broken graph: report it,
+    // do not fail it. An explicit expected_tags list still fails below.
+    return {
+      foundTags: [],
+      missingTags: [],
+      unknownTags: [],
+      globalTagsBlockFound: false,
+      findings,
+      ok: true,
+    };
+  }
 
   if (body === null) {
     // No GlobalTags block at all — every expected tag is "missing".
@@ -169,6 +187,15 @@ export function formatPoseLintMarkdown(input: {
   const lines: string[] = [];
   lines.push(`## weapon_pose_lint: ${filePath}`);
   lines.push("");
+
+  if (!result.globalTagsBlockFound && result.ok) {
+    lines.push(
+      "Status: OK — no GlobalTags { ... } block found in AGR, so there is no tag set to check " +
+        "(GlobalTags name the graph type; character graphs such as player_main.agr have none). " +
+        "Pass expected_tags to require specific tags.",
+    );
+    return lines.join("\n");
+  }
 
   if (!result.globalTagsBlockFound) {
     lines.push(

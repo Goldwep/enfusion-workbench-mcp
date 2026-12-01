@@ -38,12 +38,24 @@ function tokenize(text: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Index keywords are written as they appear in the game (`SCR_FeetLoadoutSlotInfo`, `1.8`,
+ * `far hide`), so each is normalised the way the query is: its tokens score one at a time, and the
+ * whole keyword scores when the query holds it as a phrase, above any single-token match.
+ */
 function scoreEntry(entry: KbEntry, tokens: string[]): number {
   let score = 0;
   const titleTokens = tokenize(entry.title);
   const descTokens = tokenize(entry.description);
+  const keywordTokens = new Set<string>();
+  const queryPhrase = ` ${tokens.join(" ")} `;
+  for (const keyword of entry.keywords) {
+    const kt = tokenize(keyword);
+    for (const t of kt) keywordTokens.add(t);
+    if (kt.length > 0 && queryPhrase.includes(` ${kt.join(" ")} `)) score += 5;
+  }
   for (const token of tokens) {
-    if (entry.keywords.includes(token)) score += 2;
+    if (keywordTokens.has(token)) score += 2;
     if (titleTokens.includes(token)) score += 1;
     if (descTokens.includes(token)) score += 1;
   }

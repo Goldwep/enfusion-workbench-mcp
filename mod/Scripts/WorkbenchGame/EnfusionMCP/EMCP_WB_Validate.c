@@ -151,13 +151,17 @@ class EMCP_WB_Validate : NetApiHandler
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Sets status, code, next and message (the message in EMCP_WB_Guard.RefusalMessage form).
+	//! Sets status, code, next and message (the text alone without a code, else in
+	//! EMCP_WB_Guard.RefusalMessage form).
 	protected static void Answer(EMCP_WB_ValidateResponse resp, string status, string code, string text, string nextStep)
 	{
 		resp.status = status;
 		resp.code = code;
 		resp.next = nextStep;
-		resp.message = EMCP_WB_Guard.RefusalMessage(code, text, nextStep);
+		if (code == "")
+			resp.message = text;
+		else
+			resp.message = EMCP_WB_Guard.RefusalMessage(code, text, nextStep);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -549,6 +553,13 @@ class EMCP_WB_Validate : NetApiHandler
 		}
 
 		bool changed = RunChecks(types, TextureIssueOp.ReportAndFix, resourceName, t.m_Meta, texType, resp);
+		// A fatal check the fixer cannot repair is not "nothing to fix": name it.
+		if (!changed && resp.fatal)
+		{
+			t.Close();
+			Answer(resp, "ok", "", "a check found an issue it cannot fix (UnfixedFatalIssue, see checks); nothing was fixed and the meta was not written", "fix that issue by hand in the meta (wb_meta), then run wb_validate texture");
+			return;
+		}
 		if (!changed)
 		{
 			t.Close();

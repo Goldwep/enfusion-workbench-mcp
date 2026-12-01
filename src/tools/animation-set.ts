@@ -333,6 +333,7 @@ export interface Work {
 }
 
 const ASI_ORDER = ["Template", "ParentTemplates", "IkPose", "Lines", "RBF"];
+const GROUP_ORDER = ["Name", "Animations", "Columns"];
 
 function findGroup(w: Work, name: string): GroupView {
   const view = viewAst(w.doc);
@@ -400,7 +401,24 @@ function addToGroup(
       "DUPLICATE_ID",
       `group "${groupName}" already has ${key === "Columns" ? "column" : "animation"} "${name}"`,
     );
-  w.doc.arrayAdd(`Groups[${g.index}].${key}`, { value: name, quoted: true });
+  const group = blockOf(rootOf(w.doc)!, "Groups")!.children[g.index] as CstObject;
+  if (blockOf(group, key)) {
+    w.doc.arrayAdd(`Groups[${g.index}].${key}`, { value: name, quoted: true });
+  } else {
+    // A group with no Columns/Animations block gets one, in the order addGroup writes them:
+    // Name, Animations, Columns (audit A217).
+    const rank = GROUP_ORDER.indexOf(key);
+    let at = 0;
+    group.children.forEach((c, i) => {
+      if (c.kind !== "opaque" && GROUP_ORDER.indexOf((c as CstObject | CstScalar).key) < rank)
+        at = i + 1;
+    });
+    w.doc.createObject(
+      `Groups[${g.index}]`,
+      { key, entries: [{ value: name, quoted: true }] },
+      at >= group.children.length ? undefined : at,
+    );
+  }
   const other = key === "Columns" ? g.animations.length : g.columns.length;
   return {
     changes: [
@@ -967,7 +985,7 @@ function readAction(
         cursor: req.cursor,
         nextCursor: next,
       },
-      warnings.slice(0, 50),
+      capWarnings(warnings),
     );
   }
   const view = viewAsi(doc);
@@ -995,8 +1013,15 @@ function readAction(
       cursor: req.cursor,
       nextCursor: next,
     },
-    warnings.slice(0, 50),
+    capWarnings(warnings),
   );
+}
+
+/** Caps read warnings at 50 and says how many were left out (A227). */
+function capWarnings(warnings: string[]): string[] {
+  return warnings.length > 50
+    ? [...warnings.slice(0, 50), `${warnings.length - 50} more warning(s) not shown`]
+    : warnings;
 }
 
 function validateAction(

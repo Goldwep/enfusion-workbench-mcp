@@ -15,6 +15,8 @@ export interface MethodSearchResult {
   classSource: "enfusion" | "arma";
   classGroup: string;
   method: MethodInfo;
+  /** Set on a result the fuzzy fallback found (edit distance or trigram), not a name match. */
+  fuzzy?: true;
 }
 
 export interface EnumSearchResult {
@@ -48,7 +50,15 @@ export interface ComponentSearchResult {
 }
 
 export class SearchEngine {
+  /**
+   * One class per lowercased name. A name both sets hold (GraphNode, ServerInfo,
+   * RplComponent, RplComponentClass) keeps the arma entry here, loaded second;
+   * `allClasses` keeps both, so the searches and the source filter reach either.
+   */
   private classByName: Map<string, ClassInfo> = new Map();
+  private allClasses: ClassInfo[] = [];
+  /** Enum declarations the scraped data holds (`cls.enums`), apart from the enum-like classes. */
+  private enumDeclarationCount = 0;
   /**
    * Classes whose stored name is a raw Doxygen page title
    * (`Tuple2< Class T1, Class T2 > Interface Template Reference`), by their
@@ -88,6 +98,7 @@ export class SearchEngine {
     this.groups = data.groups;
 
     const allClasses = [...data.enfusionClasses, ...data.armaClasses];
+    this.allClasses = allClasses;
 
     for (const cls of allClasses) {
       const key = cls.name.toLowerCase();
@@ -122,6 +133,7 @@ export class SearchEngine {
 
       // Index enums
       for (const enumInfo of cls.enums || []) {
+        this.enumDeclarationCount++;
         const enumKey = enumInfo.name.toLowerCase();
         let entries = this.enumIndex.get(enumKey);
         if (!entries) {
@@ -176,7 +188,9 @@ export class SearchEngine {
 
     this.buildChildren(allClasses);
 
-    // Detect enum-like classes (0 methods, 4+ properties) and index as synthetic enums
+    // Detect enum-like classes (0 methods, 4+ properties, every one static or const) and
+    // index them as synthetic enums. A data struct (TraceSphere, BaseDamageContext) has
+    // instance fields and is not one.
     for (const cls of allClasses) {
       const methodCount =
         (cls.methods?.length || 0) +
@@ -184,6 +198,7 @@ export class SearchEngine {
         (cls.staticMethods?.length || 0);
       const allProps = [...(cls.properties || []), ...(cls.protectedProperties || [])];
       if (methodCount > 0 || allProps.length < 4) continue;
+      if (!allProps.every((p) => /\b(static|const)\b/.test(p.type))) continue;
 
       // Build a synthetic EnumInfo from properties
       const syntheticEnum: EnumInfo = {
@@ -312,6 +327,15 @@ export class SearchEngine {
     return this.childrenByKey.get(normalizeClassName(name).toLowerCase()) ?? [];
   }
 
+  /**
+   * How many real enum declarations the index holds. The shipped scrape holds none
+   * (the backfill writes `enums: []`), so `searchEnums` answers enum-like constant
+   * classes only.
+   */
+  getEnumDeclarationCount(): number {
+    return this.enumDeclarationCount;
+  }
+
   searchClasses(
     query: string,
     source: "enfusion" | "arma" | "all" = "all",
@@ -320,7 +344,7 @@ export class SearchEngine {
     const q = query.toLowerCase();
     const results: Array<{ cls: ClassInfo; score: number }> = [];
 
-    for (const cls of this.classByName.values()) {
+    for (const cls of this.allClasses) {
       if (source !== "all" && cls.source !== source) continue;
 
       const nameLower = cls.name.toLowerCase();
@@ -354,10 +378,10 @@ export class SearchEngine {
 
     // Fuzzy fallback: only activate when strict matching returns < 3 results
     if (results.length < 3) {
-      const seen = new Set(results.map((r) => r.cls.name));
-      for (const cls of this.classByName.values()) {
+      const seen = new Set(results.map((r) => r.cls));
+      for (const cls of this.allClasses) {
         if (source !== "all" && cls.source !== source) continue;
-        if (seen.has(cls.name)) continue;
+        if (seen.has(cls)) continue;
 
         const nameLower = cls.name.toLowerCase();
         const dist = levenshtein(q, nameLower);
@@ -383,7 +407,27 @@ export class SearchEngine {
     source: "enfusion" | "arma" | "all" = "all",
     limit = 10,
   ): MethodSearchResult[] {
-    const q = query.toLowerCase();
+    // `Method()` and `Class.Method`: the index is keyed by bare method name, so the
+    // parentheses are dropped and a class qualifier keeps only that class and its
+    // ancestors (an inherited method answers for the class that names it).
+    let q = query
+      .trim()
+      .replace(/\s*\([^)]*\)\s*$/, "")
+      .toLowerCase();
+    let owners: Set<string> | undefined;
+    const dot = q.lastIndexOf(".");
+    if (dot > 0 && dot < q.length - 1) {
+      const owner = q.slice(0, dot);
+      q = q.slice(dot + 1);
+      owners = new Set(
+        this.getInheritanceChain(this.getClass(owner)?.name ?? owner).map((n) =>
+          normalizeClassName(n).toLowerCase(),
+        ),
+      );
+    }
+    const accept = (entry: MethodSearchResult): boolean =>
+      (source === "all" || entry.classSource === source) &&
+      (!owners || owners.has(normalizeClassName(entry.className).toLowerCase()));
     const results: Array<{ result: MethodSearchResult; score: number }> = [];
     // Index keys (lowercased names) the strict pass matched: the fuzzy pass
     // must not add their entries a second time.
@@ -402,7 +446,7 @@ export class SearchEngine {
       if (score > 0) {
         matched.add(methodName);
         for (const entry of entries) {
-          if (source !== "all" && entry.classSource !== source) continue;
+          if (!accept(entry)) continue;
           results.push({ result: entry, score });
         }
       }
@@ -424,8 +468,8 @@ export class SearchEngine {
         }
         if (fuzzyScore > 0) {
           for (const entry of entries) {
-            if (source !== "all" && entry.classSource !== source) continue;
-            results.push({ result: entry, score: fuzzyScore });
+            if (!accept(entry)) continue;
+            results.push({ result: { ...entry, fuzzy: true }, score: fuzzyScore });
           }
         }
       }
@@ -562,7 +606,7 @@ export class SearchEngine {
     const combined: SearchResult[] = [];
 
     // Classes — score directly to preserve granularity
-    for (const cls of this.classByName.values()) {
+    for (const cls of this.allClasses) {
       if (source !== "all" && cls.source !== source) continue;
       const score = this.nameScore(cls.name.toLowerCase(), q);
       if (score > 0) combined.push({ type: "class", score, classInfo: cls });
@@ -1000,7 +1044,7 @@ export class SearchEngine {
     totalComponents: number;
   } {
     return {
-      totalClasses: this.classByName.size,
+      totalClasses: this.allClasses.length,
       totalMethods: this.methodIndex.size,
       totalEnums: this.enumIndex.size,
       totalProperties: this.propertyIndex.size,

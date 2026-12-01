@@ -6,7 +6,7 @@ import { z } from "zod";
  * mission / scenario.
  *
  * Walks the agent through: pick a template, create the .conf + world stub,
- * define the faction list, validate, and headless-compile-check. Ships as
+ * define the faction list, validate, and compile-check in Workbench. Ships as
  * a PROMPT (not a tool) because the workflow is multi-step authoring with
  * branching by template — the agent needs to chain tool calls under user
  * supervision, not return one chunk of analysis. See docs/L8-PLAN.md §L8
@@ -53,7 +53,7 @@ export function registerMissionSetupPrompt(server: McpServer): void {
 - **Template:** ${tpl}
 - **Factions:** ${factionList}
 
-Walk me through this step-by-step. Do not skip ahead — pause after each step so I can review the output before you move on. Use ONLY the MCP tools listed below; do not hand me manual Workbench instructions.
+Walk me through this step-by-step. Do not skip ahead — pause after each step so I can review the output before you move on. Use ONLY the MCP tools listed below; do not hand me manual Workbench instructions. Most of them (\`scenario_create_conflict\`, \`scenario_create\`, \`config_create\`, \`faction_create\`, \`project_validate\`, \`wb_knowledge\`) are in the extended toolset, which the default \`ENFUSION_TOOLSET=core\` does not register; if one is missing from your tool list, stop and tell me — \`ENFUSION_TOOLSET=extended\` (or \`all\`) registers it.
 
 ## Step 1 — Confirm the template choice
 
@@ -115,30 +115,29 @@ Run validation in this order; stop on the first non-clean result:
    { "tool": "project_validate", "args": { "scope": "mod", "target": "<projectPath>/<addonName>.gproj" } }
    \`\`\`
 
-## Step 5 — Headless script compile (recommended before first run)
+## Step 5 — Script compile check (recommended before first run; needs Workbench)
 
-Before you launch Workbench, run a headless compile check so script errors surface in seconds, not after the editor opens:
+The compile check runs inside a running Workbench: \`wb_scripts\` validate compiles the project Workbench has open. A headless alternative with no editor open is \`wb_cli_run\` with \`verb: "buildScripts"\`, \`gproj\` and \`configuration: "PC"\` (an extended-tier tool, so it needs ENFUSION_TOOLSET set to \`extended\` or \`all\`). Ask me before launching either. When I agree to the editor route, open the addon:
 
 \`\`\`json
-{
-  "tool": "wb_validate_scripts",
-  "args": {
-    "gproj_path": "<projectPath>/<addonName>.gproj",
-    "config": "PC",
-    "timeout_seconds": 180
-  }
-}
+{ "tool": "wb_launch", "args": { "gprojPath": "<projectPath>/<addonName>.gproj" } }
 \`\`\`
 
-Then again with \`config: "HEADLESS"\` — that's the server-side compile and catches things PC config misses. Both must come back clean before you launch.
+then validate the scripts:
+
+\`\`\`json
+{ "tool": "wb_scripts", "args": { "action": "validate", "configuration": "PC" } }
+\`\`\`
+
+Then again with \`configuration: "WORKBENCH"\`. Both must come back clean before the mission is tested in play mode.
 
 ## Step 6 — Report back
 
-When all five steps are done, summarize:
+When all five steps are done (or step 5 was skipped), summarize:
 
 - Files written (with relative paths)
 - Validation results (counts of errors / warnings)
-- Anything I need to fix before launching Workbench
+- Anything I need to fix before testing the mission
 
 Do **not** tell me to "open Workbench" or "build with Ctrl+F7". The next step after this prompt is mine to drive.`;
 

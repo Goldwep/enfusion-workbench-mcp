@@ -3,12 +3,14 @@ import { z } from "zod";
 
 /**
  * `character_anim_pipeline_guide` — explainer for the Enfusion
- * character-animation layer cake.
+ * character-animation file set.
  *
- * Bohemia's character setup (skeleton ↔ AGR ↔ ASI ↔ AGF ↔ clips) is famously
- * confusing for newcomers. Ships as a PROMPT (not a tool) because the output
- * is a static explainer the agent should consume as guidance rather than a
- * data query. See docs/L8-PLAN.md §L8 Wave 3.
+ * Bohemia's character setup (skeleton, .anm clips, .ast/.asi animation set,
+ * .agf graph, .agr graph resource) is famously confusing for newcomers. Ships
+ * as a PROMPT (not a tool) because the output is a static explainer the agent
+ * should consume as guidance rather than a data query. The facts follow the
+ * package KB (data/kb/patterns/Character_And_Animation/animation/core-concepts.md),
+ * which stays the source of truth. See docs/L8-PLAN.md §L8 Wave 3.
  */
 export function registerCharacterAnimPipelineGuidePrompt(server: McpServer): void {
   server.registerPrompt(
@@ -16,7 +18,7 @@ export function registerCharacterAnimPipelineGuidePrompt(server: McpServer): voi
     {
       title: "Character animation pipeline guide",
       description:
-        "Explain Enfusion's character-animation pipeline (skeleton → AGR → ASI → AGF → clips), with build order and tool recommendations.",
+        "Explain Enfusion's character-animation files (skeleton, .anm clips, .ast/.asi set, .agf graph, .agr resource), with build order and tool recommendations.",
       argsSchema: {
         target_character: z
           .string()
@@ -28,7 +30,7 @@ export function registerCharacterAnimPipelineGuidePrompt(server: McpServer): voi
           .enum(["beginner", "intermediate", "expert"])
           .optional()
           .describe(
-            "Detail level: 'beginner' (what each layer does + build order), 'intermediate' (adds validation tools + common pitfalls), 'expert' (adds proc-anim layering, m_BoneRemap shape, RNG-based clip selection). Default 'beginner'.",
+            "Detail level: 'beginner' (what each file does + build order), 'intermediate' (adds validation tools + common pitfalls), 'expert' (adds DOWN/UP evaluation, random variant selection with the Switch node, legacy PAP/SIGA). Default 'beginner'.",
           ),
       },
     },
@@ -55,50 +57,58 @@ function renderGuide(character: string, level: "beginner" | "intermediate" | "ex
 
   sections.push(`Walk me through Enfusion's character animation pipeline for a **${character}**. Target reading level: **${level}**.
 
-I want to understand the layer cake — what each file does, what edits each one, and in what order I need to build them. Use the tools listed below; pull live patterns from \`wb_knowledge\` when you cite specifics.
+I want to understand the file set — what each file does, what edits each one, and in what order I need to build them. Use the tools listed below; pull live patterns from \`wb_knowledge\` when you cite specifics (the KB file \`core-concepts.md\` is the reference this guide follows).
 
-## 1. The layer cake
+## 1. The files
 
-Enfusion splits character animation into five layers. Each layer has a distinct purpose and a distinct editor. The ordering matters — a lower layer breaks every layer above it.
+Enfusion's animation system splits a character's animation into these files. All of them except the skeleton are edited in the Animation Editor, grouped by an \`.aw\` animation workspace.
 
-| Layer | File | What it holds | Workbench tool |
-|---|---|---|---|
-| **Skeleton** | \`.xob\` (rig + bind pose), \`.skin\` | Bone hierarchy + bind pose. The "ground truth" every other layer references by bone name. | Model editor (skinned mesh import) |
-| **Clips** | \`.anm\` | Individual recorded motions — one walk cycle, one reload, one death. Bound to a specific skeleton. | Animation editor |
-| **AGF** (Animation Graph File) | \`.agf\` | The state graph — nodes wire clips together, blend trees, transitions, parameters. The "logic" layer. | Animation Graph Editor |
-| **ASI** (Animation State Index) | \`.asi\` | Lookup table mapping integer state IDs ↔ AGF node names. Script reads/writes state IDs through ASI. | Animation State Index editor |
-| **AGR** (Animation Graph Runtime) | \`.agr\` | Runtime config: bone remap, global tags, IK chains, parameter defaults, ASI binding. The "wiring harness". | Animation Graph Runtime editor (text-format file) |
+| Layer | File | What it holds |
+|---|---|---|
+| **Skeleton** | \`.xob\` | Bone hierarchy + bind pose. Clips, IK chains and bone masks all refer to bones by name. |
+| **Clips** | \`.txa\` → \`.anm\` | Recorded motions. \`.txa\` is the text source exported from Blender; Workbench compiles it to the binary \`.anm\`. Never edit an \`.anm\` directly. |
+| **AST** (Animation Set Template) | \`.ast\` | The schema: group, column and animation names. The AGR, the AGF and the ASI all refer to it. |
+| **ASI** (Animation Set Instance) | \`.asi\` | Maps the AST's abstract names (\`group.column.animation\`) to actual \`.anm\` files. One ASI per character variant or weapon config. Edited by hand or with \`animation_set\`; nothing regenerates it from the graph. |
+| **AGF** (Animation Graph File) | \`.agf\` | The node graph: sheets of Queue, Source, StateMachine, Blend, Switch, IK2, ProcTransform ... nodes. \`Source\` nodes play clips by their 3-part AST name \`"Group.Column.AnimationName"\`. |
+| **AGR** (Animation Graph Resource) | \`.agr\` | Top-level config: \`AnimSetTemplate\` (the \`.ast\`), \`ControlTemplate\` (Variables, Commands, IkChains, BoneMasks), GlobalTags, \`GraphFilesResourceNames\` (every \`.agf\` of the graph) and \`DefaultRunNode\` (the master Queue node evaluation starts from). |
 
-Read order at runtime: \`AGR\` is what the character component loads → it points at an \`AGF\` (graph) and an \`ASI\` (state lookup) → \`AGF\` references \`.anm\` clips → all of them resolve against the skeleton's bone names.
+How they connect: the prefab's animation component names the AGR (\`AnimGraph\`) and the ASI (\`AnimInstance\`) — the KB's script-integration prefab checklist shows the pair. The AGR lists its AGF files and its AST; AGF \`Source\` nodes name AST entries; the ASI resolves those entries to \`.anm\` clips, which play on the skeleton's bones.
 
-## 2. Build order — bottom up, no exceptions
+The \`.ast\` / \`.asi\` / \`.anm\` files are only needed for baked clip playback. A graph that only drives bones procedurally (ProcTransform, IK) needs just the \`.agr\` + \`.agf\`.
 
-Build in this order. Skipping ahead means you'll be re-doing earlier work when bone names don't line up.
+## 2. Build order — bottom up
 
-1. **Skeleton reference** — finalize the rig (\`.xob\`) and the bind pose first. Every clip and every AGR bone-remap entry will hard-reference these bone names. Renaming a bone later means re-binding every clip.
-2. **Clips** (\`.anm\`) — record / import the individual motions. Validate each clip against the skeleton before moving on.
-3. **AGF** (the graph) — wire the clips into a state graph. Add transition conditions, blend trees, parameter inputs.
-4. **ASI** (state mapping) — emit the state index that scripts will reference. ASI is regenerated from the AGF; do not hand-edit.
-5. **AGR** (the runtime config) — bind the AGF + ASI, set bone remap, declare GlobalTags, configure IK and parameter defaults.
+Build in this order. Skipping ahead means re-doing earlier work when names don't line up.
 
-If you build out of order (e.g. start with AGR before clips exist), the editor will let you save broken refs that silently fail to load at runtime. The runtime errors are vague — "Animation state not found" with no clip name — so building bottom-up saves hours.
+1. **Skeleton** — finalize the rig (\`.xob\`) first. Clips, IK chains and bone masks refer to its bone names.
+2. **Clips** — export \`.txa\` from Blender and let Workbench compile them to \`.anm\`.
+3. **AST** — declare the groups, columns and animation names the graph will play.
+4. **ASI** — map each AST \`group.column.animation\` slot to its \`.anm\` file.
+5. **AGF** — build the node graph; \`Source\` nodes use the same 3-part names as the ASI.
+6. **AGR** — point \`AnimSetTemplate\` at the \`.ast\`, register every \`.agf\` in \`GraphFilesResourceNames\`, set \`DefaultRunNode\` to the master Queue node's exact (case-sensitive) name, declare the Variables, Commands, IK chains, bone masks and GlobalTags.
+
+Broken references fail quietly: a 2-part \`Source\` name, an unregistered AGF or a mismatched \`DefaultRunNode\` give a graph that plays nothing rather than a clear error.
 
 ## 3. Tools available
 
 For any character anim work, these MCP tools are the ones to reach for:
 
-- **\`animation_graph\`** — unified vehicle-focused animation tool. Two relevant actions for *character* work:
-  - \`action: "inspect"\` — read and summarize any \`.agr\` / \`.agf\` / \`.ast\` / \`.asi\` / \`.aw\` file. Use \`action: "validate"\` (or the 1.x \`inspectAction: "validate"\`) to run pitfall checks. (Despite the vehicle-leaning author/setup actions, inspect works on character files too.)
-- **\`animation_find_unused_clips\`** — cross-references \`.anm\` files against AGF source nodes and ASI entries; surfaces clips that aren't reachable from any state. Use after a clip-heavy refactor.
-- **\`weapon_pose_lint\`** — string-level lint of weapon poses against the AGR's \`GlobalTags\`. Catches the classic "weapon ignores stance" bug where a pose name doesn't match any tag. Character-relevant when authoring weapon-aware AGRs.
-- **\`wb_knowledge\`** — search the pre-loaded BI knowledge base for animation patterns. Always run this *first* when you hit anything non-obvious. The character animation KB lives at \`data/kb/patterns/Character_And_Animation/animation/\` and includes:
+- **\`animation_graph\`** — \`.agf\` / \`.agr\` / \`.ast\` / \`.asi\` / \`.aw\` files offline. \`action: "inspect"\` summarizes a file, \`action: "validate"\` runs the validator rules (rules that fire on vanilla are warnings), \`action: "edit"\` edits AGF nodes and AGR files/variables/DefaultRunNode (dry run unless confirm).
+- **\`animation_set\`** — read, validate and edit \`.ast\` and \`.asi\` (slots the AST lacks, unresolved \`.anm\`, map/unmap).
+- **\`animation_workspace\`** — read, validate and edit the \`.aw\` workspace and the files it groups.
+- **\`animation_find_unused_clips\`** — read-only text scan for \`.anm\` clips that no AGF, ASI, AGR or character \`.conf\` in the scanned roots references by path or GUID. It is not a reachability analysis: a clip used only from a root that was not scanned shows as unused. It never deletes.
+- **\`weapon_pose_lint\`** — regex-only check of a character \`.agr\`'s GlobalTags block against an expected tag set (WEAPON, ADS, STANCE ...); case-sensitive.
+- **\`wb_knowledge\`** — search the pre-loaded knowledge base for animation patterns. Run this *first* when you hit anything non-obvious. The character animation KB lives at \`data/kb/patterns/Character_And_Animation/animation/\` and includes:
   - **Animation Graph — Local Index** (\`query: "animation index"\`) — read first; picks AGF-node vs baked-clip approach
   - **Animation Core Concepts** (\`query: "animation core concepts"\`) — file types, AGR vs AGF, DOWN/UP evaluation, critical rules
   - **State Machine & Transition Guide** (\`query: "state machine transition"\`) — AGF StateMachine authoring, conditions
   - **Animation Node Reference** + **AGF Node Cheat Sheet** (\`query: "animation node reference"\` / \`"node cheatsheet"\`) — every AGF node type
   - **Animation Script Integration — Patterns & Pitfalls** (\`query: "AnimationControllerComponent script integration"\`) — SetVariable/CallCommand, lifecycle, replication
+  - **Animation Lint Tools** (\`query: "animation lint tools"\`) — what \`animation_find_unused_clips\` and \`weapon_pose_lint\` check
   - **Procedural Animation System — PAP / SIGA Reference** (\`query: "procedural pap siga"\`) — legacy procedural system; AGF/AGR preferred for new work
   - **Vehicle Animation Graph — Reference** (\`query: "vehicle animation"\`) — vehicle-specific (skip unless mixing humanoid + vehicle)
+
+Several of these tools (\`animation_graph\`, \`animation_set\`, \`animation_workspace\`, \`animation_find_unused_clips\`, \`weapon_pose_lint\`, \`wb_knowledge\`) are in the extended toolset; if one is missing from your tool list, say so — \`ENFUSION_TOOLSET=extended\` (or \`all\`) registers it.
 
 Recommended opening move on any character anim task:
 
@@ -112,54 +122,48 @@ If the results don't cover what you need, fall back to \`query: "index"\` to see
     sections.push(`
 ## 4. Common pitfalls (intermediate)
 
-- **Bone-name drift.** If the skeleton's bone names change after clips are recorded, every clip silently mis-targets — characters T-pose at random states. Fix: re-bind clips, do not rename bones after step 2.
-- **ASI desync.** ASI is generated from the AGF; if you save the AGF without regenerating ASI, script-side state IDs point at the wrong node. Symptom: a known animation plays the *previous* state's clip. Fix: always regenerate ASI after AGF edits.
-- **GlobalTags case sensitivity.** \`GlobalTags\` in the AGR are case-sensitive. \`weapon_pose_lint\` catches a lot of these — run it whenever you add weapon stances.
-- **Validate before commit.** Always run \`animation_graph action=validate\` against the AGR before you commit. The validator catches the top 5–10 recurring failure modes (missing bone remap, undeclared parameter, broken clip ref, etc.).
-- **Unused clips bloat the addon.** \`animation_find_unused_clips\` after a refactor — orphan \`.anm\` files cost disk space and confuse future maintainers.`);
+- **Bone-name drift.** Clips, IK chains and bone masks refer to bones by name. Renaming a bone after clips exist means re-exporting the clips and fixing every chain and mask that named it.
+- **Saving the AGF through the editor.** An AGF written in a text editor loads fine in Workbench, but saving it through the Animation Editor UI wipes its nodes. Edit the file, reopen the \`.aw\`, never save the AGF from the editor.
+- **2-part Source names.** \`Source\` nodes and ASI mappings both need the 3-part \`"Group.Column.AnimationName"\` form; a 2-part name fails silently. \`animation_set action=validate\` reports ASI slots the AST lacks.
+- **Empty AST.** Populate the \`.ast\` before opening an AGF that contains \`Source\` nodes — an empty AST makes Workbench blank the file.
+- **AGR wiring.** Every AGF must be listed in \`GraphFilesResourceNames\`, and \`DefaultRunNode\` must match the master Queue node's \`Name\` exactly (case-sensitive).
+- **GlobalTags case sensitivity.** \`weapon_pose_lint\` compares tags case-sensitively — run it whenever you add weapon stances.
+- **Validate before commit.** Run \`animation_graph action=validate\` against the AGR/AGF before you commit; read its warnings against vanilla behaviour.
+- **Unused clips.** \`animation_find_unused_clips\` after a refactor lists candidates; scan every root that might use a clip before deleting anything.`);
   }
 
   if (level === "expert") {
     sections.push(`
-## 5. Expert layer — procedural, bone remap, RNG selection
+## 5. Expert layer — evaluation order, random variants, legacy PAP/SIGA
 
-### Procedural animation layering
-The AGR composes recorded animation with procedural layers (IK, look-at, aim, recoil). Each procedural layer is declared in the AGR with a bone mask and a blend weight. Procedural layers run *after* the AGF emits its pose — they additively bend the resulting skeleton. The PAP/SIGA system (Procedural Aim Pose / Stance-Independent Gun Aim) is the canonical example. Pull \`procedural-pap-siga.md\` from the KB:
-
-\`\`\`json
-{ "tool": "wb_knowledge", "args": { "query": "procedural aim pose pap siga", "max_files": 2 } }
-\`\`\`
-
-### \`m_BoneRemap\` shape
-The AGR's bone-remap block is an array of \`{ source, target }\` pairs that lets one AGF graph drive multiple skeletons (e.g. soldier + civilian sharing a walk cycle). Shape:
-
-\`\`\`
-m_BoneRemap {
-  ${"{"} source "Spine_01" target "Bip01_Spine" ${"}"}
-  ${"{"} source "Spine_02" target "Bip01_Spine1" ${"}"}
-  ...
-}
-\`\`\`
-
-Use \`animation_graph action=inspect\` against the AGR to dump the current remap. If the source bone doesn't exist on the AGF's reference skeleton, the engine silently skips that bone — failure mode is "one arm flops" rather than a hard error.
-
-### RNG-based clip selection (variant clips)
-Idle / hit / reload often have multiple recorded variants chosen randomly at playback. In the AGF, a \`RandomClip\` (or \`AnimationClip\` with a variant array) node holds N clips with weight per variant. Variants must all bind to the same skeleton and have the same duration (or use a \`MatchingTime\` flag) — mismatched durations cause hitching at the transition out. Look up the exact node-name in \`node-reference.md\`:
+### DOWN / UP evaluation
+Evaluation starts at the node named in the AGR's \`DefaultRunNode\`. In the DOWN phase logic travels from the master node toward the leaves: routing, branch pruning and StateMachine transition checks happen here, unless a transition sets \`PostEval\`. In the UP phase each leaf produces a pose that travels back up, blended by each parent. Nodes that read tags, remaining time or animation events need \`PostEval\`; a DOWN-phase check of remaining time silently uses stale values.
 
 \`\`\`json
-{ "tool": "wb_knowledge", "args": { "query": "random clip variant animation node", "max_files": 2 } }
+{ "tool": "wb_knowledge", "args": { "query": "animation core concepts", "max_files": 2 } }
 \`\`\`
 
-### Performance — bone count and update rate
-The AGR's \`m_UpdateRate\` controls how often the graph re-evaluates. For background NPCs, dropping to 15Hz is invisible and saves measurable CPU. Bone count on the skeleton is the other knob — every IK chain costs a few % per character; turn off non-essential IK on AI-only characters via the AGR.`);
+### Random variant selection
+Idle / hit / death variations are picked with the AGF \`Switch\` node: it randomly selects the next child once the current one finishes, weighted by \`FirstProbabilities\` and each \`SwitchItem\`'s \`NextProbabilities\` (the engine normalizes the weights). It is not condition-driven — use a StateMachine for that. Details in the node reference:
+
+\`\`\`json
+{ "tool": "wb_knowledge", "args": { "query": "animation node reference switch", "max_files": 2 } }
+\`\`\`
+
+### Legacy PAP / SIGA
+\`.pap\` (Procedural Animation Project) drives bone transforms from signal values computed by a \`.siga\` (PA Signal) graph, edited in the Procedural Animation Editor (\`procanim\` tool offline). Bohemia is phasing it out: use AGR/AGF (ProcTransform, IK2) for new work and touch PAP/SIGA only for existing assets that already use it.
+
+\`\`\`json
+{ "tool": "wb_knowledge", "args": { "query": "procedural pap siga", "max_files": 2 } }
+\`\`\``);
   }
 
   sections.push(`
 ## ${level === "expert" ? "6" : level === "intermediate" ? "5" : "4"}. Report back
 
 When you've walked through this:
-- Tell me which layer the current task touches.
-- Tell me which tool you'd run first (\`wb_knowledge\` query, \`animation_graph\` inspect, \`animation_find_unused_clips\`, or \`weapon_pose_lint\`).
+- Tell me which file the current task touches.
+- Tell me which tool you'd run first (\`wb_knowledge\` query, \`animation_graph\` inspect, \`animation_set\` validate, \`animation_find_unused_clips\`, or \`weapon_pose_lint\`).
 - Surface anything in the KB that looks newer than this guide — the knowledge base is the source of truth.`);
 
   return sections.join("\n");

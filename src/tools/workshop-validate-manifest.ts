@@ -4,9 +4,12 @@
  *
  * Catches the most common Workshop publish-blockers before a user
  * burns a CLI publish cycle:
- *   - Required `.gproj` properties (TITLE / ID / GUID / AUTHOR / VERSION)
- *   - Description / Notes length limits per BIKI
- *   - Preview/screenshot file size (Workshop caps at 2 MB)
+ *   - Required `.gproj` properties (ID / GUID; TITLE warned)
+ *   - Length / format limits on TITLE, and on VERSION / SUMMARY / DESCRIPTION /
+ *     CHANGE_NOTES when a hand-edited file carries them (a Workbench-written
+ *     `.gproj` does not: the publish dialog holds them)
+ *   - Preview/screenshot file size (Workshop caps at 2 MB); a PREVIEW path
+ *     must stay inside the addon folder
  *   - Dependencies block well-formed
  *   - No `EnfusionMCP/` development handler accidentally bundled
  *
@@ -15,9 +18,11 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
-import { resolve, dirname, basename, join } from "node:path";
+import { existsSync, statSync, readdirSync } from "node:fs";
+import { resolve, dirname, basename, join, extname } from "node:path";
 import { parse, type EnfusionNode } from "../formats/enfusion-text.js";
+import { readTextFileBounded } from "../utils/safe-read.js";
+import { isPathInsideRoot } from "../utils/path-guard.js";
 
 // ── Constraints (per BIKI Workshop) ──────────────────────────────────────────
 
@@ -111,20 +116,11 @@ export function validateManifest(
       message: `TITLE is ${title.length} chars (max ${MAX_TITLE_LEN}) — Workshop will truncate`,
     });
   }
-  if (!author) {
-    findings.push({
-      severity: "warning",
-      path: "AUTHOR",
-      message: "AUTHOR missing — required for Workshop publish",
-    });
-  }
-  if (!version) {
-    findings.push({
-      severity: "warning",
-      path: "VERSION",
-      message: "VERSION missing — initial publish defaults to 1.0.0",
-    });
-  } else if (!VERSION_RE.test(version)) {
+  // A .gproj written by Workbench (or src/templates/gproj.ts) carries no
+  // AUTHOR / VERSION / SUMMARY / DESCRIPTION / CHANGE_NOTES / PREVIEW: the
+  // publish dialog holds them. Their absence is normal; they are checked only
+  // when a hand-edited file carries them.
+  if (version && !VERSION_RE.test(version)) {
     findings.push({
       severity: "warning",
       path: "VERSION",
@@ -157,7 +153,13 @@ export function validateManifest(
   const projectRoot = dirname(gprojPath);
   if (preview) {
     const previewPath = resolve(projectRoot, preview);
-    if (!existsSync(previewPath)) {
+    if (!isPathInsideRoot(previewPath, projectRoot)) {
+      findings.push({
+        severity: "error",
+        path: "PREVIEW",
+        message: `Preview path points outside the addon folder: ${preview}`,
+      });
+    } else if (!existsSync(previewPath)) {
       findings.push({
         severity: "warning",
         path: "PREVIEW",
@@ -289,9 +291,11 @@ export function formatManifestReport(input: {
   lines.push(`- ID: ${summary.id ?? "(missing)"}`);
   lines.push(`- GUID: ${summary.guid ?? "(missing)"}`);
   lines.push(`- Title: ${summary.title ?? "(missing)"}`);
-  lines.push(`- Author: ${summary.author ?? "(missing)"}`);
-  lines.push(`- Version: ${summary.version ?? "(missing)"}`);
-  lines.push(`- Scenarios: ${summary.scenarioCount}`);
+  // Author, version and scenarios live in the publish dialog / mission
+  // headers, not the .gproj: listed only when the file carries them.
+  if (summary.author) lines.push(`- Author: ${summary.author}`);
+  if (summary.version) lines.push(`- Version: ${summary.version}`);
+  if (summary.scenarioCount > 0) lines.push(`- Scenarios: ${summary.scenarioCount}`);
   lines.push(`- Dependencies: ${summary.depCount}`);
   if (summary.hasDevHandlerDir) {
     lines.push(`- ⚠ Scripts/WorkbenchGame/EnfusionMCP/ present (DO NOT publish)`);
@@ -329,7 +333,7 @@ export function registerWorkshopValidateManifest(server: McpServer): void {
     "workshop_validate_manifest",
     {
       description:
-        "Pre-flight a `.gproj` against Workshop publish constraints — required fields, length limits, preview/screenshot size caps, dependency well-formedness, and dev-handler leak guard. " +
+        "Pre-flight a `.gproj` (at most 8 MiB) against Workshop publish constraints — required ID/GUID, TITLE length, dependency well-formedness, screenshot size caps, dev-handler leak guard, and length/format limits on any VERSION/SUMMARY/DESCRIPTION/CHANGE_NOTES/PREVIEW the file carries (a Workbench-written .gproj has none: author, version and description are set in the publish dialog). " +
         "Use BEFORE running `-publishAddon*` to catch the most common reject reasons without burning a CLI cycle.",
       inputSchema: {
         gproj_path: z
@@ -340,6 +344,14 @@ export function registerWorkshopValidateManifest(server: McpServer): void {
     async ({ gproj_path }) => {
       try {
         const fullPath = resolve(gproj_path);
+        if (extname(fullPath).toLowerCase() !== ".gproj") {
+          return {
+            content: [
+              { type: "text" as const, text: `gproj_path must name a .gproj file; got: ${fullPath}` },
+            ],
+            isError: true,
+          };
+        }
         if (!existsSync(fullPath)) {
           return {
             content: [
@@ -348,7 +360,7 @@ export function registerWorkshopValidateManifest(server: McpServer): void {
             isError: true,
           };
         }
-        const content = readFileSync(fullPath, "utf-8");
+        const content = readTextFileBounded(fullPath);
         const { findings, summary } = validateManifest(fullPath, content);
         const report = formatManifestReport({ gprojPath: fullPath, findings, summary });
         return { content: [{ type: "text" as const, text: report }] };

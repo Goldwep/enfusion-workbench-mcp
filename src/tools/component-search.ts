@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { SearchEngine, ComponentSearchResult } from "../index/search-engine.js";
-import { provenanceNote } from "./api-search.js";
+import { engineDataDir, provenanceNote, withIndexBuild } from "./api-search.js";
 
 /**
  * `childNames` are the class's direct children as the engine derives them
@@ -118,12 +118,17 @@ function formatComponentResult(
   return lines.join("\n");
 }
 
-export function registerComponentSearch(server: McpServer, searchEngine: SearchEngine): void {
+/** `dataDir` locates scrape-meta.json; by default the folder the engine loaded. */
+export function registerComponentSearch(
+  server: McpServer,
+  searchEngine: SearchEngine,
+  dataDir: string = engineDataDir(searchEngine),
+): void {
   server.registerTool(
     "component_search",
     {
       description:
-        "Search for Enfusion ScriptComponent descendants — the building blocks you attach to entities in prefabs. Filter by category (character, vehicle, weapon, damage, inventory, ai, ui, editor, camera, sound, general) and/or by event handler name (e.g., 'OnPlayerConnected', 'EOnFrame', 'OnDamage'). Use this when you need to find what component to attach to an entity to achieve specific functionality.",
+        "Search for Enfusion ScriptComponent descendants — the building blocks you attach to entities in prefabs. Filter by category (character, vehicle, weapon, damage, inventory, ai, ui, editor, camera, sound, general) and/or by event handler name (e.g., 'OnPlayerConnected', 'EOnFrame', 'OnDamage'). Use this when you need to find what component to attach to an entity to achieve specific functionality. Every answer ends with the build the API index was scraped from.",
       inputSchema: {
         query: z.string().optional().describe("Component name or keyword to search for"),
         category: z
@@ -175,7 +180,10 @@ export function registerComponentSearch(server: McpServer, searchEngine: SearchE
           content: [
             {
               type: "text",
-              text: `No components found${filterDesc}. Try broadening your search — use a shorter query, remove the category filter, or search without an event filter.`,
+              text: withIndexBuild(
+                `No components found${filterDesc}. Try broadening your search — use a shorter query, remove the category filter, or search without an event filter.`,
+                dataDir,
+              ),
             },
           ],
         };
@@ -188,7 +196,7 @@ export function registerComponentSearch(server: McpServer, searchEngine: SearchE
         .join("\n\n---\n\n");
 
       return {
-        content: [{ type: "text", text: header + formatted }],
+        content: [{ type: "text", text: withIndexBuild(header + formatted, dataDir) }],
       };
     },
   );

@@ -101,6 +101,14 @@ class EMCP_WB_Components : NetApiHandler
 			resp.message = "WorldEditorAPI not available";
 			return resp;
 		}
+		// A non-null API can hold no world after a failed load (EMCP_WB_Common.NoWorldReason).
+		string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
+		if (noWorld != "")
+		{
+			resp.status = "error";
+			resp.message = "NO_WORLD: " + noWorld + "; nothing was changed - open a world (wb_module setResource)";
+			return resp;
+		}
 
 		IEntitySource entSrc = EMCP_WB_Common.FindEntityByName(api, req.entityName);
 		if (!entSrc)

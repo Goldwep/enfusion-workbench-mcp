@@ -1,12 +1,12 @@
 // src/utils/prefab-ancestry.ts
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { Config } from "../config.js";
 import { PakVirtualFS } from "../pak/vfs.js";
 import { resolveGameDataPath, findLooseFile } from "./game-paths.js";
 import { logger } from "./logger.js";
 import { isPathInsideRoot } from "./path-guard.js";
-import { readTextFileBounded } from "./safe-read.js";
+import { MAX_TEXT_FILE_BYTES } from "./safe-read.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -101,11 +101,28 @@ export function isPrefabResourcePath(bare: string): boolean {
   return !bare.split(/[\\/]/).includes("..");
 }
 
+/**
+ * Decodes .et bytes without loss, as parseCstBytes does: UTF-16LE with a BOM, UTF-8 when the
+ * bytes round-trip, else latin-1 (every byte kept). A lossy UTF-8 decode would turn non-UTF-8
+ * bytes into U+FFFD, and game_duplicate then refuses to inject that ancestor fragment (A080).
+ */
+export function decodeEtBytes(buf: Buffer): string {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe && buf.length % 2 === 0) {
+    return buf.toString("utf16le");
+  }
+  const u = buf.toString("utf8");
+  if (Buffer.from(u, "utf8").equals(buf)) return u;
+  return buf.toString("latin1");
+}
+
 /** Reads a file found under base, only when it really sits inside base (a junction cannot lead out). */
 function readInside(file: string, base: string): string | null {
   if (!isPathInsideRoot(file, base)) return null;
   try {
-    return readTextFileBounded(file);
+    if (statSync(file).size > MAX_TEXT_FILE_BYTES) {
+      throw new Error(`File too large: ${file} (over the ${MAX_TEXT_FILE_BYTES}-byte cap)`);
+    }
+    return decodeEtBytes(readFileSync(file));
   } catch (e) {
     logger.debug(`Failed to read ${file}: ${e}`);
     return null;
@@ -161,7 +178,7 @@ export function readEtFile(path: string, config: Config, projectPath?: string): 
   const pakVfs = PakVirtualFS.get(config.gamePath);
   if (pakVfs && pakVfs.exists(bare)) {
     try {
-      return pakVfs.readTextFile(bare);
+      return decodeEtBytes(pakVfs.readFile(bare));
     } catch (e) {
       logger.debug(`Failed to read pak ${bare}: ${e}`);
     }

@@ -37,23 +37,28 @@ export function formatSource(source: string): {
   changes: FormatChanges;
 } {
   let trailing = 0;
-  // Normalize line endings to \n internally; preserve a trailing \r\n if the
-  // file uses CRLF.
-  const usesCrlf = /\r\n/.test(source);
-  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  // Each line keeps its own terminator, so a mixed-EOL file is not rewritten
+  // wholesale (audit A082). The file's dominant EOL is used only for a final
+  // newline the formatter has to add.
+  const parts = source.split(/(\r\n|\n)/);
+  const lines: { text: string; eol: string }[] = [];
+  for (let i = 0; i < parts.length; i += 2) lines.push({ text: parts[i], eol: parts[i + 1] ?? "" });
+  const crlfCount = (source.match(/\r\n/g) ?? []).length;
+  const lfCount = (source.match(/\n/g) ?? []).length - crlfCount;
+  const dominantEol = crlfCount > lfCount ? "\r\n" : "\n";
 
-  for (let i = 0; i < lines.length; i++) {
-    const stripped = lines[i].replace(/[ \t]+$/, "");
-    if (stripped !== lines[i]) trailing += 1;
-    lines[i] = stripped;
+  for (const line of lines) {
+    const stripped = line.text.replace(/[ \t]+$/, "");
+    if (stripped !== line.text) trailing += 1;
+    line.text = stripped;
   }
 
   // Collapse runs of >2 blank lines.
   let collapsed = 0;
-  const out: string[] = [];
+  const out: { text: string; eol: string }[] = [];
   let blankRun = 0;
   for (const line of lines) {
-    if (line === "") {
+    if (line.text === "") {
       blankRun += 1;
       if (blankRun <= 2) out.push(line);
       else collapsed += 1;
@@ -66,15 +71,15 @@ export function formatSource(source: string): {
   // Ensure exactly one trailing newline. split() leaves one empty string after a
   // correct final newline, so popping exactly one means nothing changed.
   let popped = 0;
-  while (out.length > 0 && out[out.length - 1] === "") {
+  while (out.length > 0 && out[out.length - 1].text === "") {
     out.pop();
     popped += 1;
   }
   const trailingNewlineAdjusted = popped !== 1 && out.length > 0;
-  out.push(""); // exactly one trailing newline
+  // exactly one trailing newline: the last kept line ends with its own EOL
+  if (out.length > 0 && out[out.length - 1].eol === "") out[out.length - 1].eol = dominantEol;
 
-  const joined = out.join("\n");
-  const finalOutput = usesCrlf ? joined.replace(/\n/g, "\r\n") : joined;
+  const finalOutput = out.map((l) => l.text + l.eol).join("");
   return {
     output: finalOutput,
     changes: {
@@ -92,8 +97,10 @@ export function formatReport(input: {
   changes: FormatChanges;
   totalDelta: number;
   mode: "dry-run" | "committed";
+  /** The pre-write copy this commit made (EditResult.backupPath). */
+  backupPath?: string;
 }): string {
-  const { filePath, changes, totalDelta, mode } = input;
+  const { filePath, changes, totalDelta, mode, backupPath } = input;
   const lines: string[] = [];
   lines.push(`## script_format: ${basename(filePath)}`);
   lines.push("");
@@ -113,7 +120,7 @@ export function formatReport(input: {
       "Riskier reformats (indent style, `if(`/`if (`) are NOT applied — use `script_lint` to surface those.",
     );
   } else {
-    lines.push("✅ Committed. `.bak` sidecar created.");
+    lines.push(`✅ Committed.${backupPath ? ` Pre-write copy: \`${backupPath}\`.` : ""}`);
   }
   return lines.join("\n");
 }
@@ -196,7 +203,7 @@ export function registerScriptFormat(server: McpServer, config?: Config): void {
           };
         }
         const edit: PendingEdit = { filePath: fullPath, newContent: output };
-        atomicCommit([edit], { force, keepBackup: true });
+        const committed = atomicCommit([edit], { force, keepBackup: true });
         return {
           content: [
             {
@@ -206,6 +213,7 @@ export function registerScriptFormat(server: McpServer, config?: Config): void {
                 changes,
                 totalDelta,
                 mode: "committed",
+                backupPath: committed.edits[0]?.backupPath,
               }),
             },
           ],

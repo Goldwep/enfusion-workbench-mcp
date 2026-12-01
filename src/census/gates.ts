@@ -96,7 +96,8 @@ function result(
 export function gitBaseline(paths: CensusPaths, file: string): Buffer | null {
   const rel = relative(paths.repo, file).split("\\").join("/");
   try {
-    return execFileSync("git", ["-C", paths.repo, "show", `HEAD:${rel}`], {
+    // `./` makes the path relative to `-C paths.repo`, as `git ls-tree` lists it.
+    return execFileSync("git", ["-C", paths.repo, "show", `HEAD:./${rel}`], {
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 256 * 1024 * 1024,
     });
@@ -105,15 +106,57 @@ export function gitBaseline(paths: CensusPaths, file: string): Buffer | null {
   }
 }
 
+/**
+ * Repo-relative paths of the census files committed at HEAD, or null when git
+ * cannot answer (no git, not a repository, no commit). Tells an untracked file
+ * (nothing to compare) from a committed one whose copy could not be read.
+ */
+export function gitTracked(paths: CensusPaths): Set<string> | null {
+  const rel = relative(paths.repo, paths.root).split("\\").join("/");
+  try {
+    const out = execFileSync(
+      "git",
+      ["-C", paths.repo, "ls-tree", "-r", "--name-only", "-z", "HEAD", "--", rel || "."],
+      { stdio: ["ignore", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 },
+    );
+    return new Set(out.toString("utf-8").split("\0").filter(Boolean));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The committed copy of a census file: its bytes, "untracked" (not at HEAD),
+ * "unknown" (git could not list HEAD) or "unreadable" (at HEAD, `git show` failed).
+ */
+type Baseline = Buffer | "untracked" | "unknown" | "unreadable";
+
+function committedCopy(paths: CensusPaths, file: string, tracked: Set<string> | null): Baseline {
+  if (tracked === null) return "unknown";
+  if (!tracked.has(relative(paths.repo, file).split("\\").join("/"))) return "untracked";
+  return gitBaseline(paths, file) ?? "unreadable";
+}
+
 function appendOnly(
   name: string,
   file: string,
-  baseline: Buffer | null,
+  baseline: Baseline,
   offenders: Offender[],
   notes: string[],
 ): void {
-  if (baseline === null) {
-    notes.push(`${name}: no committed copy to compare`);
+  if (baseline === "untracked") return;
+  if (baseline === "unknown") {
+    notes.push(name);
+    return;
+  }
+  if (baseline === "unreadable") {
+    offenders.push({
+      message: `${name} is committed but its committed copy could not be read: append-only not checked`,
+    });
+    return;
+  }
+  if (!existsSync(file) && baseline.length > 0) {
+    offenders.push({ message: `${name} is append-only: the committed file was deleted` });
     return;
   }
   // A CRLF checkout of the same lines is no edit: compare with line endings normalised.
@@ -241,12 +284,13 @@ function g1(
   for (const p of state.problems) {
     if (!built) offenders.push({ id: p.id, message: p.message });
   }
+  const tracked = gitTracked(paths);
   appendOnly(
     "state.jsonl",
     paths.state,
     opts.baselineState !== undefined
       ? readOrEmpty(opts.baselineState)
-      : gitBaseline(paths, paths.state),
+      : committedCopy(paths, paths.state, tracked),
     offenders,
     notes,
   );
@@ -255,25 +299,36 @@ function g1(
     paths.probes,
     opts.baselineProbes !== undefined
       ? readOrEmpty(opts.baselineProbes)
-      : gitBaseline(paths, paths.probes),
+      : committedCopy(paths, paths.probes, tracked),
     offenders,
     notes,
   );
-  if (existsSync(paths.liveResults)) {
-    for (const f of readdirSync(paths.liveResults)
-      .filter((x) => x.endsWith(".jsonl"))
-      .sort(compareCodeUnits)) {
-      const file = join(paths.liveResults, f);
-      appendOnly(`live-results/${f}`, file, gitBaseline(paths, file), offenders, notes);
-    }
+  // Working-tree files and committed ones: a committed file deleted from the tree is still checked.
+  const live = new Set<string>(
+    existsSync(paths.liveResults)
+      ? readdirSync(paths.liveResults).filter((x) => x.endsWith(".jsonl"))
+      : [],
+  );
+  const liveRel = relative(paths.repo, paths.liveResults).split("\\").join("/") + "/";
+  for (const t of tracked ?? []) {
+    const f = t.startsWith(liveRel) ? t.slice(liveRel.length) : "";
+    if (f.endsWith(".jsonl") && !f.includes("/")) live.add(f);
+  }
+  for (const f of [...live].sort(compareCodeUnits)) {
+    const file = join(paths.liveResults, f);
+    appendOnly(`live-results/${f}`, file, committedCopy(paths, file, tracked), offenders, notes);
   }
   const rows = built?.rows.length ?? 0;
-  return result(
+  const unchecked = notes.length
+    ? `; append-only NOT checked (git could not list HEAD) for ${notes.join(", ")}`
+    : "";
+  const r = result(
     "G1",
     offenders,
     `${rows} row${rows !== 1 ? "s" : ""} valid; ledger matches a fresh build`,
     "FAIL",
   );
+  return { ...r, summary: r.summary + unchecked };
 }
 
 function readOrEmpty(file: string): Buffer {

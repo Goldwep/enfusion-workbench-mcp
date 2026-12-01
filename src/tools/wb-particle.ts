@@ -404,7 +404,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && mutating && LOST_NEXT[action]) f.next = LOST_NEXT[action];
     return { error: f };
   }

@@ -176,7 +176,7 @@ export type Section = PapSection | SigaSection | "groups";
 
 export interface NodeView {
   section: Section;
-  /** Position inside its section: the path index (`funcs[3]`). */
+  /** Position among all entries of its section: the path index (`funcs[3]`). */
   index: number;
   cls: string;
   id?: number;
@@ -251,7 +251,11 @@ export function viewProcAnim(p: Parsed): ProcAnimView {
   const nodes: NodeView[] = [];
   for (const section of SECTIONS[p.kind]) {
     const b = blockOf(root, section);
-    if (b) objects(b).forEach((n, i) => nodes.push(nodeOf(n, section, i)));
+    // The index is the entry's position among all of the section's entries: the CST path indexes those.
+    if (b)
+      b.children.forEach((n, i) => {
+        if (n.kind === "object") nodes.push(nodeOf(n, section, i));
+      });
   }
   const view: ProcAnimView = {
     kind: p.kind,
@@ -387,7 +391,7 @@ function validatePap(p: Parsed, opts: ValidateOptions): Finding[] {
     const nValues = s.inputsPort.length;
     for (const k of ["inputvalues", "inputvaluesmin", "inputvaluesmax"] as const) {
       const root = rootOf(p.doc)!;
-      const sig = objects(blockOf(root, "signals")!)[s.index];
+      const sig = blockOf(root, "signals")!.children[s.index] as CstObject;
       const got = numbersOf(blockOf(sig, k)).length;
       if (blockOf(sig, k) && got !== nValues)
         out.push({
@@ -690,6 +694,10 @@ export interface OpResult {
 
 const pathOfNode = (n: NodeView): string => `${n.section}[${n.index}]`;
 
+/** The node's object in the current text (`index` counts every entry of the section). */
+const objectOf = (p: Parsed, n: NodeView): CstObject =>
+  blockOf(rootOf(p.doc)!, n.section)!.children[n.index] as CstObject;
+
 function findNode(p: Parsed, r: NodeRef, role?: string): NodeView {
   const nodes = viewProcAnim(p).nodes;
   const hits =
@@ -789,7 +797,7 @@ function ensureBlock(p: Parsed, nodePath: string, key: string): string {
 /** Rewrites the id lists of a `children` block with `ids` removed or added; drops the block when it empties. */
 function removeFromChildren(p: Parsed, n: NodeView, id: number): void {
   const path = `${pathOfNode(n)}.children`;
-  const blk = blockOf(objects(blockOf(rootOf(p.doc)!, n.section)!)[n.index], "children");
+  const blk = blockOf(objectOf(p, n), "children");
   if (!blk) return;
   for (let k = 0; k < blk.children.length; k++) {
     const e = blk.children[k];
@@ -804,13 +812,13 @@ function removeFromChildren(p: Parsed, n: NodeView, id: number): void {
     else p.doc.set(`${path}[${k}]`, rest, { quoted: false });
     break;
   }
-  const again = blockOf(objects(blockOf(rootOf(p.doc)!, n.section)!)[n.index], "children");
+  const again = blockOf(objectOf(p, n), "children");
   if (again && again.children.length === 0) p.doc.delete(path);
 }
 
 function addToChildren(p: Parsed, n: NodeView, id: number): void {
   const path = ensureBlock(p, pathOfNode(n), "children");
-  const blk = blockOf(objects(blockOf(rootOf(p.doc)!, n.section)!)[n.index], "children")!;
+  const blk = blockOf(objectOf(p, n), "children")!;
   const last = blk.children[blk.children.length - 1];
   if (last && (last.kind === "value" || last.kind === "scalar")) {
     const nums =
@@ -924,7 +932,11 @@ export function applyOp(p: Parsed, op: ProcAnimOp): OpResult {
       const refs = referrers(p, n.id!);
       if (refs.length > 0)
         bad(
-          `${labelOf(n)} is still referenced by ${refs.slice(0, 6).join("; ")}${refs.length > 6 ? "; ..." : ""}: remove those links first`,
+          `${labelOf(n)} is still referenced by ${refs.slice(0, 6).join("; ")}${refs.length > 6 ? "; ..." : ""}: ${
+            p.kind === "pap"
+              ? "a .pap's links, outs and group members are changed in the ProcAnim Editor (no op here removes them); remove the node there"
+              : "remove those links first (disconnect)"
+          }`,
         );
       p.doc.arrayRemove(n.section, n.index);
       return {
@@ -978,7 +990,7 @@ export function applyOp(p: Parsed, op: ProcAnimOp): OpResult {
           bad(`${labelOf(to)} is fed by node ${to.input ?? "(none)"}, not ${from.id}`);
         p.doc.delete(`${pathOfNode(to)}.input`);
       } else {
-        const inputs = blockOf(objects(blockOf(rootOf(p.doc)!, to.section)!)[to.index], "inputs");
+        const inputs = blockOf(objectOf(p, to), "inputs");
         const k = inputs
           ? objects(inputs).findIndex(
               (c) =>
@@ -993,7 +1005,7 @@ export function applyOp(p: Parsed, op: ProcAnimOp): OpResult {
         const ipath = `${pathOfNode(to)}.inputs`;
         // arrayRemove indexes entries, and the block holds only connections.
         p.doc.arrayRemove(ipath, inputs!.children.indexOf(objects(inputs!)[k]));
-        const left = blockOf(objects(blockOf(rootOf(p.doc)!, to.section)!)[to.index], "inputs");
+        const left = blockOf(objectOf(p, to), "inputs");
         if (left && left.children.length === 0) p.doc.delete(ipath);
       }
       removeFromChildren(p, from, to.id!);

@@ -9,7 +9,8 @@
  * with the baseline it took on its first call for that pid, and reports each new visible window
  * that is not a menu popup (menus.py `is_popup` classes: Qt `…QWindowPopup…` and the untitled
  * `SysShadow`): unowned top-level windows and owned dialogs alike. Known modal titles (the
- * authorization prompt, the missing-dependencies modal) are reported even with no baseline.
+ * authorization prompt, the missing-dependencies modal) and dialog-like windows (`isDialogLike`)
+ * are reported even with no baseline, so a prompt open at the first look is not swallowed.
  * Each report carries the button names read from the window's accessibility tree.
  *
  * Answering: ONLY by an explicit rule of data/census/policy.json (`live_lane.modal_watchdog` or
@@ -52,8 +53,11 @@ export interface ModalReport {
   /** Button names read from the tree; null when the read failed (`buttonsError` says why). */
   buttons: string[] | null;
   buttonsError?: string;
-  /** "baseline": new since the first watch of this pid; "known-title": a known modal title. */
-  basis: "baseline" | "known-title" | "new-window";
+  /**
+   * "baseline": a dialog new since the first watch of this pid; "known-title": a known modal
+   * title; "dialog-like": a dialog that was already open at the first look (or a rebaseline).
+   */
+  basis: "baseline" | "known-title" | "dialog-like" | "new-window";
   authorization: boolean;
 }
 
@@ -166,7 +170,7 @@ export function decide(m: ModalReport, policy: ModalPolicy): ModalDecision {
 /**
  * The windows of `current` that count as modals: new since `baseline` (by hwnd), visible, not a
  * menu popup; plus any visible window with a known modal title. `baseline` null: only the
- * known titles.
+ * known titles and the dialog-like windows.
  */
 /**
  * A window that can be a prompt (the live harness's rule, scripts/live/s-c-natives.ts
@@ -182,7 +186,8 @@ export function isDialogLike(w: Pick<WindowInfo, "className" | "owned">): boolea
  * Windows of the pid to report. "known-title": a known modal title, baseline or not.
  * "baseline": new since the baseline and dialog-like, a modal. "new-window": new since the
  * baseline and not dialog-like (a module window the owner opened, or an unowned box): reported
- * apart from the modals, since it does not show that anything is blocked.
+ * apart from the modals, since it does not show that anything is blocked. "dialog-like": a
+ * dialog-like window that is not new (in the baseline, or no baseline yet): still a modal.
  */
 export function detectModals(
   baseline: WindowInfo[] | null,
@@ -197,8 +202,12 @@ export function detectModals(
       out.push({ window: w, basis: "known-title" });
       continue;
     }
-    if (baseline === null || before.has(w.hwnd) || isMenuPopup(w)) continue;
-    out.push({ window: w, basis: isDialogLike(w) ? "baseline" : "new-window" });
+    if (isMenuPopup(w)) continue;
+    const isNew = baseline !== null && !before.has(w.hwnd);
+    // A dialog-like window is a modal whether or not it predates the baseline (audit A204): a
+    // prompt already open at the first look or at a rebaseline is reported, never swallowed.
+    if (isDialogLike(w)) out.push({ window: w, basis: isNew ? "baseline" : "dialog-like" });
+    else if (isNew) out.push({ window: w, basis: "new-window" });
   }
   return out;
 }

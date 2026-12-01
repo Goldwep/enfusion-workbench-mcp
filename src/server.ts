@@ -38,7 +38,7 @@ import { registerWbLocalization } from "./tools/wb-localization.js";
 import { registerWbProjects } from "./tools/wb-projects.js";
 import { registerWbValidate } from "./tools/wb-validate.js";
 import { registerWbMeta } from "./tools/wb-meta.js";
-import { registerScriptLsp } from "./tools/script-lsp.js";
+import { registerScriptLsp, closeScriptLspSessions } from "./tools/script-lsp.js";
 import { registerWbState } from "./tools/wb-state.js";
 import { registerGameBrowse } from "./tools/game-browse.js";
 import { registerGameRead } from "./tools/game-read.js";
@@ -221,8 +221,21 @@ export function registerTools(rawServer: McpServer, config: Config): void {
 
   // Project-index tools (L1 — Goldwep fork addition)
   // mkdir the parent so better-sqlite3 doesn't fail opening the .db.
-  mkdirSync(dirname(config.projectIndexPath), { recursive: true });
-  const projectIndexDb = openProjectIndex(config.projectIndexPath);
+  // A file that cannot be opened (corrupt, a directory, unwritable, locked
+  // past the busy timeout) must not take every other tool down with it: fall
+  // back to an in-memory index, crawled and watched the same way but not kept
+  // across restarts.
+  let projectIndexDb: ReturnType<typeof openProjectIndex>;
+  try {
+    mkdirSync(dirname(config.projectIndexPath), { recursive: true });
+    projectIndexDb = openProjectIndex(config.projectIndexPath);
+  } catch (e) {
+    logger.warn(
+      `[server] project index ${config.projectIndexPath} could not be opened ` +
+        `(${e instanceof Error ? e.message : String(e)}); using an in-memory index for this session`,
+    );
+    projectIndexDb = openProjectIndex(":memory:");
+  }
 
   // L2-2: multi-source crawl at startup + watchers per source.
   // Sources that don't exist on disk are silently skipped — the crawler is
@@ -244,21 +257,34 @@ export function registerTools(rawServer: McpServer, config: Config): void {
   // spanning workshop subscriptions the walk can take many seconds; doing
   // it sync used to risk handshake-timeout shutdowns. Watchers below still
   // start synchronously — they're event-driven and don't block.
+  // Each source is crawled in its own tick so JSON-RPC traffic is read and
+  // answered between sources. A single source's crawl is still synchronous
+  // and blocks the loop while it runs.
   if (sources.length > 0) {
-    setImmediate(() => {
-      logger.info(`[server] initial crawl (async): ${sources.length} source(s)`);
-      try {
-        const crawlResult = crawl(projectIndexDb, sources);
+    logger.info(`[server] initial crawl (async): ${sources.length} source(s)`);
+    const totals = { indexed: 0, found: 0, files: 0, refs: 0 };
+    const crawlNext = (i: number): void => {
+      if (i >= sources.length) {
         logger.info(
-          `[server] initial crawl done: ${crawlResult.projectsIndexed}/${crawlResult.projectsFound} projects, ` +
-            `${crawlResult.files.filesScanned} files, ${crawlResult.refs.totalExtracted} refs`,
+          `[server] initial crawl done: ${totals.indexed}/${totals.found} projects, ` +
+            `${totals.files} files, ${totals.refs} refs`,
         );
+        return;
+      }
+      try {
+        const crawlResult = crawl(projectIndexDb, [sources[i]]);
+        totals.indexed += crawlResult.projectsIndexed;
+        totals.found += crawlResult.projectsFound;
+        totals.files += crawlResult.files.filesScanned;
+        totals.refs += crawlResult.refs.totalExtracted;
       } catch (e) {
         logger.warn(
-          `[server] initial crawl failed (continuing): ${e instanceof Error ? e.message : String(e)}`,
+          `[server] initial crawl of ${sources[i].path} failed (continuing): ${e instanceof Error ? e.message : String(e)}`,
         );
       }
-    });
+      setImmediate(() => crawlNext(i + 1));
+    };
+    setImmediate(() => crawlNext(0));
   } else {
     logger.info("[server] no project-index sources resolved — index will be empty");
   }
@@ -294,7 +320,7 @@ export function registerTools(rawServer: McpServer, config: Config): void {
     shuttingDown = true;
     wbClient.releaseLease();
     logger.info(`[server] shutting down — stopping ${watchers.length} watcher(s)`);
-    Promise.all(watchers.map((w) => w.stop()))
+    Promise.all([...watchers.map((w) => w.stop()), closeScriptLspSessions()])
       .catch((e) => logger.debug(`[server] watcher stop error: ${e}`))
       .finally(() => {
         try {
@@ -307,6 +333,12 @@ export function registerTools(rawServer: McpServer, config: Config): void {
   };
   process.on("SIGINT", handleShutdown);
   process.on("SIGTERM", handleShutdown);
+  // The stdio transport ignores stdin EOF and the persistent watchers would
+  // keep an orphan process alive (still holding the Workbench lease) after
+  // the client closes the pipe. A Windows client that then terminates the
+  // process runs no handler at all, so shut down on EOF ourselves.
+  process.stdin.once("end", handleShutdown);
+  process.stdin.once("close", handleShutdown);
 
   registerResolveGuid(server, projectIndexDb);
   registerFindReferences(server, projectIndexDb);
@@ -332,7 +364,7 @@ export function registerTools(rawServer: McpServer, config: Config): void {
   // L3-5: world / scenario inspection (pure FS).
   registerWorldComposeSummary(server);
   registerWorldValidateRefs(server, projectIndex);
-  registerWorldDiff(server);
+  registerWorldDiff(server, config);
   registerScenarioInspect(server);
   registerScenarioDiff(server);
 
@@ -429,7 +461,7 @@ export function registerTools(rawServer: McpServer, config: Config): void {
   registerScriptFormat(server, config);
 
   // L5-5: diagnose duplicate-GUID collisions (closes L5).
-  registerRefactorMergeDuplicateGuids(server);
+  registerRefactorMergeDuplicateGuids(server, config);
 
   // L7-3: first live-Workbench tool — degrades to clear error if the
   // EMCP_WB_Terrain.c Enforce handler isn't deployed yet (see docs/L7-PLAN.md).

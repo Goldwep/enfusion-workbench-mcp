@@ -111,15 +111,17 @@ export function buildServerConfig(opts: ServerConfigOptions): ServerConfig {
       visible: opts.visible ?? false,
       gameProperties,
       mods: buildModList(opts),
+      // v0.9.8.73+ reads crossPlatform, passwordAdmin and admins under `game`;
+      // at the root (the pre-0.9.8.73 location) they are ignored (A101).
+      crossPlatform: opts.crossPlatform,
     },
-    crossPlatform: opts.crossPlatform,
   };
 
   if (opts.passwordAdmin !== undefined && opts.passwordAdmin !== "") {
-    config.passwordAdmin = opts.passwordAdmin;
+    config.game.passwordAdmin = opts.passwordAdmin;
   }
   if (opts.admins && opts.admins.length > 0) {
-    config.admins = opts.admins;
+    config.game.admins = opts.admins;
   }
   if (opts.rcon) {
     const rcon: RconBlock = {

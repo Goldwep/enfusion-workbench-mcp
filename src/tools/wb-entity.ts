@@ -13,6 +13,7 @@ import {
   parseCursor,
   parseEntityRef,
   printEntityRef,
+  UNDO_ROUTE,
   type ActionOk,
   type Change,
 } from "../manifest/vocabulary.js";
@@ -230,7 +231,7 @@ export function prepareRequest(input: unknown): Prepared {
       throw new Refusal("INVALID_ARGUMENT", "name must not be empty");
     }
     if (action === "setLayer" && str(req.layer) === "") {
-      throw new Refusal("INVALID_ARGUMENT", "layer must be a layer path (wb_layers list)");
+      throw new Refusal("INVALID_ARGUMENT", "layer must be a layer path (wb_layers list, extended toolset)");
     }
     if (
       action === "transform" &&
@@ -352,7 +353,7 @@ export async function runEntity(client: WorkbenchClient, input: unknown): Promis
     );
   }
   const undoName = str(r.undoName);
-  const undoNext = undoName ? "Undo with wb_undo_redo." : undefined;
+  const undoNext = undoName ? `Undo with ${UNDO_ROUTE}.` : undefined;
 
   if (action === "list" || action === "children" || action === "query") {
     const total = Number(r.total ?? 0);

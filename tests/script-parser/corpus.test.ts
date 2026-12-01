@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { existsSync } from "node:fs";
-import { parseScript } from "../../src/script-parser/parser.ts";
+import { parseScript } from "../../src/script-parser/parser.js";
 
 const GAME_PATH = process.env.ENFUSION_GAME_PATH ?? "D:/SteamLibrary/steamapps/common/Arma Reforger";
 const HAVE_GAME = existsSync(GAME_PATH);
@@ -36,7 +36,7 @@ const RESERVED = new Set([
 
 describe.skipIf(!HAVE_GAME)("parser — vanilla script corpus", () => {
   it("parses real vanilla scripts with zero diagnostics and zero phantom fields", async () => {
-    const { PakVirtualFS } = await import("../../src/pak/vfs.ts");
+    const { PakVirtualFS } = await import("../../src/pak/vfs.js");
     const vfs = PakVirtualFS.get(GAME_PATH);
     expect(vfs, "PakVirtualFS failed to initialize").not.toBeNull();
 

@@ -400,8 +400,8 @@ describe("server_validate_config — no echo of secrets", () => {
       expect(textOf(r)).toMatch(/not valid JSON/);
       expect(textOf(r)).not.toMatch(/hunter2|rdAdmin/);
 
-      const findings = validateServerConfig({ admins: ["secret-admin-name"] });
-      const admin = findings.find((f) => f.path === "admins[0]");
+      const findings = validateServerConfig({ game: { admins: ["secret-admin-name"] } });
+      const admin = findings.find((f) => f.path === "game.admins[0]");
       expect(admin?.message).toMatch(/a string of 17 characters/);
       expect(JSON.stringify(findings)).not.toContain("secret-admin-name");
     } finally {

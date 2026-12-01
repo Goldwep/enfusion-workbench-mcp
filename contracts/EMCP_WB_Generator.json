@@ -104,7 +104,7 @@
     },
     {
       "name": "attach",
-      "summary": "Generator prefab as child of a shape",
+      "summary": "GATED. Generator prefab as child of a shape",
       "mutating": true,
       "projectOnly": true,
       "refuses": "GATED until P-W7-10 passes; NOT_A_GENERATOR when the prefab's class does not inherit GeneratorBaseEntity.",
@@ -165,7 +165,7 @@
     },
     {
       "name": "detach",
-      "summary": "Delete a generator",
+      "summary": "GATED. Delete a generator",
       "mutating": true,
       "projectOnly": true,
       "refuses": "GATED until P-W7-10 passes; NOT_A_GENERATOR when the entity is neither a generator nor a shape with generator children.",
@@ -211,7 +211,7 @@
     },
     {
       "name": "regenerate",
-      "summary": "Rebuild a shape's generators",
+      "summary": "GATED. Rebuild a shape's generators",
       "mutating": true,
       "projectOnly": true,
       "refuses": "GATED until P-W7-11 picks the route: OnShapeChanged, or a shape re-set in one entity action.",
@@ -257,7 +257,7 @@
     },
     {
       "name": "pointData",
-      "summary": "Add or remove a point's generator data",
+      "summary": "GATED. Add or remove a point's generator data",
       "mutating": true,
       "projectOnly": true,
       "refuses": "GATED until P-W7-13 passes; NOT_A_SHAPE when shape is not a ShapeEntity.",
@@ -328,7 +328,7 @@
     },
     {
       "name": "events",
-      "summary": "Turn generator events on or off",
+      "summary": "GATED. Turn generator events on or off",
       "mutating": true,
       "projectOnly": true,
       "refuses": "GATED until P-W7-12 passes; editor-wide state, not undoable; list reports it.",

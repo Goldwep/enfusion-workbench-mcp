@@ -49,6 +49,13 @@ export interface EnfusionNode {
    * byte-identically. Undefined (or "\n") means LF.
    */
   eol?: "\n" | "\r\n";
+  /**
+   * Set when the parser read some of this node's children from an anonymous
+   * `{ ... }` block (the `.layout` form: a widget's `Slot` node first, its
+   * child widgets in the bare block). `children[anonymousBlockStart..]` came
+   * from the block; serialize() writes them inside one again.
+   */
+  anonymousBlockStart?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -209,10 +216,34 @@ function tokenize(input: string): Token[] {
 class Parser {
   private tokens: Token[];
   private pos: number;
+  private input: string;
 
-  constructor(tokens: Token[]) {
+  constructor(tokens: Token[], input: string) {
     this.tokens = tokens;
     this.pos = 0;
+    this.input = input;
+  }
+
+  /**
+   * True when no line break separates token `a` from token `b`. Enfusion
+   * writes a node header (`Type [Name] ["{GUID}"] [: "base"] {`) on one line,
+   * as the lossless reader (enfusion-cst.ts build) also assumes, so a `{` on
+   * the line after `Name "Root"` opens an anonymous child block instead of
+   * making `Name` a node type.
+   */
+  private sameLine(a: Token, b: Token): boolean {
+    const gap = this.input.slice(a.pos, b.pos);
+    return !gap.includes("\n") && !gap.includes("\r");
+  }
+
+  private checkDepth(depth: number): void {
+    if (depth > MAX_NODE_DEPTH) {
+      const at = this.peek();
+      throw new Error(
+        `Node nesting exceeds maximum depth of ${MAX_NODE_DEPTH}` +
+          (at ? ` at pos ${at.pos}` : ""),
+      );
+    }
   }
 
   private peek(): Token | undefined {
@@ -248,13 +279,7 @@ class Parser {
    * MAX_NODE_DEPTH raises a clear Error instead of overflowing the stack.
    */
   private parseNode(depth: number): EnfusionNode {
-    if (depth > MAX_NODE_DEPTH) {
-      const at = this.peek();
-      throw new Error(
-        `Node nesting exceeds maximum depth of ${MAX_NODE_DEPTH}` +
-          (at ? ` at pos ${at.pos}` : ""),
-      );
-    }
+    this.checkDepth(depth);
     // Type name — can be Identifier or String (some types are quoted)
     const typeTok = this.advance();
     if (!typeTok || (typeTok.type !== TokenType.Identifier && typeTok.type !== TokenType.String)) {
@@ -330,6 +355,13 @@ class Parser {
     // Opening brace
     this.expect(TokenType.OpenBrace);
 
+    this.parseBody(node, depth);
+    return node;
+  }
+
+  /** Parse block contents into `node` up to and including the closing brace. */
+  private parseBody(node: EnfusionNode, depth: number): void {
+    let next: Token | undefined;
     // Parse contents until closing brace
     while (true) {
       next = this.peek();
@@ -353,8 +385,14 @@ class Parser {
         const identTok = this.advance();
         const after = this.peek();
 
-        if (!after || after.type === TokenType.CloseBrace) {
-          // Bare identifier at end of block — treat as a value
+        if (
+          !after ||
+          after.type === TokenType.CloseBrace ||
+          ((after.type === TokenType.String || after.type === TokenType.Identifier) &&
+            !this.sameLine(identTok, after))
+        ) {
+          // Bare identifier alone on its line (at the end of the block, or
+          // before a `Key "value"` line) — treat as a value
           node.values.push(identTok.value);
         } else if (after.type === TokenType.String) {
           // Could be: Key "value" (property)
@@ -363,7 +401,11 @@ class Parser {
           const strTok = this.advance();
           const afterStr = this.peek();
 
-          if (afterStr && afterStr.type === TokenType.OpenBrace) {
+          if (
+            afterStr &&
+            afterStr.type === TokenType.OpenBrace &&
+            this.sameLine(identTok, afterStr)
+          ) {
             // TypeName "guid" { ... } — child node with ID
             this.pos = saved; // restore to before identifier
             const child = this.parseNode(depth + 1);
@@ -374,7 +416,8 @@ class Parser {
             const child = this.parseNode(depth + 1);
             node.children.push(child);
           } else {
-            // Key "value" — simple property
+            // Key "value" — simple property (a `{` on the next line opens an
+            // anonymous child block, read on the next iteration)
             node.properties.push({ key: identTok.value, value: strTok.value });
           }
         } else if (after.type === TokenType.Identifier) {
@@ -385,7 +428,11 @@ class Parser {
           const ident2 = this.advance();
           const afterIdent2 = this.peek();
 
-          if (afterIdent2 && afterIdent2.type === TokenType.OpenBrace) {
+          if (
+            afterIdent2 &&
+            afterIdent2.type === TokenType.OpenBrace &&
+            this.sameLine(identTok, afterIdent2)
+          ) {
             // Key TypeName { ... } — this is a property whose value is a child node
             // OR it's two identifiers before a brace (TypeName SubType { })
             // In Enfusion: "GameProjectConfig PC { ... }" means type=GameProjectConfig, but "PC" is like an ID
@@ -405,15 +452,21 @@ class Parser {
             const saved3 = this.pos;
             const strTok = this.advance();
             const afterStr = this.peek();
-            if (afterStr && afterStr.type === TokenType.OpenBrace) {
+            if (
+              afterStr &&
+              afterStr.type === TokenType.OpenBrace &&
+              this.sameLine(identTok, afterStr)
+            ) {
               // TypeName SubType "guid" { ... }
               this.pos = saved;
               const child = this.parseNode(depth + 1);
               node.children.push(child);
             } else {
-              // Ident Ident "string" without brace — unusual
-              // Treat first ident as key, rest as value
-              this.pos = saved2;
+              // `Key Value` followed by a string that is not part of a node
+              // header (e.g. a keyless `"text"` line): the property is
+              // Key=Value, and the string is read again on the next
+              // iteration as whatever it starts (a value or a node).
+              this.pos = saved3;
               node.properties.push({ key: identTok.value, value: ident2.value });
             }
           } else {
@@ -429,9 +482,11 @@ class Parser {
             // (`coords "0 0 0"`) already parses. Stops at the first
             // non-numeric token ({ } " : or a new property key), so node
             // detection and non-numeric bare values are untouched.
+            // The run stays on ident2's line: a keyless number line below
+            // (`2 8 20 50`) is not part of this property.
             let value = ident2.value;
             if (isNumericToken(ident2)) {
-              while (isNumericToken(this.peek())) {
+              while (isNumericToken(this.peek()) && this.sameLine(ident2, this.peek()!)) {
                 value += ` ${this.advance().value}`;
               }
             }
@@ -457,7 +512,7 @@ class Parser {
 
         // Check if this string is followed by "{" — meaning it's a type name
         const after = this.peek();
-        if (after && after.type === TokenType.OpenBrace) {
+        if (after && after.type === TokenType.OpenBrace && this.sameLine(strTok, after)) {
           // Quoted type name node (rare but possible)
           if (this.pos > 0) this.pos--;
           const child = this.parseNode(depth + 1);
@@ -465,13 +520,23 @@ class Parser {
         } else {
           node.values.push(strTok.value);
         }
+      } else if (next.type === TokenType.OpenBrace) {
+        // Anonymous child block: `.layout` files list a widget's children in
+        // a bare `{ ... }` after its properties. Its entries belong to this
+        // node; `anonymousBlockStart` lets serialize() write the wrapper back.
+        this.advance();
+        this.checkDepth(depth + 1);
+        const block: EnfusionNode = { type: "", properties: [], values: [], children: [] };
+        this.parseBody(block, depth + 1);
+        node.properties.push(...block.properties);
+        node.values.push(...block.values);
+        node.anonymousBlockStart ??= node.children.length;
+        node.children.push(...block.children);
       } else {
-        // Skip unexpected tokens
+        // Skip unexpected tokens (a stray ':')
         this.advance();
       }
     }
-
-    return node;
   }
 }
 
@@ -596,9 +661,17 @@ function serializeNode(node: EnfusionNode, indent: number, eol: string): string 
     parts.push(`${innerPad}"${escapeString(val)}"`);
   }
 
-  // Child nodes
-  for (const child of node.children) {
+  // Child nodes (inside an anonymous block when they were read from one)
+  const anonStart = node.anonymousBlockStart ?? node.children.length;
+  for (const child of node.children.slice(0, anonStart)) {
     parts.push(serializeNode(child, indent + 1, eol));
+  }
+  if (node.anonymousBlockStart !== undefined) {
+    parts.push(`${innerPad}{`);
+    for (const child of node.children.slice(anonStart)) {
+      parts.push(serializeNode(child, indent + 2, eol));
+    }
+    parts.push(`${innerPad}}`);
   }
 
   parts.push(`${pad}}`);
@@ -617,7 +690,7 @@ export function parse(input: string): EnfusionNode {
   if (tokens.length === 0) {
     throw new Error("Empty input");
   }
-  const parser = new Parser(tokens);
+  const parser = new Parser(tokens, input);
   const root = parser.parseDocument();
   // Remember CRLF sources so serialize() can write them back byte-identically.
   // (The tokenizer treats \r as whitespace and a leading BOM as an unknown

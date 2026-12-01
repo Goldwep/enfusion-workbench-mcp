@@ -25,6 +25,8 @@ import { join, resolve, relative, extname } from "node:path";
 import { z } from "zod";
 import { parse } from "../formats/enfusion-text.js";
 import { extractMetaGuid } from "../project-index/meta-guid.js";
+import { loadConfig, type Config } from "../config.js";
+import { assertInsideAnyRoot } from "../utils/path-guard.js";
 
 const SKIP_DIRS = new Set<string>(["node_modules", ".git", "dist", ".bak"]);
 const GUID_RE = /^[0-9A-Fa-f]{16}$/;
@@ -136,7 +138,15 @@ export function formatReport(input: {
 
 // ── Registration ─────────────────────────────────────────────────────────────
 
-export function registerRefactorMergeDuplicateGuids(server: McpServer): void {
+export function registerRefactorMergeDuplicateGuids(server: McpServer, config?: Config): void {
+  // Audit A226: project_root must sit inside a configured root (project or
+  // workshop). Optional so the existing call site keeps compiling; resolved
+  // lazily from the environment when the caller does not pass it.
+  let cfg: Config | undefined = config;
+  const roots = (): (string | undefined)[] => {
+    if (!cfg) cfg = loadConfig();
+    return [cfg.projectPath, cfg.workshopPath];
+  };
   server.registerTool(
     "refactor_merge_duplicate_guids",
     {
@@ -146,7 +156,9 @@ export function registerRefactorMergeDuplicateGuids(server: McpServer): void {
         "v1 is DIAGNOSE-ONLY — the recommended fix is `refactor_replace_guid` per duplicate to issue fresh GUIDs. " +
         "Catches the most common Workshop fork bug: cloning a mod without changing its addon GUID.",
       inputSchema: {
-        project_root: z.string().describe("Absolute path to the project to scan"),
+        project_root: z
+          .string()
+          .describe("Absolute path to the project to scan; must be inside the configured project or workshop root"),
       },
     },
     async ({ project_root }) => {
@@ -158,6 +170,7 @@ export function registerRefactorMergeDuplicateGuids(server: McpServer): void {
           };
         }
         const rootAbs = resolve(project_root);
+        assertInsideAnyRoot(rootAbs, roots(), "project_root");
         let stat;
         try {
           stat = statSync(rootAbs);

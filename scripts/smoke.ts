@@ -86,4 +86,13 @@ for (const row of topRefs) {
 
 db.close();
 console.error("");
+if (result.projectsIndexed === 0 || result.errors.length > 0) {
+  console.error(
+    `[smoke] FAILED: ${result.projectsIndexed} project(s) indexed, ${result.errors.length} error(s). ` +
+      (result.projectsIndexed === 0
+        ? "Check ENFUSION_PROJECT_PATH points at a folder that holds .gproj projects."
+        : "See the errors listed above."),
+  );
+  process.exit(1);
+}
 console.error("[smoke] OK");

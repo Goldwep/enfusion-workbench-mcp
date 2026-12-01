@@ -82,6 +82,27 @@ export const DEFAULT_ASSET_EXTENSIONS = ["edds", "acp", "fbx", "ogg", "wav"];
  */
 export const AUDIO_REFERENCE_EXTENSIONS = new Set(["acp", "sig", "afm"]);
 
+/**
+ * Text files read from disk as reference sources whether or not the index
+ * lists them: the audio files above plus `.imageset` (UI textures). `.layer`
+ * and `.c` files come in through the index (isParsedTextPath).
+ */
+export const DISK_REFERENCE_EXTENSIONS = new Set([...AUDIO_REFERENCE_EXTENSIONS, "imageset"]);
+
+/** Path form used to compare a reference with a disk path: Enfusion paths ignore case. */
+function pathKey(p: string): string {
+  return p.split("\\").join("/").toLowerCase();
+}
+
+/**
+ * Resources reference the `.xob` Workbench imports from an `.fbx`, never the
+ * `.fbx` itself; a source mesh counts as used when its same-named `.xob` is.
+ */
+function importedKey(p: string): string | null {
+  const k = pathKey(p);
+  return k.endsWith(".fbx") ? `${k.slice(0, -4)}.xob` : null;
+}
+
 /** Skip dirs during the disk walk — mirrors resource-scan.ts. */
 const SKIP_DIRS = new Set<string>(["node_modules", ".git", "dist"]);
 
@@ -152,9 +173,18 @@ export function extractAssetRefs(content: string, extensions: Set<string>): stri
   return out;
 }
 
-/** Compute orphans = on-disk paths not present in the referenced set. */
+/**
+ * Compute orphans = on-disk paths not present in the referenced set. Paths
+ * compare without regard to case or slash direction; an `.fbx` is referenced
+ * when its imported `.xob` is.
+ */
 export function computeOrphans(onDisk: string[], referenced: Set<string>): string[] {
-  const orphans = onDisk.filter((p) => !referenced.has(p));
+  const keys = new Set(Array.from(referenced, pathKey));
+  const orphans = onDisk.filter((p) => {
+    if (keys.has(pathKey(p))) return false;
+    const imported = importedKey(p);
+    return imported === null || !keys.has(imported);
+  });
   orphans.sort();
   return orphans;
 }
@@ -227,15 +257,18 @@ export function buildOrphanList(
   listDiskAssets: (root: string, exts: Set<string>) => string[],
 ): OrphanRow[] {
   const allRows: OrphanRow[] = [];
+  // An .fbx is used through its imported .xob, so .xob references are collected too.
+  const refExtensions = extensions.has("fbx") ? new Set([...extensions, "xob"]) : extensions;
   for (const group of groups) {
     const referenced = new Set<string>();
-    // Reference sources: indexed files plus every audio project file on disk
-    // (.acp/.sig/.afm), deduped by normalized relative path.
+    // Reference sources: indexed files plus every audio project file and
+    // imageset on disk (.acp/.sig/.afm/.imageset), deduped by normalized
+    // relative path.
     const sources = new Set<string>(group.indexed_files);
     const seenNorm = new Set(group.indexed_files.map((f) => f.split("\\").join("/").toLowerCase()));
-    for (const rel of listDiskAssets(group.root_path, AUDIO_REFERENCE_EXTENSIONS)) {
+    for (const rel of listDiskAssets(group.root_path, DISK_REFERENCE_EXTENSIONS)) {
       const ext = rel.slice(rel.lastIndexOf(".") + 1).toLowerCase();
-      if (!AUDIO_REFERENCE_EXTENSIONS.has(ext)) continue;
+      if (!DISK_REFERENCE_EXTENSIONS.has(ext)) continue;
       if (seenNorm.has(rel.toLowerCase())) continue;
       seenNorm.add(rel.toLowerCase());
       sources.add(rel);
@@ -244,7 +277,7 @@ export function buildOrphanList(
       const abs = join(group.root_path, rel);
       const content = readContent(abs);
       if (content === null) continue;
-      for (const ref of extractAssetRefs(content, extensions)) {
+      for (const ref of extractAssetRefs(content, refExtensions)) {
         referenced.add(ref);
       }
     }
@@ -270,7 +303,8 @@ export function registerAssetOrphanScan(server: McpServer, index: ProjectIndex):
     "asset_orphan_scan",
     {
       description:
-        "Find binary asset files on disk (.edds / .acp / .fbx / .ogg / .wav by default) that no indexed Enfusion text resource references. " +
+        "Find binary asset files on disk (.edds / .acp / .fbx / .ogg / .wav by default) that no indexed Enfusion text resource (or .acp / .sig / .afm / .imageset file on disk) references. " +
+        "Paths compare without regard to case; an .fbx counts as used when the .xob imported from it (same folder and name) is referenced. " +
         "Use this to identify dead textures, audio, and meshes before publishing a mod. " +
         "Read-only — reports paths, never deletes. Configurable extension list and source filter; paginate via `cursor`.",
       inputSchema: {

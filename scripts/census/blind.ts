@@ -36,7 +36,7 @@
  *   npx --no tsx scripts/census/blind.ts check --draws <plan.json> --reads <sitting dir>
  *       --out <report.json> [--threshold 0.02]
  *   npx --no tsx scripts/census/blind.ts walk --draws <plan.json> [--really --id <lane>
- *       --sandbox <dir> --run-dir <dir> --module <M> --state <s> --only b-NNN]
+ *       --sandbox <dir> --run-dir <dir> --module <M> --state <s> --build <tag> --only b-NNN]
  *       [--kinds menu,submenu] [--reuse-reads] [--passive]
  *   `--passive` reads each context draw through the sf-15 route (L05-context.ts `--passive`): the
  *   step prints "OWNER: right-click <target> now", context.py `--passive` sends nothing, reads the
@@ -49,7 +49,9 @@
  *   and Workbench process, gets a byte copy of that read, listed in <run-dir>/reused-reads.jsonl.
  *   (draw and check also take --census-root <dir> and --policy <file>.)
  *
- * Exit: draw 0 / 2 usage; check 0 under the threshold, 1 over (or nothing read), 2 usage;
+ * Exit: draw 0 / 2 usage; check 0 under the threshold with every draw checked, 1 over, nothing
+ * read, any draw unread or its container not seen live, or the plan drawn against another ledger
+ * build (the report's `incomplete` says which), 2 usage;
  * walk as every walker (common.ts EXIT).
  */
 
@@ -715,6 +717,12 @@ export interface BlindReport {
   container_unknown: Array<{ draw: string; module: string; kind: DrawKind; open: DrawOpen }>;
   container_not_seen: Array<{ draw: string; module: string; kind: DrawKind; note: string }>;
   not_read: string[];
+  /**
+   * Why the sitting does not answer the gate: drawn draws left unchecked (no read document, or the
+   * container not seen live) or a plan drawn against another ledger build. Rates leave unchecked
+   * draws out of the denominator, so the CLI fails whenever this is non-empty, whatever the rate.
+   */
+  incomplete: string[];
 }
 
 function emptyRates(): Rates {
@@ -753,7 +761,7 @@ export function checkDraws(
     header: {
       threshold,
       threshold_note: THRESHOLD_NOTE,
-      gate: "pooled draw escape rate (draws with at least one escape / draws checked) <= threshold; item rates reported beside it",
+      gate: "pooled draw escape rate (draws with at least one escape / draws checked) <= threshold, with every draw of the plan checked and the plan drawn against this ledger build (else `incomplete`); item rates reported beside it",
       seed: plan.seed,
       n_drawn: plan.n_drawn,
       ledger_build: ledger.build ?? null,
@@ -766,6 +774,7 @@ export function checkDraws(
     container_unknown: [],
     container_not_seen: [],
     not_read: [],
+    incomplete: [],
   };
   for (const d of plan.draws) {
     const m = (modules[d.module] ??= emptyRates());
@@ -833,6 +842,14 @@ export function checkDraws(
   }
   finish(pooled, threshold);
   for (const r of Object.values(modules)) finish(r, threshold);
+  if (pooled.not_read)
+    report.incomplete.push(`${pooled.not_read} draw(s) with no read document: ${report.not_read.join(", ")}`);
+  if (pooled.container_not_seen)
+    report.incomplete.push(
+      `${pooled.container_not_seen} draw(s) whose container was not seen live: ${report.container_not_seen.map((c) => c.draw).join(", ")}`,
+    );
+  const { ledger_build: lb, draws_ledger_build: db } = report.header;
+  if (lb && db && lb !== db) report.incomplete.push(`draws drawn against ledger build ${db}, checked against ${lb}`);
   return report;
 }
 
@@ -1397,7 +1414,8 @@ export async function main(argvIn: string[], over: BlindOverrides = {}): Promise
     );
     for (const [m, r] of Object.entries(report.modules))
       log(`  ${m}: ${r.checked} checked, draw rate ${pct(r.draw_rate)}, item rate ${pct(r.item_rate)}`);
-    return p.verdict === "under" ? 0 : 1;
+    for (const why of report.incomplete) log(`INCOMPLETE: ${why}`);
+    return p.verdict === "under" && !report.incomplete.length ? 0 : 1;
   }
   log("usage: blind.ts draw|check|walk ... (see the header)");
   return 2;

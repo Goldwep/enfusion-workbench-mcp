@@ -116,10 +116,10 @@ describe("refactor-index audit: GUIDs from .meta, end to end", () => {
     const tool = captureTool((s) => registerRefactorRemoveUnused(s, index));
     const text = textOf(await tool({ source: "user", shell: "powershell", limit: 500 }));
     expect(text).not.toContain("addon.gproj");
-    expect(text).not.toMatch(/Prefabs[\\/]A\.et"/);
+    expect(text).not.toMatch(/Prefabs[\\/]A\.et['"]/);
     expect(text).not.toContain("lonely.edds");
     // Unreferenced prefabs are still listed.
-    expect(text).toMatch(/Prefabs[\\/]B\.et"/);
+    expect(text).toMatch(/Prefabs[\\/]B\.et['"]/);
   });
 
   it("03: after replace_guid commits, the old GUID no longer resolves", async () => {

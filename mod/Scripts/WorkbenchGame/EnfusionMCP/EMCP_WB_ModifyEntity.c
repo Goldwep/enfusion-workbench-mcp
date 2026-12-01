@@ -261,6 +261,36 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 			resp.message = "WorldEditorAPI not available";
 			return resp;
 		}
+		// A non-null API can hold no world after a failed load (EMCP_WB_Common.NoWorldReason);
+		// FindEntityByName below and IsGameMode are asked only past this check.
+		string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
+		if (noWorld != "")
+		{
+			resp.status = "error";
+			resp.message = "NO_WORLD: " + noWorld + "; nothing was changed - open a world (wb_module setResource)";
+			return resp;
+		}
+
+		// The mutating actions edit the open world: the guard of the W-wave edit handlers (DEC-058,
+		// EditApi of EMCP_WB_Entity.c): the project is found, the editor is not in play mode.
+		// makeVisible only changes the selection and stays unguarded, like EMCP_WB_SelectEntity.
+		if (req.action == "move" || req.action == "rotate" || req.action == "rename" || req.action == "reparent"
+			|| req.action == "setProperty" || req.action == "clearProperty" || req.action == "addArrayItem"
+			|| req.action == "removeArrayItem" || req.action == "setObjectClass")
+		{
+			if (!EMCP_WB_Guard.IsProjectFound())
+			{
+				resp.status = "error";
+				resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project; nothing was changed";
+				return resp;
+			}
+			if (api.IsGameMode())
+			{
+				resp.status = "error";
+				resp.message = "WRONG_MODE: the World Editor is in play mode; nothing was changed - stop play first (wb_world stop)";
+				return resp;
+			}
+		}
 
 		IEntitySource entSrc = EMCP_WB_Common.FindEntityByName(api, req.name);
 		if (!entSrc)
@@ -549,10 +579,23 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 				source = FindComponentByClass(entSrc, req.propertyPath);
 				if (!source)
 				{
-					resp.status = "error";
-					resp.message = "Component not found: " + req.propertyPath;
-					return resp;
+					// Not a component: resolve it as a nested property path, as add/removeArrayItem do.
+					string resolveErr;
+					source = ResolveContainerPath(entSrc, req.propertyPath, resolveErr);
+					if (!source)
+					{
+						resp.status = "error";
+						resp.message = "listArrayItems: " + resolveErr + " (use a component class name, or a resolvable dotted path)";
+						return resp;
+					}
 				}
+			}
+
+			if (source.GetVarIndex(req.propertyKey) < 0)
+			{
+				resp.status = "error";
+				resp.message = "Property '" + req.propertyKey + "' not found on " + source.GetClassName();
+				return resp;
 			}
 
 			BaseContainerList itemList = source.GetObjectArray(req.propertyKey);

@@ -9,17 +9,71 @@
  * Pure file I/O — no DB, no project-index. Suited to version-comparison
  * workflows: "what changed between two saved versions of a world?"
  *
- * The diff is intentionally one level deep — direct children of the root
- * node, which matches how `.ent`/layer files lay out placed entities.
+ * The diff is intentionally one level deep — the top-level blocks of a
+ * multi-root `.layer` (see `parseEntityContainer`), or the direct children
+ * of a single-root `.ent`.
  * Nested structural changes show up as "modified" via property comparison
  * but are not themselves recursed into.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { readFileSync, existsSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, extname, resolve } from "node:path";
 import { z } from "zod";
 import { parse, type EnfusionNode } from "../formats/enfusion-text.js";
+import { parseCst, type CstObject } from "../formats/enfusion-cst.js";
+import { readTextFileBounded } from "../utils/safe-read.js";
+import { assertInsideAnyRoot } from "../utils/path-guard.js";
+import { loadConfig, type Config } from "../config.js";
+
+// ── Multi-root documents ─────────────────────────────────────────────────────
+
+/** Parses one `$grp` member: the group's class and prefab, the member's name and body. */
+function parseGroupMember(text: string, group: CstObject, member: CstObject): EnfusionNode {
+  const cls = group.head[1]?.text ?? "GenericEntity";
+  const base = group.base.map((t) => t.text).join(" ");
+  const name = member.key !== "" ? ` ${member.key}` : "";
+  const header = `${cls}${name}${base !== "" ? ` : ${base}` : ""} `;
+  return parse(header + text.slice(member.open.start, member.end));
+}
+
+/**
+ * Every top-level node of an Enfusion text document. A `.layer` holds one
+ * block per placed entity at the top level and `parse()` reads only the
+ * first, so each top-level block is cut out with the lossless CST and parsed
+ * on its own. A legacy `$grp <Class> : "<prefab>" { Name { ... } ... }`
+ * group yields one node per member, typed as the group's class and
+ * inheriting the group's prefab. Top-level lines that are not blocks are
+ * skipped; a block that does not parse throws.
+ */
+export function parseTopLevelNodes(text: string): EnfusionNode[] {
+  const doc = parseCst(text);
+  const out: EnfusionNode[] = [];
+  for (const entry of doc.root.children) {
+    if (entry.kind !== "object") continue;
+    if (entry.key === "$grp") {
+      for (const m of entry.children) {
+        if (m.kind === "object") out.push(parseGroupMember(text, entry, m));
+      }
+      continue;
+    }
+    out.push(parse(text.slice(entry.start, entry.end)));
+  }
+  return out;
+}
+
+/**
+ * The node whose children are the file's entities. A `.layer` (or any file
+ * with several top-level blocks) gets a synthetic document node holding them
+ * all; a non-layer file with exactly one top-level block (an `.ent` root)
+ * keeps that block, as before.
+ */
+export function parseEntityContainer(text: string, filePath: string): EnfusionNode {
+  const nodes = parseTopLevelNodes(text);
+  if (nodes.length === 0) throw new Error("no top-level block found");
+  if (extname(filePath).toLowerCase() !== ".layer" && nodes.length === 1) return nodes[0];
+  return { type: "(document)", properties: [], values: [], children: nodes };
+}
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -307,15 +361,24 @@ export function formatDiff(
 
 // ── Registration ─────────────────────────────────────────────────────────────
 
-export function registerWorldDiff(server: McpServer): void {
+export function registerWorldDiff(server: McpServer, config?: Config): void {
+  // Both files must sit under a configured root (project, workshop, core,
+  // game or extracted data); resolved lazily when no config is handed in.
+  let cfg: Config | undefined = config;
+  const roots = (): (string | undefined)[] => {
+    if (!cfg) cfg = loadConfig();
+    return [cfg.projectPath, cfg.workshopPath, cfg.corePath, cfg.gamePath, cfg.extractedPath];
+  };
   server.registerTool(
     "world_diff",
     {
       description:
         "Semantic diff between two Enfusion text files (typically `.ent` worlds or `.layer` files). " +
-        "Groups direct-child entities by stable key (id → type+position → array index) and reports " +
+        "Groups the placed entities (every top-level block of a `.layer`, members of a `$grp` group one by one; " +
+        "the direct children of the single root of an `.ent`) by stable key (id → type+position → array index) and reports " +
         "added/removed/moved/modified buckets. Useful for reviewing what changed between two versions " +
-        "of a layer before merging from a beta branch. Pure file I/O — no project-index required.",
+        "of a layer before merging from a beta branch. Both files must sit under a configured project, workshop, " +
+        "core, game or extracted-data root and be at most 8 MiB. Pure file I/O — no project-index required.",
       inputSchema: {
         before_path: z.string().describe("Absolute path to the pre-change .ent/.layer file"),
         after_path: z.string().describe("Absolute path to the post-change .ent/.layer file"),
@@ -350,10 +413,12 @@ export function registerWorldDiff(server: McpServer): void {
             isError: true,
           };
         }
-        const beforeText = readFileSync(before_path, "utf-8");
-        const afterText = readFileSync(after_path, "utf-8");
-        const beforeNode = parse(beforeText);
-        const afterNode = parse(afterText);
+        assertInsideAnyRoot(resolve(before_path), roots(), "before_path");
+        assertInsideAnyRoot(resolve(after_path), roots(), "after_path");
+        const beforeText = readTextFileBounded(before_path);
+        const afterText = readTextFileBounded(after_path);
+        const beforeNode = parseEntityContainer(beforeText, before_path);
+        const afterNode = parseEntityContainer(afterText, after_path);
         const result = diffWorlds(beforeNode, afterNode, position_epsilon);
         const text = formatDiff(result, basename(before_path), basename(after_path), max_diffs);
         return { content: [{ type: "text" as const, text }] };

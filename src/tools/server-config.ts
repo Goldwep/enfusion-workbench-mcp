@@ -29,6 +29,7 @@ import {
   stringifyRedacted,
 } from "./server-redact.js";
 import { assertInsideRoot } from "../utils/path-guard.js";
+import { backUp } from "../utils/backup.js";
 
 export function registerServerConfig(server: McpServer, config: Config): void {
   server.registerTool(
@@ -166,14 +167,24 @@ export function registerServerConfig(server: McpServer, config: Config): void {
           }
           // overwrite replaces through write-then-rename; otherwise a new file only, flag wx
           // (write-safety gap 20).
-          if (overwrite) writeFileAtomic(targetPath, rawJson);
-          else writeFileSync(targetPath, rawJson, { encoding: "utf-8", flag: "wx" });
+          let backup: string | undefined;
+          if (overwrite) {
+            // A077: the file replaced is kept as its first free numbered backup, as the other
+            // offline writers. The backup holds the old secrets, beside the file that held them.
+            if (existsSync(targetPath)) {
+              backup = backUp(targetPath, (m) => {
+                throw new Error(`${m}; nothing was written`);
+              });
+            }
+            writeFileAtomic(targetPath, rawJson);
+          } else writeFileSync(targetPath, rawJson, { encoding: "utf-8", flag: "wx" });
           return {
             content: [
               {
                 type: "text" as const,
                 text:
                   `Server config written: ${targetPath}\n\n` +
+                  (backup ? `The replaced file is kept as ${backup}.\n\n` : "") +
                   `Redacted contents (real secrets are on disk):\n\n\`\`\`json\n${redactedJson}\n\`\`\`\n\n` +
                   `Launch with: ArmaReforgerServer.exe -config server.json`,
               },

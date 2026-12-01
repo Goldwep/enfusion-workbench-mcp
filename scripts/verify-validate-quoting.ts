@@ -5,14 +5,24 @@
  * `CLI Params:` echo out of the new log session's console.log to prove the
  * full path survived tokenization, and reports the script.log verdict.
  *
- * Usage: npx tsx scripts/verify-validate-quoting.ts [path-to-gproj]
- * Default target: Test1 under `Documents\My Games\...` (spacey path).
+ * Usage: npx tsx scripts/verify-validate-quoting.ts --really <path-to-EMCP2_sandbox.gproj>
+ * No default target: it refuses any project but the 2.0 sandbox, refuses while
+ * another session holds the Workbench lease or the no-autolaunch marker exists,
+ * and takes the install and logs paths from loadConfig() (ENFUSION_* env).
+ * Place the sandbox under a path with spaces to reproduce the quoting bug.
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { loadConfig } from "../src/config.js";
 import { runWorkbench } from "../src/workbench/cli-runner.js";
+import {
+  checkLease,
+  isNoAutolaunch,
+  leaseBlocker,
+  resolveLeasePath,
+  resolveNoAutolaunchPath,
+} from "../src/workbench/lease.js";
 import {
   buildValidateArgs,
   findNewSessionDir,
@@ -20,25 +30,38 @@ import {
   snapshotSessionDirs,
 } from "../src/tools/wb-validate-scripts.js";
 
-const WORKBENCH_PATH =
-  process.env.ENFUSION_WORKBENCH_PATH ??
-  "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Arma Reforger Tools";
-const LOGS_ROOT = join(homedir(), "Documents", "My Games", "ArmaReforgerWorkbench", "logs");
-const gproj =
-  process.argv[2] ??
-  join(
-    homedir(),
-    "Documents",
-    "My Games",
-    "ArmaReforgerWorkbench",
-    "addons",
-    "Test1",
-    "addon.gproj",
-  );
+const config = loadConfig();
+const WORKBENCH_PATH = config.workbenchPath;
+const LOGS_ROOT = config.logsPath;
+const SANDBOX_GPROJ = "EMCP2_sandbox.gproj";
+const gproj = process.argv.slice(2).find((a) => !a.startsWith("--"));
 
+// Gate before the launch: this starts the real Workbench, so it runs only when asked for,
+// only on the 2.0 sandbox, only when no other session holds the Workbench lease and only
+// when the no-autolaunch marker is absent.
+if (!process.argv.includes("--really") || !gproj) {
+  console.error(
+    `usage: npx tsx scripts/verify-validate-quoting.ts --really <path-to-${SANDBOX_GPROJ}>` +
+      " (launches Workbench)",
+  );
+  process.exit(2);
+}
+if (basename(gproj).toLowerCase() !== SANDBOX_GPROJ.toLowerCase()) {
+  console.error(`REFUSED: target must be the 2.0 sandbox ${SANDBOX_GPROJ}, got ${gproj}`);
+  process.exit(2);
+}
 if (!existsSync(gproj)) {
   console.error(`target .gproj not found: ${gproj}`);
   process.exit(1);
+}
+if (isNoAutolaunch(resolveNoAutolaunchPath(config))) {
+  console.error(`REFUSED: no-autolaunch marker present at ${resolveNoAutolaunchPath(config)}`);
+  process.exit(2);
+}
+const blocker = leaseBlocker(checkLease(resolveLeasePath(config)), "verify-validate-quoting");
+if (blocker) {
+  console.error(`REFUSED: Workbench lease: ${blocker}`);
+  process.exit(2);
 }
 if (!gproj.includes(" ")) {
   console.warn("WARN: target path has no spaces — quoting bug would not reproduce anyway");

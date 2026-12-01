@@ -43,6 +43,11 @@ export interface EvidenceRecord {
   kind: string;
   ran: string;
   build: string;
+  /**
+   * EMCP_WB_Ping's buildStamp at the start of the run, checked equal to the bundle digest of the
+   * handlers in this tree (A277); absent on records written without that check.
+   */
+  handler_stamp?: string;
   result_summary: string;
   artifacts: EvidenceArtifact[];
   written_at: string;
@@ -53,6 +58,8 @@ export interface EvidenceInput {
   kind?: string;
   ran: string;
   build: string;
+  /** The handler build stamp the run checked (EvidenceRecord.handler_stamp). */
+  handler_stamp?: string;
   result_summary: string;
   /** Artifact files: a path (hashed now) or a path with a known hash. */
   artifacts?: Array<string | EvidenceArtifact>;
@@ -126,6 +133,7 @@ export function writeEvidence(
         id,
         ran: input.ran,
         build: input.build,
+        ...(input.handler_stamp !== undefined ? { handler_stamp: input.handler_stamp } : {}),
         result_summary: input.result_summary,
         artifacts,
         kind: input.kind ?? "live-session",
@@ -149,12 +157,21 @@ export function writeEvidence(
 
 export function main(argv: string[]): number {
   try {
-    const args = parseArgs(argv, ["session", "ran", "build", "summary", "artifact", "dir", "kind"]);
+    const args = parseArgs(argv, [
+      "session",
+      "ran",
+      "build",
+      "summary",
+      "artifact",
+      "dir",
+      "kind",
+      "handler-stamp",
+    ]);
     const { session, ran, build, summary } = args.options;
     if (!session || !ran || !build || !summary) {
       console.error(
         "Usage: evidence.ts --session <id> --ran <text> --build <build> --summary <text> " +
-          "[--artifact <path>] [--dir <dir>] [--kind live-session|owner-signoff]",
+          "[--artifact <path>] [--dir <dir>] [--kind live-session|owner-signoff] [--handler-stamp <stamp>]",
       );
       return 2;
     }
@@ -162,6 +179,7 @@ export function main(argv: string[]): number {
       kind: args.options.kind,
       ran,
       build,
+      handler_stamp: args.options["handler-stamp"],
       result_summary: summary,
       artifacts: args.options.artifact ? [args.options.artifact] : [],
     });

@@ -8,14 +8,23 @@
  * stays quiet on a healthy run; on a project new to the launcher it
  * exercises the restore+Enter auto-confirm live.
  *
- * Usage: npx tsx scripts/verify-validate-hardening.ts [path-to-gproj]
- * Default target: Test1 under `Documents\My Games\...` (spacey path).
+ * Usage: npx tsx scripts/verify-validate-hardening.ts --really <path-to-EMCP2_sandbox.gproj>
+ * No default target: it refuses any project but the 2.0 sandbox, refuses while
+ * another session holds the Workbench lease or the no-autolaunch marker exists,
+ * and takes the install, project and logs paths from loadConfig() (ENFUSION_* env).
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { loadConfig } from "../src/config.js";
 import { runWorkbench } from "../src/workbench/cli-runner.js";
+import {
+  checkLease,
+  isNoAutolaunch,
+  leaseBlocker,
+  resolveLeasePath,
+  resolveNoAutolaunchPath,
+} from "../src/workbench/lease.js";
 import { LaunchWatchdog } from "../src/workbench/launch-watchdog.js";
 import {
   inspectProcessWindows,
@@ -29,26 +38,45 @@ import {
   snapshotSessionDirs,
 } from "../src/tools/wb-validate-scripts.js";
 
-const WORKBENCH_PATH =
-  process.env.ENFUSION_WORKBENCH_PATH ??
-  "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Arma Reforger Tools";
-const GAME_PATH =
-  process.env.ENFUSION_GAME_PATH ?? "D:\\SteamLibrary\\steamapps\\common\\Arma Reforger";
-const MY_GAMES = join(homedir(), "Documents", "My Games");
-const LOGS_ROOT = join(MY_GAMES, "ArmaReforgerWorkbench", "logs");
-const gproj =
-  process.argv[2] ?? join(MY_GAMES, "ArmaReforgerWorkbench", "addons", "Test1", "addon.gproj");
+const config = loadConfig();
+const WORKBENCH_PATH = config.workbenchPath;
+const LOGS_ROOT = config.logsPath;
+const SANDBOX_GPROJ = "EMCP2_sandbox.gproj";
+const gproj = process.argv.slice(2).find((a) => !a.startsWith("--"));
 
+// Gate before the launch: this starts the real Workbench and can post Enter into the
+// launcher, so it runs only when asked for, only on the 2.0 sandbox, only when no other
+// session holds the Workbench lease and only when the no-autolaunch marker is absent.
+if (!process.argv.includes("--really") || !gproj) {
+  console.error(
+    `usage: npx tsx scripts/verify-validate-hardening.ts --really <path-to-${SANDBOX_GPROJ}>` +
+      " (launches Workbench)",
+  );
+  process.exit(2);
+}
+if (basename(gproj).toLowerCase() !== SANDBOX_GPROJ.toLowerCase()) {
+  console.error(`REFUSED: target must be the 2.0 sandbox ${SANDBOX_GPROJ}, got ${gproj}`);
+  process.exit(2);
+}
 if (!existsSync(gproj)) {
   console.error(`target .gproj not found: ${gproj}`);
   process.exit(1);
 }
+if (isNoAutolaunch(resolveNoAutolaunchPath(config))) {
+  console.error(`REFUSED: no-autolaunch marker present at ${resolveNoAutolaunchPath(config)}`);
+  process.exit(2);
+}
+const blocker = leaseBlocker(checkLease(resolveLeasePath(config)), "verify-validate-hardening");
+if (blocker) {
+  console.error(`REFUSED: Workbench lease: ${blocker}`);
+  process.exit(2);
+}
 
 const depPaths = {
-  projectPath: join(MY_GAMES, "ArmaReforgerWorkbench", "addons"),
-  corePath: join(WORKBENCH_PATH, "Workbench", "addons"),
-  gamePath: GAME_PATH,
-  workshopPath: join(MY_GAMES, "ArmaReforger", "addons"),
+  projectPath: config.projectPath,
+  corePath: config.corePath,
+  gamePath: config.gamePath,
+  workshopPath: config.workshopPath,
 };
 
 console.log("=== dependency pre-flight ===");

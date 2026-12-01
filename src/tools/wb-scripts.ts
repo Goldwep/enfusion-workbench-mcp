@@ -14,7 +14,12 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { WorkbenchError, type BuildStampCheck, type WorkbenchClient } from "../workbench/client.js";
+import {
+  WorkbenchError,
+  type BuildStampCheck,
+  type PingStatus,
+  type WorkbenchClient,
+} from "../workbench/client.js";
 import {
   isWorkbenchRunning,
   isWorldEditorRunning,
@@ -28,6 +33,7 @@ import {
   type Change,
   type ErrorCode,
 } from "../manifest/vocabulary.js";
+import { codeOfClientError as moduleCodeOfClientError } from "./wb-module.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -58,9 +64,10 @@ export type ScriptsError = Omit<ActionError, "code"> & {
 export type ScriptsResponse = ActionOk | ScriptsError;
 
 /** The client surface this tool needs (a fake in tests). */
-export type ScriptsClient = Pick<WorkbenchClient, "call" | "probe" | "ping" | "queue"> & {
-  readonly lastBuildCheck: BuildStampCheck | null;
-};
+export type ScriptsClient = Pick<WorkbenchClient, "call" | "probe" | "ping" | "queue"> &
+  Partial<Pick<WorkbenchClient, "pingStatus">> & {
+    readonly lastBuildCheck: BuildStampCheck | null;
+  };
 
 const TARGET = "workbench:scripts";
 
@@ -74,15 +81,18 @@ function fail(
   return { ok: false, action, target: TARGET, code, message, next: next ?? dflt, warnings: [] };
 }
 
-/** Maps a client failure to a response code (MODAL_OPEN, LOST and WEDGED keep their names). */
-export function codeOfClientError(e: unknown): { code: ScriptsErrorCode; message: string } {
-  const message = e instanceof Error ? e.message : String(e);
-  if (e instanceof WorkbenchError) {
-    if (e.code === "MODAL_OPEN") return { code: "MODAL_OPEN", message };
-    if (e.code === "LOST") return { code: "LOST", message };
-    if (e.code === "WEDGED") return { code: "WEDGED", message };
-  }
-  return { code: "UNREACHABLE", message };
+/**
+ * Maps a client failure to a response code and, where needed, its own next: the shared
+ * wb_module mapping (a timed-out read is BUSY, an API error HANDLER_ERROR, lease, launch and
+ * protocol failures keep UNREACHABLE with their own next; only a refused connection means
+ * Workbench is not running).
+ */
+export function codeOfClientError(e: unknown): {
+  code: ScriptsErrorCode;
+  message: string;
+  next?: string;
+} {
+  return moduleCodeOfClientError(e);
 }
 
 // ── Readiness (shared with wb_connect and wb_diagnose) ───────────────────────
@@ -94,10 +104,17 @@ export interface NativeReadiness {
   scriptsCompiled: boolean | null;
   /** EMCP_WB_Ping answered (the shipped handlers are loaded). */
   handlersAnswer: boolean;
+  /**
+   * Why Ping did not answer, when it was asked and failed: "no_handlers" (the
+   * handlers are not loaded), "timeout" (Workbench too busy to answer in 3 s,
+   * e.g. a compile or world load), "refused" or "error". Absent when Ping
+   * answered, was not asked, or the client cannot classify it.
+   */
+  pingFailure?: Exclude<PingStatus, { kind: "up" }>;
   /** Ping's buildStamp against this server's bundle digest; null when Ping did not answer. */
   buildStamp: BuildStampCheck | null;
   /** The failure that kept the probe from answering, when it was not a plain refusal. */
-  error?: { code: ScriptsErrorCode; message: string };
+  error?: { code: ScriptsErrorCode; message: string; next?: string };
 }
 
 /**
@@ -122,13 +139,33 @@ export async function readNativeReadiness(client: ScriptsClient): Promise<Native
       error: codeOfClientError(e),
     };
   }
-  const handlersAnswer = await client.ping();
-  return {
+  let handlersAnswer: boolean;
+  let pingFailure: Exclude<PingStatus, { kind: "up" }> | undefined;
+  if (client.pingStatus) {
+    const status = await client.pingStatus();
+    handlersAnswer = status.kind === "up";
+    if (status.kind !== "up") pingFailure = status;
+  } else {
+    handlersAnswer = await client.ping();
+  }
+  const out: NativeReadiness = {
     running: true,
     scriptsCompiled,
     handlersAnswer,
     buildStamp: handlersAnswer ? client.lastBuildCheck : null,
   };
+  if (pingFailure) out.pingFailure = pingFailure;
+  return out;
+}
+
+/** Why EMCP_WB_Ping did not answer, worded by its classified failure. */
+export function pingFailureText(r: Pick<NativeReadiness, "pingFailure">): string {
+  const f = r.pingFailure;
+  if (!f || f.kind === "no_handlers") return "the shipped handlers are not loaded";
+  if (f.kind === "timeout") {
+    return "it did not answer within 3 s (Workbench busy, e.g. compiling or loading a world); the handlers may still be loaded, retry when idle";
+  }
+  return `its answer was not usable (${f.message})`;
 }
 
 /** Calls that never mutate; any other call in flight counts as mutating (unclassified is mutating). */
@@ -194,12 +231,10 @@ async function readWorldEditor(
 
 async function doStatus(client: ScriptsClient): Promise<ScriptsResponse> {
   const r = await readNativeReadiness(client);
-  if (r.error) return fail("status", r.error.code, r.error.message);
+  if (r.error) return fail("status", r.error.code, r.error.message, r.error.next);
   const warnings: string[] = [];
   if (r.running && !r.handlersAnswer) {
-    warnings.push(
-      "Workbench runs but EMCP_WB_Ping did not answer: the shipped handlers are not loaded",
-    );
+    warnings.push(`Workbench runs but EMCP_WB_Ping did not answer: ${pingFailureText(r)}`);
   }
   if (r.running && r.scriptsCompiled === false) {
     warnings.push("ScriptsCompiled is false: a compile is running or failed");
@@ -230,7 +265,9 @@ async function doValidate(
   configuration: ScriptsConfiguration,
 ): Promise<ScriptsResponse> {
   const ready = await readNativeReadiness(client);
-  if (ready.error) return fail("validate", ready.error.code, ready.error.message);
+  if (ready.error) {
+    return fail("validate", ready.error.code, ready.error.message, ready.error.next);
+  }
   if (!ready.running) {
     return fail("validate", "UNREACHABLE", "Workbench is not running; nothing was sent");
   }
@@ -259,7 +296,7 @@ async function doValidate(
     return { ok: true, action: "validate", target: TARGET, changed: null, readback, warnings };
   } catch (e) {
     const c = codeOfClientError(e);
-    return fail("validate", c.code, c.message);
+    return fail("validate", c.code, c.message, c.next);
   }
 }
 
@@ -280,13 +317,15 @@ async function doReload(client: ScriptsClient, scope: string): Promise<ScriptsRe
     );
   }
   const before = await readNativeReadiness(client);
-  if (before.error) return fail("reload", before.error.code, before.error.message);
+  if (before.error) {
+    return fail("reload", before.error.code, before.error.message, before.error.next);
+  }
   if (!before.running) {
     return fail("reload", "UNREACHABLE", "Workbench is not running; nothing was sent");
   }
   const stampBefore = before.buildStamp?.stamp ?? null;
 
-  let reloadError: { code: ScriptsErrorCode; message: string } | null = null;
+  let reloadError: { code: ScriptsErrorCode; message: string; next?: string } | null = null;
   try {
     await reloadScripts(client);
   } catch (e) {
@@ -304,7 +343,7 @@ async function doReload(client: ScriptsClient, scope: string): Promise<ScriptsRe
     buildStamp: stampSummary(after.buildStamp),
   };
   if (reloadError) {
-    const e = fail("reload", reloadError.code, reloadError.message);
+    const e = fail("reload", reloadError.code, reloadError.message, reloadError.next);
     e.readback = readback;
     if (reloadError.code === "RELOAD_FAILED") {
       e.warnings.push(
@@ -351,7 +390,7 @@ export async function runScripts(
     }
   } catch (e) {
     const c = codeOfClientError(e);
-    return fail(args.action, c.code, c.message);
+    return fail(args.action, c.code, c.message, c.next);
   }
 }
 

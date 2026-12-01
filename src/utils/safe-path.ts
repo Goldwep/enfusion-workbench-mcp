@@ -22,10 +22,10 @@ export function validateFilename(name: string): void {
     throw new Error("Filename contains invalid characters");
   }
 
-  // Windows reserved names
-  const reserved = /^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|$)/i;
-  if (reserved.test(name)) {
-    throw new Error(`Filename uses reserved name: ${name}`);
+  // Windows reserved names, and a trailing dot or space (audit A235)
+  const bad = badSegment(name);
+  if (bad) {
+    throw new Error(`Filename not allowed: ${bad}`);
   }
 }
 
@@ -46,7 +46,28 @@ export function validateEnforceIdentifier(name: string): void {
  * Uses trailing separator to prevent prefix collisions (e.g., C:\Proj vs C:\ProjEvil).
  */
 function isContained(normalizedBase: string, resolved: string): boolean {
-  return resolved === normalizedBase || resolved.startsWith(normalizedBase + sep);
+  // win32 paths compare case-insensitively (as path-guard.ts does); a drive root such as
+  // "D:\" already ends in the separator (audit A129).
+  const fold = (p: string): string => (process.platform === "win32" ? p.toLowerCase() : p);
+  const base = fold(normalizedBase);
+  const target = fold(resolved);
+  const prefix = base.endsWith(sep) ? base : base + sep;
+  return target === base || target.startsWith(prefix);
+}
+
+/**
+ * Why a path segment is a name Windows cannot open normally, or null (audit A235): a trailing dot
+ * or space (Win32 strips it, so `keep.c.` is keep.c to every other tool), or a device name, which
+ * Windows matches after dropping the extension and trailing dots and spaces.
+ */
+function badSegment(seg: string): string | null {
+  if (seg === "" || seg === ".") return null;
+  if (/[. ]$/.test(seg)) return `'${seg}' ends in a dot or space`;
+  const stem = seg.split(".")[0]!.replace(/[. ]+$/, "");
+  if (/^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³]|CONIN\$|CONOUT\$)$/i.test(stem)) {
+    return `'${seg}' is a reserved name (a Windows device)`;
+  }
+  return null;
 }
 
 /**
@@ -75,6 +96,14 @@ export function safePath(basePath: string, ...segments: string[]): string {
 export function validateProjectPath(basePath: string, subPath: string): string {
   if (subPath.includes("..")) {
     throw new Error("Path traversal not allowed: '..' segments are blocked");
+  }
+  // A colon past a drive letter is an NTFS stream or a prefix, never a file of the folder.
+  if (subPath.indexOf(":", /^[A-Za-z]:/.test(subPath) ? 2 : 0) !== -1) {
+    throw new Error(`Path not allowed: '${subPath}' contains ':' (a stream or a prefix)`);
+  }
+  for (const seg of subPath.split(/[\\/]/)) {
+    const bad = badSegment(seg);
+    if (bad) throw new Error(`Path not allowed: ${bad}`);
   }
 
   const normalizedBase = resolve(basePath);

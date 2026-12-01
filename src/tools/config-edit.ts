@@ -48,6 +48,7 @@ import {
 } from "../manifest/vocabulary.js";
 import { PakVirtualFS } from "../pak/vfs.js";
 import { assertInsideRoot, pinnedProjectRoot } from "../utils/path-guard.js";
+import { backUp, backupRel } from "../utils/backup.js";
 
 export const CONFIG_EDIT_EXTENSIONS = [
   ".conf",
@@ -235,6 +236,24 @@ function locate(raw: string, root: string | undefined, config: Config, isRead: b
   const g = vfsOf(config);
   if (g?.exists(rel)) return { rel, source: "game", abs, bytes: g.readFile(rel) };
   return { rel, source: "absent", abs };
+}
+
+/**
+ * A244: a `{GUID}path` names one resource; the path alone may reach a different project file
+ * (another addon's or the game's resource at the same relative path). When the located project
+ * file's .meta carries another GUID, a write is refused rather than editing the wrong file.
+ */
+function checkRefGuid(raw: string, l: Located): void {
+  const asked = guidOfRef(raw.trim().replace(/^path:/, ""));
+  if (!asked || l.source !== "project" || !l.abs) return;
+  const have = guidOfRef(projectRefOf(l.abs, l.rel));
+  if (have && have !== asked) {
+    throw new Refusal(
+      "INVALID_ARGUMENT",
+      `path names {${asked}} but the project file ${l.rel} is {${have}} (its .meta)`,
+      "Nothing was written. Pass the project file's own GUID, or the path without a GUID to edit that file.",
+    );
+  }
 }
 
 function locateGame(rel: string, config: Config): Located {
@@ -981,6 +1000,19 @@ export function overrideBlocks(work: CstDocument, srcDoc: CstDocument, prop: str
         .join("\u0000")
         .toLowerCase();
     const head = headKey(srcEntry);
+    // A233: the override block is found by its header alone, so ancestor siblings that share a
+    // header (no name or GUID to tell them apart) would all land in one block, the last value
+    // winning. Such an element cannot be overridden by header: refuse it.
+    const srcParent = blockOf(srcDoc, joinPath(segs.slice(0, k)));
+    const twins = srcParent.children.filter((c) => c.kind === "object" && headKey(c) === head);
+    if (twins.length > 1) {
+      throw new CstEditError(
+        "UNSUPPORTED",
+        `${srcPath}: the ancestor has ${twins.length} blocks with the header "${srcEntry.head
+          .map((t) => t.text)
+          .join(" ")}" (no name or GUID to tell them apart), so an override block cannot say which one it overrides`,
+      );
+    }
     const parentPath = joinPath(childSegs);
     const sameHead = (c: CstEntry): boolean => c.kind === "object" && headKey(c) === head;
     let block = blockOf(work, parentPath);
@@ -1092,7 +1124,9 @@ function doCreate(args: ConfigEditArgs, src: Located, root: string | undefined):
   const bytes = doc.toBytes();
   const overwriting = existsSync(abs);
   const warnings = [...plan.warnings];
-  if (overwriting) warnings.push(`${destRel} is replaced (overwrite:true)`);
+  if (overwriting) {
+    warnings.push(`${destRel} is replaced (overwrite:true); the old file is first copied to a numbered .bak beside it`);
+  }
   if (args.action === "override") {
     warnings.push(
       "override writes the game file's own relative path into the project; whether the engine takes it over is checked live, not here",
@@ -1119,16 +1153,26 @@ function doCreate(args: ConfigEditArgs, src: Located, root: string | undefined):
     };
   }
   mkdirSync(dirname(abs), { recursive: true });
+  // A077: the file replaced is kept as its first free numbered backup, as the other offline writers.
+  const backup = overwriting
+    ? backUp(abs, (m) => {
+        throw new Refusal("INVALID_ARGUMENT", m, "Nothing was written.");
+      })
+    : undefined;
   writeFileAtomic(abs, bytes);
   readback.written = true;
   readback.verified = readFileSync(abs).equals(bytes);
+  if (backup) readback.backup = backupRel(destRel, abs, backup);
+  const undo = backup
+    ? `To undo, restore ${String(readback.backup)} over it.`
+    : "To undo, delete the file.";
   return {
     ok: true,
     action: args.action,
     target,
     changed: plan.changed,
     readback,
-    next: `Written. The Workbench does not know it yet: ${register}. To undo, delete the file.`,
+    next: `Written. The Workbench does not know it yet: ${register}. ${undo}`,
     warnings,
   };
 }
@@ -1144,6 +1188,7 @@ export function runConfigEdit(args: ConfigEditArgs, config: Config): ActionRespo
     // A write on a game resource is found too, so it is refused with the way forward.
     const l = locate(args.path, root, config, args.action === "read");
     if (args.action === "read") return doRead(args, l, config);
+    checkRefGuid(args.path, l);
     if (args.action === "createInherited" || args.action === "override") {
       return doCreate(args, l, root);
     }
@@ -1238,7 +1283,7 @@ export function registerConfigEdit(server: McpServer, config: Config): void {
         overwrite: z
           .boolean()
           .optional()
-          .describe("createInherited, override: replace an existing file."),
+          .describe("createInherited, override: replace an existing file (a numbered .bak of it is kept)."),
         projectPath: z
           .string()
           .optional()

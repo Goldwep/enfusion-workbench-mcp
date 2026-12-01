@@ -1,8 +1,8 @@
 /**
  * `weapon_pose_lint` — MCP tool wrapper.
  *
- * String-level lint of a character `.agr` (Animation Graph Runtime) file
- * against the expected `GlobalTags { "WEAPON" "ADS" "STANCE" ... }` block.
+ * String-level lint of an `.agr` (Animation Graph Runtime) file's
+ * `GlobalTags { ... }` block (graph-type tags) against an expected tag set.
  * Read-only. The check is intentionally regex-only — see
  * `src/animation/weapon-pose-lint.ts` for the rationale.
  *
@@ -23,10 +23,10 @@ import { readTextFileBounded } from "../utils/safe-read.js";
 
 /** At most 400 characters (DEC-067 OD-7); the longer prose is in the anim-lint-tools KB page. */
 export const WEAPON_POSE_LINT_DESCRIPTION =
-  "Regex-only check of a character `.agr` GlobalTags block (WEAPON, ADS, STANCE ...). " +
-  "Missing tags are error findings (not a tool error), unknown tags warnings. No parser and no .anm cross-reference, so " +
-  "it is a fast pre-publish gate; `animation_graph inspect` goes deeper. Why regex-only and " +
-  "the default tag set: KB anim-lint-tools.";
+  "Regex-only check of an `.agr` GlobalTags block. GlobalTags name the graph type; without expected_tags " +
+  "an AGR with no block passes and the built-in WEAPON/ADS/... set is only a placeholder, so pass " +
+  "expected_tags (e.g. from a reference AGR). Missing tags are error findings, unknown tags warnings. " +
+  "No parser; `animation_graph inspect` goes deeper. KB anim-lint-tools.";
 
 function rejectFlagShape(label: string, raw: string): void {
   if (raw.startsWith("-")) {
@@ -50,7 +50,10 @@ export function registerWeaponPoseLint(server: McpServer): void {
           .array(z.string())
           .optional()
           .describe(
-            `Override the expected tag set. Defaults to ${DEFAULT_EXPECTED_TAGS.map((t) => `"${t}"`).join(", ")}. ` +
+            "Tags the GlobalTags block must hold. GlobalTags name the graph type, so take them from a " +
+              "reference AGR of the same kind. When omitted, an AGR with no GlobalTags block passes, and a " +
+              `present block is compared with the placeholder set ${DEFAULT_EXPECTED_TAGS.map((t) => `"${t}"`).join(", ")}, ` +
+              "which real graphs do not use. When given, every listed tag is required. " +
               "Comparison is case-sensitive — match the engine's behavior.",
           ),
       },

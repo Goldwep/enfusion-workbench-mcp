@@ -260,6 +260,15 @@ function readString(state: ScannerState): Token {
 function readNumber(state: ScannerState): Token {
   const start = makePos(state);
   let text = "";
+  // Hex literal: `0xFF` is one number, not `0` + identifier `xFF`.
+  if (peek(state) === "0" && (peek(state, 1) === "x" || peek(state, 1) === "X") && /[0-9A-Fa-f]/.test(peek(state, 2))) {
+    text += advance(state);
+    text += advance(state);
+    while (!isAtEnd(state) && /[0-9A-Fa-f]/.test(peek(state))) {
+      text += advance(state);
+    }
+    return { type: "number", text, range: { start, end: makePos(state) } };
+  }
   while (!isAtEnd(state) && isDigit(peek(state))) {
     text += advance(state);
   }
@@ -267,6 +276,17 @@ function readNumber(state: ScannerState): Token {
     text += advance(state);
     while (!isAtEnd(state) && isDigit(peek(state))) {
       text += advance(state);
+    }
+  }
+  // Optional exponent: `1.5e-3`, `2E10`.
+  if (peek(state) === "e" || peek(state) === "E") {
+    const sign = peek(state, 1) === "+" || peek(state, 1) === "-" ? 1 : 0;
+    if (isDigit(peek(state, 1 + sign))) {
+      text += advance(state);
+      if (sign === 1) text += advance(state);
+      while (!isAtEnd(state) && isDigit(peek(state))) {
+        text += advance(state);
+      }
     }
   }
   // Optional `f` / `F` suffix for float literals.

@@ -19,7 +19,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { readFileSync } from "node:fs";
-import { join, extname } from "node:path";
+import { dirname, extname, relative, resolve } from "node:path";
 import { z } from "zod";
 import type { Config } from "../config.js";
 import { parse } from "../formats/enfusion-text.js";
@@ -95,13 +95,19 @@ export function formatUnusedTexturesPage(input: {
   sourceFilter: ResourceSource | "*";
   nextCursor: string | null;
   ematCount: number;
+  /** Indexed .emat files that could not be read (their refs are missing from the check). */
+  ematUnread?: number;
 }): string {
   const { rows, total, offset, sourceFilter, nextCursor, ematCount } = input;
   const filterSuffix = sourceFilter !== "*" ? ` [emat source=${sourceFilter}]` : "";
+  const unreadNote = input.ematUnread
+    ? ` ${input.ematUnread} indexed .emat file(s) could not be read; textures only they use show as unused.`
+    : "";
   if (total === 0) {
     return (
       `No unused textures found${filterSuffix}. ` +
-      `Scanned ${ematCount} .emat file(s); every .edds on disk is referenced by at least one.`
+      `Scanned ${ematCount} .emat file(s); every .edds on disk is referenced by at least one.` +
+      unreadNote
     );
   }
   const start = offset + 1;
@@ -109,7 +115,8 @@ export function formatUnusedTexturesPage(input: {
   const word = total !== 1 ? "textures" : "texture";
   const lines: string[] = [];
   lines.push(
-    `Found ${total} unused ${word}${filterSuffix} (showing ${start}-${end}; scanned ${ematCount} .emat file(s)):`,
+    `Found ${total} unused ${word}${filterSuffix} (showing ${start}-${end}; scanned ${ematCount} .emat file(s)):` +
+      unreadNote,
   );
   lines.push("");
   for (let i = 0; i < rows.length; i++) {
@@ -167,63 +174,70 @@ export function registerMaterialFindUnusedTextures(
         const sourceKey: ResourceSource | "*" = source ?? "*";
         const offset = cursor ? decodeCursor(cursor, sourceKey).o : 0;
 
-        // 1. Disk-walk for `.edds` files under the project root.
+        // 1. Disk-walk for `.edds` files under the project root. A material names a texture by
+        //    its path inside its addon (`Textures/x.edds`), while the walk answers paths from the
+        //    project root (`MyMod/Textures/x.edds` when that root is the addons folder). Each
+        //    texture is keyed by its path inside the indexed project that owns it, falling back
+        //    to the walk path when no indexed project holds it.
         const projectPath = config.projectPath;
         const allEdds = walkExtensions(projectPath, new Set([".edds"]));
-        const eddsSet = new Set(allEdds.map((p) => p.toLowerCase()));
+        const ownerRootByDir = new Map<string, string | null>();
+        const addonKey = (walked: string): string => {
+          const abs = resolve(projectPath, walked);
+          const dir = dirname(abs);
+          let root = ownerRootByDir.get(dir);
+          if (root === undefined) {
+            root = index.resolveOwningProject(abs)?.root_path ?? null;
+            ownerRootByDir.set(dir, root);
+          }
+          const rel = root ? relative(root, abs).split("\\").join("/") : walked;
+          return rel.toLowerCase();
+        };
+        // Display path (walk-relative, lowercased as before) -> addon-relative key.
+        const eddsKeys = new Map<string, string>();
+        for (const p of allEdds) eddsKeys.set(p.toLowerCase(), addonKey(p));
 
-        // 2. Page through every `.emat`-rooted resource. We iterate
-        //    `listResources` to honor the source filter — `.emat` files
-        //    span many shader-class root types so a single rootType filter
-        //    isn't viable. Post-filter by extension.
+        // 2. Every indexed `.emat` of the source filter, read from its own project's root
+        //    (an index file_path is relative to the project that owns it, not to projectPath).
         const referenced = new Set<string>();
         let ematCount = 0;
-        const pageSize = 500;
-        let ematOffset = 0;
-        // Safety cap: the scan stops after this many resources to avoid
-        // pathological loops if the index reports an inconsistent total.
-        const SCAN_CAP = 100_000;
-        while (ematOffset < SCAN_CAP) {
-          const page = index.listResources({
-            source,
-            limit: pageSize,
-            offset: ematOffset,
-          });
-          if (page.rows.length === 0) break;
-          for (const row of page.rows) {
-            if (extname(row.file_path).toLowerCase() !== ".emat") continue;
-            ematCount++;
-            const abs = join(projectPath, row.file_path);
-            let content: string;
-            try {
-              content = readFileSync(abs, "utf-8");
-            } catch (e) {
-              logger.debug(
-                `material_find_unused_textures: skip unreadable .emat ${abs} (${e instanceof Error ? e.message : String(e)})`,
-              );
-              continue;
-            }
-            // Regex over raw text is robust to parse failures in stray
-            // .emat files — we'd rather lose one material's refs than
-            // abort the whole audit. Validates structure via parse() too
-            // in case the regex matched something inside a quoted body.
-            try {
-              parse(content);
-            } catch {
-              // Fall through — we still pick up refs the regex finds.
-            }
-            for (const ref of extractEddsRefs(content)) {
-              referenced.add(ref);
-            }
+        let ematUnread = 0;
+        for (const row of index.listIndexedProjectFiles(source)) {
+          if (extname(row.file_path).toLowerCase() !== ".emat") continue;
+          if (!row.root_path) {
+            ematUnread++;
+            continue;
           }
-          if (ematOffset + page.rows.length >= page.total) break;
-          ematOffset += page.rows.length;
+          const abs = resolve(row.root_path, row.file_path);
+          let content: string;
+          try {
+            content = readFileSync(abs, "utf-8");
+          } catch (e) {
+            ematUnread++;
+            logger.debug(
+              `material_find_unused_textures: skip unreadable .emat ${abs} (${e instanceof Error ? e.message : String(e)})`,
+            );
+            continue;
+          }
+          ematCount++;
+          // Regex over raw text is robust to parse failures in stray
+          // .emat files — we'd rather lose one material's refs than
+          // abort the whole audit. Validates structure via parse() too
+          // in case the regex matched something inside a quoted body.
+          try {
+            parse(content);
+          } catch {
+            // Fall through — we still pick up refs the regex finds.
+          }
+          for (const ref of extractEddsRefs(content)) {
+            referenced.add(ref);
+          }
         }
 
         // 3. Diff: `.edds` files on disk not referenced by any `.emat`.
         const unused: string[] = [];
-        for (const lc of eddsSet) {
-          if (!referenced.has(lc)) unused.push(lc);
+        for (const [shown, key] of eddsKeys) {
+          if (!referenced.has(key)) unused.push(shown);
         }
         unused.sort();
 
@@ -241,6 +255,7 @@ export function registerMaterialFindUnusedTextures(
           sourceFilter: sourceKey,
           nextCursor,
           ematCount,
+          ematUnread,
         });
         return { content: [{ type: "text" as const, text }] };
       } catch (e) {

@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WorkbenchError } from "../workbench/client.js";
+import { codeOfClientError } from "./wb-module.js";
 import { defaultArtifactsDir } from "../census/source-index.js";
 import { loadContract } from "../manifest/contract.js";
 import { buildRequestSchema, checkedDescription } from "../manifest/generate.js";
@@ -30,6 +31,7 @@ import {
   type EntityTarget,
   type ModuleTarget,
   type Target,
+  UNDO_ROUTE,
 } from "../manifest/vocabulary.js";
 import type { WorkbenchClient } from "../workbench/client.js";
 import type { Contract } from "../manifest/contract.js";
@@ -506,6 +508,39 @@ async function spill(
   return { path: `<artifacts>/container/${stamp}.json`, rows: rows.length };
 }
 
+/**
+ * Whether a set's read-back (`after`, the handler's ReadAsText) holds the value sent, by type:
+ * numbers numerically (SCALAR, INTEGER: "0.50" reads back "0.5"), booleans as true/1 and
+ * false/0, other text exactly. "uncompared" when the handler gave no value text (a "<TYPE>"
+ * placeholder for a non-scalar, "<unread>") or scrubbed a home path out of a string.
+ */
+export function compareReadBack(
+  varType: string,
+  sent: string,
+  after: string,
+): "same" | "differs" | "uncompared" {
+  if (/^<[A-Za-z0-9_]+>$/.test(after)) return "uncompared";
+  const t = varType.toUpperCase();
+  if ((t === "STRING" || t === "RESOURCE_NAME") && /:[\\/]users[\\/]/i.test(sent)) return "uncompared";
+  if (t === "SCALAR" || t === "INTEGER") {
+    const x = sent.trim() === "" ? NaN : Number(sent.trim());
+    const y = after.trim() === "" ? NaN : Number(after.trim());
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      // float.ToString may print fewer digits than were sent: allow a relative 1e-6.
+      const same = t === "INTEGER" ? x === y : Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(x));
+      return same ? "same" : "differs";
+    }
+  }
+  if (t === "BOOLEAN") {
+    const b = (s: string) => {
+      const v = s.trim().toLowerCase();
+      return v === "true" || v === "1" ? 1 : v === "false" || v === "0" ? 0 : -1;
+    };
+    if (b(sent) >= 0 && b(after) >= 0) return b(sent) === b(after) ? "same" : "differs";
+  }
+  return sent === after ? "same" : "differs";
+}
+
 function isArrayAction(action: string): boolean {
   return action === "arrayAdd" || action === "arrayRemove" || action === "arrayMove";
 }
@@ -523,7 +558,7 @@ function fileReadback(r: Raw): Raw {
 function entityReadback(r: Raw, warnings: string[]): Raw {
   const undoName = str(r.undoName);
   warnings.push(
-    `applied in memory as one undo step${undoName ? ` (${undoName})` : ""}; the world is not saved: wb_undo_redo reverts it, wb_module save keeps it`,
+    `applied in memory as one undo step${undoName ? ` (${undoName})` : ""}; the world is not saved: ${UNDO_ROUTE} reverts it, wb_module save keeps it`,
   );
   return { saved: false, undoName };
 }
@@ -600,13 +635,8 @@ export async function runContainer(
     });
   } catch (e) {
     if (e instanceof WorkbenchError) {
-      const next =
-        e.code === "LOST"
-          ? ERROR_CODES.LOST
-          : e.code === "MODAL_OPEN"
-            ? ERROR_CODES.MODAL_OPEN
-            : "Check the Workbench connection (wb_diagnose).";
-      return fail(action, target, e.code, e.message, next);
+      const c = codeOfClientError(e);
+      return fail(action, target, c.code, c.message, c.next);
     }
     throw e;
   }
@@ -642,8 +672,15 @@ export async function runContainer(
       readback.nextCursor = str(r.nextCursor) || null;
     }
     const overOnePage = mode === "summary" ? total > LIMIT_MAX : total > limit;
-    if (overOnePage || isWorld) {
-      const s = await spill(client, target, deps, schema);
+    // One dump per walk: the first page (no cursor) or the summary writes it, later pages do not.
+    if ((overOnePage || isWorld) && !str(params.cursor)) {
+      let s: Awaited<ReturnType<typeof spill>>;
+      try {
+        s = await spill(client, target, deps, schema);
+      } catch (e) {
+        // A lost or timed-out page, or an unwritable folder: keep the answer already read.
+        s = { error: { message: e instanceof Error ? e.message : String(e) } };
+      }
       if ("error" in s) {
         warnings.push(`the full dump was not written: ${str(s.error.message)}`);
       } else {
@@ -691,11 +728,16 @@ export async function runContainer(
       };
     }
     const change: Change = { path, before: str(r.before), after: str(r.after) };
-    // The handler reads the variable back after Set: say so when the engine kept another value
+    // The handler reads the variable back after Set: say so when the engine holds another value
     // (an empty string on an inherited variable drops the override and the parent value shows).
-    if (str(r.after) !== str(params.value)) {
+    const readBack = compareReadBack(str(r.varType), str(params.value), str(r.after));
+    if (readBack === "differs") {
       warnings.push(
-        `the engine reads back "${str(r.after)}", not the value sent: the variable took its inherited or default value`,
+        `the engine reads back "${str(r.after)}", not the value sent ("${str(params.value)}"): an empty or rejected value may leave the inherited or default value`,
+      );
+    } else if (readBack === "uncompared") {
+      warnings.push(
+        `the engine reads back "${str(r.after)}" (no comparable value text for type ${str(r.varType) || "unknown"}): the value written was not checked; wb_container get reads it`,
       );
     }
     const isEntity = prepared.target.kind === "entity";

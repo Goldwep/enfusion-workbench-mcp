@@ -36,7 +36,9 @@ import {
   type ActionOk,
   type Change,
   type ErrorCode,
+  UNDO_ROUTE,
 } from "../manifest/vocabulary.js";
+import { codeOfClientError } from "./wb-module.js";
 
 export const HANDLER = "EMCP_WB_View";
 
@@ -361,7 +363,7 @@ function ownUndoPoint(r: Raw): boolean {
 }
 
 const NO_UNDO_WARNING =
-  "the handler made no undo point of its own (an edit action was already open): wb_undo_redo undo would revert another step";
+  "the handler made no undo point of its own (an edit action was already open): an undo (Edit > Undo or wb_undo_redo) would revert another step";
 
 function shapeOk(action: string, target: string, params: Raw, r: Raw): ViewResponse {
   const warnings: string[] = [];
@@ -427,7 +429,7 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ViewRespo
         changed,
         readback: { visible: truthy(params.visible), rows, missing, undoName: str(r.undoName) },
         next: undo
-          ? "wb_undo_redo undo reverts it, or send setVisible with the opposite visible"
+          ? `${UNDO_ROUTE} reverts it, or send setVisible with the opposite visible`
           : "send setVisible with the opposite visible to revert it",
       };
     }
@@ -459,6 +461,11 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ViewRespo
       // The handler frames the entity's bounds when no distance is given (W1.7 run 6: a fixed 10 m
       // left a small prop invisible) and names the distance it used in its message.
       const used = /from distance ([0-9.]+) m/.exec(str(r.message));
+      if (str(r.message).includes("the requested distance 0 was replaced")) {
+        warnings.push(
+          "the requested distance 0 was replaced by the framing distance (readback.distance is the one used)",
+        );
+      }
       const distance = used
         ? Number(used[1])
         : params.distance !== undefined
@@ -496,7 +503,7 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ViewRespo
         changed: [{ path: str(r.id), before: null, after: "created" }],
         readback: { id: str(r.id), coords: str(r.coords), undoName: str(r.undoName) },
         next: undo
-          ? "wb_undo_redo undo removes it; wb_entity get reads it back"
+          ? `${UNDO_ROUTE} removes it; wb_entity get reads it back`
           : `wb_entity delete with entities ["${str(r.id)}"] removes it; wb_entity get reads it back`,
       };
     }
@@ -519,12 +526,9 @@ export async function runView(client: ViewClient, input: unknown): Promise<ViewR
     });
   } catch (e) {
     if (e instanceof WorkbenchError) {
-      const code: ErrorCode =
-        e.code === "LOST" || e.code === "MODAL_OPEN" || e.code === "WEDGED"
-          ? e.code
-          : "UNREACHABLE";
-      const f = fail(action, target, code, e.message);
-      if (code === "LOST" && mutating) {
+      const c = codeOfClientError(e);
+      const f = fail(action, target, c.code, c.message, c.next);
+      if (c.code === "LOST" && mutating) {
         f.next =
           "The call was lost and is never retried; read back with wb_view selection or camera first.";
       }

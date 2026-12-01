@@ -78,7 +78,7 @@ Restart Claude Code and verify with `/mcp` — `enfusion-workbench-mcp-goldwep` 
 Per-cluster documentation lives alongside this file:
 
 - **Script tooling (7 tools)** — `docs/TOOLS-SCRIPT.md`. `script_analyze`, `script_overrides`, `script_lint`, `script_format`, `script_class_hierarchy`, `script_extract_interface`, `script_find_rpc_handlers`.
-- **Terrain (3 tools)** — `docs/TOOLS-TERRAIN.md`. `terrain_inspect`, `terrain_navmesh_status`, `terrain_road_export_graph`. **L7 placeholders** for navmesh/road; require the EMCP_WB_Terrain.c Enforce handler wired beyond the current scaffold (`getHeight` / `getBounds` / `inspect` work today).
+- **Terrain (3 tools)** — `docs/TOOLS-TERRAIN.md`. `terrain_inspect`, `terrain_navmesh_status`, `terrain_road_export_graph`. `terrain_inspect` returns bounds only; `terrain_navmesh_status` is an alias of `wb_navmesh status` (open world, `world_path` refused); `terrain_road_export_graph` builds the graph from `wb_generator list` and `wb_shape points` (no road width).
 - **Refactor (6 tools)** — `docs/TOOLS-REFACTOR.md`. `refactor_replace_guid`, `refactor_move_resource_path`, `refactor_rename_project_id`, `refactor_normalize_dependencies`, `refactor_remove_unused`, `refactor_merge_duplicate_guids`.
 - **Scenario + faction** — `docs/TOOLS-SCENARIO.md`. `scenario_create`, `scenario_create_conflict`, `scenario_inspect`, `scenario_diff`, `scenario_clone_area`, `scenario_apply_template`, `gm_spawn_list_export`, `faction_create`, `faction_list_units`, `project_validate scope=faction`.
 - **Animation (3 tools)** — `docs/TOOLS-ANIMATION.md`. `animation_graph`, `animation_find_unused_clips`, `weapon_pose_lint`. `project_validate scope=anim` is not yet shipped.
@@ -116,8 +116,8 @@ After an upgrade of this server, close Workbench and start it again through `wb_
 
 Tools that rewrite project files — the entire L5 refactor cluster, plus `script_format`, `scenario_clone_area`, `scenario_apply_template`, `faction_create` — share a four-rule safety doctrine:
 
-1. **Dry-run by default.** Every commit-shaped tool defaults `commit: false` (or `dry_run: true`). The tool returns a readable plan; the human flips the flag to write.
-2. **`.bak` sidecars on every committed file.** `atomicCommit` (`src/refactor/byte-edit.ts:438`) writes each pre-state to `<file>.bak` before the new content lands. Mid-write failure rolls every file back from its sidecar.
+1. **Dry-run by default, with two exceptions.** Most commit-shaped tools (`script_format`, `scenario_apply_template`, the refactor cluster) default `commit: false` (or `dry_run: true`): the tool returns a readable plan and the human flips the flag to write. `scenario_clone_area` and `faction_create` default `dry_run: false` and write a new file on the first call unless you pass `dry_run: true`; they still refuse an existing destination and uncommitted git changes unless `force: true`.
+2. **`.bak` sidecars on every committed file.** `atomicCommit` (`src/refactor/byte-edit.ts`) writes each pre-state to `<file>.bak` before the new content lands. Mid-write failure rolls every file back from its sidecar.
 3. **Git-clean refuse.** Tools check `git status` on every target. Uncommitted local changes refuse the commit unless `force: true`. Prevents an LLM from compounding edits on top of unreviewed work.
 4. **No-op detection.** Empty plans, identical old/new values, and missing targets render as informational responses — not errors. Tools fail soft so an LLM doesn't loop on a refactor that's already done.
 
@@ -192,5 +192,5 @@ Once registered, ask Claude:
 | MCP server doesn't appear in `/mcp`                    | `dist/index.js` doesn't exist                              | Run `npm run build`                                       |
 | `wb_*` tools fail with `CONNECTION_REFUSED`            | Workbench not running or NET API disabled                  | Open Workbench, File → Options → General → enable Net API |
 | `terrain_*` tools return "EMCP handler not deployed"   | Handler `.c` wasn't copied to the mod's Scripts/           | Call `wb_launch` with the mod's `gprojPath` to install it |
-| `terrain_navmesh_status` returns "not yet implemented" | L7 placeholder — handler dispatcher wired, action body not | Track `docs/L7-PLAN.md` §L7-1                             |
+| `terrain_navmesh_status` returns INVALID_ARGUMENT "world_path has no equivalent" | The tool is an alias of `wb_navmesh status` and reads the open world only | Omit `world_path`; open the world first (`wb_module setResource`) |
 | `server_launch` says "Steam app 1874900 required"      | The dedicated server binary isn't installed                | Install Arma Reforger (the game, separate from the tools) |

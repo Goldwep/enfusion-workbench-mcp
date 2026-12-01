@@ -17,6 +17,7 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import type { ProjectIndex } from "../project-index/project-index.js";
 import type { ResourceSource } from "../project-index/types.js";
+import { UNSCANNED_REFERRERS_CAVEAT } from "./find-unused-resources.js";
 
 interface RemovalCandidate {
   guid: string;
@@ -28,6 +29,20 @@ interface RemovalCandidate {
 }
 
 // ── Pure helpers ─────────────────────────────────────────────────────────────
+
+/**
+ * Audit A075: emitted paths are literal. Bash single quotes expand nothing
+ * (`'` is written as `'\''`); PowerShell single quotes expand nothing (`'`
+ * doubled) and -LiteralPath turns off `[` `]` `*` `?` wildcard matching.
+ */
+export function bashQuote(p: string): string {
+  return `'${p.replace(/'/g, "'\\''")}'`;
+}
+
+export function psQuote(p: string): string {
+  // PowerShell also treats the typographic single quotes as delimiters.
+  return `'${p.replace(/['‘’‚‛]/g, "$&$&")}'`;
+}
 
 export function formatScript(input: {
   candidates: RemovalCandidate[];
@@ -54,7 +69,7 @@ export function formatScript(input: {
           lines.push(`# NOT ON DISK (skipped): "${c.absPath}"  {${c.guid}} [${c.source}]`);
           continue;
         }
-        lines.push(`rm -v "${c.absPath}"  # {${c.guid}} [${c.source}]`);
+        lines.push(`rm -v -- ${bashQuote(c.absPath)}  # {${c.guid}} [${c.source}]`);
       }
       break;
     }
@@ -69,7 +84,9 @@ export function formatScript(input: {
           lines.push(`# NOT ON DISK (skipped): "${c.absPath}"  {${c.guid}} [${c.source}]`);
           continue;
         }
-        lines.push(`Remove-Item -Path "${c.absPath}" -Verbose  # {${c.guid}} [${c.source}]`);
+        lines.push(
+          `Remove-Item -LiteralPath ${psQuote(c.absPath)} -Verbose  # {${c.guid}} [${c.source}]`,
+        );
       }
       break;
     }
@@ -87,7 +104,8 @@ export function formatScript(input: {
           continue;
         }
         lines.push(`REM {${c.guid}} [${c.source}]`);
-        lines.push(`del /F "${c.absPath}"`);
+        // In a batch file `%` starts a variable expansion even inside quotes.
+        lines.push(`del /F "${c.absPath.replace(/%/g, "%%")}"`);
       }
       break;
     }
@@ -141,6 +159,8 @@ export function formatReport(input: {
   lines.push(
     "If a resource is unused in your project-index but **referenced from a workshop mod you depend on**, removing it will break that dep. Cross-check with `find_references` against any GUID you're suspicious of before running the script.",
   );
+  lines.push("");
+  lines.push(UNSCANNED_REFERRERS_CAVEAT);
   return lines.join("\n");
 }
 
@@ -157,7 +177,11 @@ export function registerRefactorRemoveUnused(
         "Emit an executable removal script for resources with zero inbound references. " +
         "DRY-RUN ONLY at v1 — the tool returns a shell/PowerShell/cmd script for the human to review and execute by hand. " +
         "Live-delete is intentionally NOT provided to prevent LLM-induced data loss. " +
-        "Composes with `find_unused_resources` for the underlying query.",
+        "Composes with `find_unused_resources` for the underlying query and shares its blind spots: " +
+        "references are parsed from .gproj/.conf/.et/.layout/.ent/.emat/.ptc/.styles/.st/.acp/.sig/.afm files; " +
+        ".layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, and meshes (.xob) are not read, " +
+        "so a resource used only by a bare path with no {GUID} (e.g. in a script), only in a later root of a multi-root parsed file, " +
+        "or only by a mesh still lands in the script; verify each line before running it.",
       inputSchema: {
         source: z
           .enum(["user", "core", "workshop"])

@@ -9,6 +9,7 @@ import type { Config } from "../config.js";
 import { validateFilename } from "../utils/safe-path.js";
 import { assertInsideRoot } from "../utils/path-guard.js";
 import { readTextFileBounded } from "../utils/safe-read.js";
+import { readMetaGuid } from "../project-index/meta-guid.js";
 
 // ── Manifest schema ──────────────────────────────────────────────────────────
 
@@ -274,6 +275,7 @@ export function registerBuildingSetup(server: McpServer, config: Config): void {
 
       const partPrefabPaths = new Map<string, string>();
       const createdFiles: string[] = [];
+      const placeholderParts: string[] = [];
 
       // Create part prefabs
       for (const part of manifest.parts) {
@@ -285,7 +287,14 @@ export function registerBuildingSetup(server: McpServer, config: Config): void {
         // Store GUID-prefixed prefab path for slot wiring: where the part is written, relative
         // to the project root (outDir is contained in it), so an outputDir is honoured (offline-writers-07).
         const relativePath = relative(resolve(config.projectPath), partPath).split(sep).join("/");
-        partPrefabPaths.set(part.name, guidPrefabPath(relativePath));
+        // A part Workbench has registered keeps the GUID its .meta carries; a new part
+        // gets a placeholder GUID that registration will not reproduce (reported below).
+        const metaGuid = readMetaGuid(`${partPath}.meta`);
+        if (metaGuid) partPrefabPaths.set(part.name, `{${metaGuid}}${relativePath}`);
+        else {
+          partPrefabPaths.set(part.name, guidPrefabPath(relativePath));
+          placeholderParts.push(part.name);
+        }
 
         const slotType = part.unique ? "BaseSlotComponent" : "SlotBoneMappingObject";
         const phaseInfo =
@@ -329,6 +338,11 @@ export function registerBuildingSetup(server: McpServer, config: Config): void {
       lines.push("- [ ] Import FBX files into Workbench (Resource Browser)");
       lines.push("- [ ] Verify .xob paths in MeshObject components match imported assets");
       lines.push("- [ ] Check slot bone prefixes match socket names in the FBX skeleton");
+      if (placeholderParts.length > 0)
+        lines.push(
+          `- [ ] Fix the slot GUIDs: ${placeholderParts.join(", ")} had no .meta yet, so the building's slot references carry placeholder GUIDs. ` +
+            "Register the part prefabs in Workbench, then run building_setup again (it reads each part's .meta GUID) or set each slot's prefab to the registered {GUID}path.",
+        );
       lines.push("- [ ] Test destruction phases in World Editor (damage entity to cycle phases)");
       lines.push("- [ ] Add FireGeo/collision components if not inherited from Building_Base");
 

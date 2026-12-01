@@ -72,6 +72,8 @@ import {
   find,
   lastLine,
   listWindows,
+  nodeAtPath,
+  redactText,
   runPowerShell,
   snapshot,
   type PowerShellRunner,
@@ -695,12 +697,15 @@ async function rowAction(action: GuiAction, args: Raw, ctx: RowCtx): Promise<Gui
   const confirm = args.confirm === true;
   const op = drive && confirm ? (action as DriveAction) : "read";
   const settleMs = deps.settleMs ?? DEFAULT_SETTLE_MS;
+  // The driver compares `expect` with the live, unredacted element (audit A205): send the raw
+  // node at the same path. Resolution, census and deny checks above stay on the redacted tree.
+  const raw = (snap.rawTree ? nodeAtPath(snap.rawTree, res.hit.path) : null) ?? node;
   const r = await runDriver(
     {
       pid,
       hwnd: snap.window.hwnd,
       path: res.hit.path,
-      expect: { automationId: node.automationId, name: node.name, controlType: node.controlType },
+      expect: { automationId: raw.automationId, name: raw.name, controlType: node.controlType },
       op,
       ...(op === "setValue" ? { value: args.value as string } : {}),
       settleMs,
@@ -868,7 +873,18 @@ async function dismiss(
   if (!snap.ok || !snap.tree || !snap.window) {
     return fail(action, tgt, "HANDLER_ERROR", snap.reason ?? "the dialog could not be read");
   }
-  const buttons = find(snap.tree, { controlType: "Button", limit: FIND_LIMIT_MAX }).hits;
+  // A title bar's own buttons (its Close) are window chrome, never the dialog's answer.
+  const tree = snap.tree;
+  const inTitleBar = (path: string): boolean => {
+    const parts = path.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      if (nodeAtPath(tree, parts.slice(0, i).join("/"))?.controlType === "TitleBar") return true;
+    }
+    return false;
+  };
+  const buttons = find(tree, { controlType: "Button", limit: FIND_LIMIT_MAX }).hits.filter(
+    (b) => !inTitleBar(b.path),
+  );
   let chosen: (typeof buttons)[number] | null = null;
   let pressed: string | null = null;
   for (const want of DISMISS_BUTTONS) {
@@ -904,14 +920,16 @@ async function dismiss(
   if (!chosen.node.patterns.includes("Invoke")) {
     return fail(action, tgt, "INVALID_ARGUMENT", `"${pressed}" offers no Invoke pattern`);
   }
+  // The driver checks `expect` against the live, unredacted button (audit A205).
+  const rawBtn = (snap.rawTree ? nodeAtPath(snap.rawTree, chosen.path) : null) ?? chosen.node;
   const r = await runDriver(
     {
       pid,
       hwnd: dlg.hwnd,
       path: chosen.path,
       expect: {
-        automationId: chosen.node.automationId,
-        name: chosen.node.name,
+        automationId: rawBtn.automationId,
+        name: rawBtn.name,
         controlType: chosen.node.controlType,
       },
       op: "invoke",
@@ -919,7 +937,23 @@ async function dismiss(
     },
     { run },
   );
-  if (!r.ok) return driverFailure(action, tgt, r, false);
+  if (!r.ok) {
+    const err = driverFailure(action, tgt, r, true);
+    if (err.code === "HANDLER_ERROR") {
+      // The press may have landed before the driver failed: never invite a blind retry, which
+      // would act on whichever dialog is open now. A dismiss has no row to read back.
+      err.next =
+        "The press may have happened: check wb_gui modals, and pass dialog (its exact title) on any retry.";
+    }
+    if (r.code === "runner") {
+      const after = await checkDialogs(pid, { run });
+      if (after.ok) {
+        const open = after.windows.some((w) => w.hwnd === dlg.hwnd && w.visible);
+        err.warnings.push(`"${dtitle}" is ${open ? "still open" : "no longer open"}`);
+      }
+    }
+    return err;
+  }
   const post = await checkDialogs(pid, { run });
   const dismissed = post.ok ? !post.windows.some((w) => w.hwnd === dlg.hwnd && w.visible) : null;
   const warnings: string[] = [];
@@ -973,7 +1007,7 @@ async function windowScreenshot(
   let rx: RegExp | null = null;
   if (target.titlePattern !== undefined) {
     try {
-      rx = new RegExp(target.titlePattern);
+      rx = new RegExp(`^(?:${target.titlePattern})$`);
     } catch {
       return fail(action, tgt, "INVALID_ARGUMENT", "windowTitle does not compile");
     }
@@ -998,7 +1032,7 @@ async function windowScreenshot(
       "INVALID_ARGUMENT",
       hits.length === 0
         ? "no visible window of the pid matches; nothing was captured"
-        : `${hits.length} windows match (${hits.map((w) => `"${w.title}"`).join(", ")}); nothing was captured`,
+        : `${hits.length} windows match (${hits.map((w) => `"${redactText(w.title, env)}"`).join(", ")}); nothing was captured`,
       "Narrow windowTitle or pass hwnd.",
     );
   }
@@ -1035,7 +1069,11 @@ async function windowScreenshot(
       file: rel,
       relativeTo: "artifacts",
       size,
-      window: { hwnd: w.hwnd, title: w.title, className: w.className },
+      window: {
+        hwnd: w.hwnd,
+        title: redactText(w.title, env),
+        className: redactText(w.className, env),
+      },
     },
     warnings: [
       ...warnings,
@@ -1082,6 +1120,20 @@ export async function runGui(args: Raw, deps: GuiDeps = {}): Promise<GuiResponse
 
   if (action === "screenshot" && target.pid !== undefined) {
     return windowScreenshot(args, target, tgt, run, deps, env);
+  }
+  if (
+    action === "screenshot" &&
+    (target.hwnd !== undefined ||
+      target.titlePattern !== undefined ||
+      target.className !== undefined)
+  ) {
+    return fail(
+      action,
+      tgt,
+      "INVALID_ARGUMENT",
+      "a window screenshot needs pid; nothing was captured",
+      "Pass the Workbench pid with windowTitle or hwnd, or omit hwnd, windowTitle and className for the full desktop.",
+    );
   }
 
   if (action === "screenshot") {
@@ -1173,7 +1225,7 @@ export async function runGui(args: Raw, deps: GuiDeps = {}): Promise<GuiResponse
     }
     if (rep.baselineTaken) {
       warnings.push(
-        "first look at this pid: baseline taken; later calls report windows new since now (known modal titles are reported at once)",
+        "first look at this pid: baseline taken; later calls report windows new since now (known modal titles and dialog-like windows are reported at once)",
       );
     }
     return {

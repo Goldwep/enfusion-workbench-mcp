@@ -198,7 +198,7 @@ class EMCP_WB_MetaTarget
 		if (!meta)
 		{
 			m_Code = EMCP_WB_Meta.META_NOT_FOUND;
-			m_Why = "GetMetaFile found no .meta for " + m_Rel + " (register the file first: wb_resources register)";
+			m_Why = "GetMetaFile found no .meta for " + m_Rel + " (register the file first: wb_resources register, extended toolset)";
 			return false;
 		}
 		m_Meta = meta;

@@ -76,8 +76,10 @@ export function formatPlan(input: {
   newId: string;
   replaced: number;
   mode: "dry-run" | "committed";
+  /** The pre-write copy this commit made (EditResult.backupPath). */
+  backupPath?: string;
 }): string {
-  const { gprojPath, oldId, newId, replaced, mode } = input;
+  const { gprojPath, oldId, newId, replaced, mode, backupPath } = input;
   const lines: string[] = [];
   lines.push(`## refactor_rename_project_id: ${basename(gprojPath)}`);
   lines.push("");
@@ -99,7 +101,7 @@ export function formatPlan(input: {
     );
   } else {
     lines.push(
-      "✅ Committed. The .bak sidecar is at `<path>.bak`. Run `project_index_status` to confirm the renamed project surfaces.",
+      `✅ Committed.${backupPath ? ` Pre-write copy: \`${backupPath}\`.` : ""} Run \`project_index_status\` to confirm the renamed project surfaces.`,
     );
   }
   return lines.join("\n");
@@ -193,7 +195,7 @@ export function registerRefactorRenameProjectId(server: McpServer, config?: Conf
             ],
           };
         }
-        atomicCommit([{ filePath: fullPath, newContent }], { force, keepBackup: true });
+        const committed = atomicCommit([{ filePath: fullPath, newContent }], { force, keepBackup: true });
         return {
           content: [
             {
@@ -204,6 +206,7 @@ export function registerRefactorRenameProjectId(server: McpServer, config?: Conf
                 newId: new_id,
                 replaced,
                 mode: "committed",
+                backupPath: committed.edits[0]?.backupPath,
               }),
             },
           ],

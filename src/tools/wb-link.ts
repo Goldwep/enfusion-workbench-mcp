@@ -59,7 +59,7 @@ export const READ_ACTIONS: readonly LinkAction[] = ["parse", "build", "fromView"
 
 /** Spec 1.1 (362 chars). */
 export const WB_LINK_DESCRIPTION =
-  "enfusion:// links. parse and build: WorldEditor (world;pos;angles;time;entity), ResourceManager (~addon:path), ScriptEditor (path;line), editor-only links, the web redirect prefix. fromView: the open World Editor view as a link. open: dispatch a link through wb_module, wb_view and wb_script_editor (dry run unless confirm). Web links are answered, never opened.";
+  "enfusion:// links. parse and build: WorldEditor (world;pos;angles;time;entity), ResourceManager (~addon:path), ScriptEditor (path;line), editor-only links, the web redirect prefix. fromView: the open World Editor view as a link. open: dispatch a link through wb_module, wb_view and wb_script_editor (dry run; confirm GATED). Web links are answered, never opened.";
 
 /** The switch of the gated route. Closed until probe P-W8-11 passes; the integrator opens it. */
 export const LINK_GATES = { open: false };
@@ -682,7 +682,7 @@ export const WB_LINK_INPUT: z.ZodRawShape = {
   entity: z.string().optional().describe("build world: EntityID"),
   line: z.number().int().optional().describe("build script"),
   webPrefix: z.boolean().optional().describe("build, fromView: add the redirect prefix"),
-  confirm: z.boolean().optional().describe("open: dispatch (else dry run)"),
+  confirm: z.boolean().optional().describe(`open: dispatch (else dry run); answers GATED until probe ${LINK_OPEN_PROBE}`),
 };
 
 export function wbLinkDescription(): string {

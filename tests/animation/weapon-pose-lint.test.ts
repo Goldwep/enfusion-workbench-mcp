@@ -139,8 +139,9 @@ describe("lintWeaponPose", () => {
     expect(warnings[0].tag).toBe("CUSTOM_PROJECT_TAG");
   });
 
-  it("flags every expected tag as missing when block absent", () => {
-    const r = lintWeaponPose(NO_GLOBAL_TAGS_AGR);
+  it("flags every expected tag as missing when block absent and a tag list is given", () => {
+    // A258: only an explicit list fails a missing block; the bare default reports it as OK.
+    const r = lintWeaponPose(NO_GLOBAL_TAGS_AGR, DEFAULT_EXPECTED_TAGS);
     expect(r.ok).toBe(false);
     expect(r.globalTagsBlockFound).toBe(false);
     expect(r.foundTags).toEqual([]);
@@ -214,10 +215,10 @@ describe("formatPoseLintMarkdown", () => {
     expect(md).toContain("may be project-specific");
   });
 
-  it("renders missing-block FAILED with all defaults missing", () => {
+  it("renders missing-block FAILED with every listed tag missing", () => {
     const md = formatPoseLintMarkdown({
       filePath: "/tmp/char.agr",
-      result: lintWeaponPose(NO_GLOBAL_TAGS_AGR),
+      result: lintWeaponPose(NO_GLOBAL_TAGS_AGR, DEFAULT_EXPECTED_TAGS),
     });
     expect(md).toContain("no GlobalTags { ... } block found");
     expect(md).toContain("### Missing tags (error)");
@@ -256,7 +257,6 @@ describe("weapon_pose_lint tool: findings are not a tool error", () => {
     const r = await (await handler())({ agr_path: file });
     expect(r.isError).toBeUndefined();
     expect(r.content[0].text).toContain("no GlobalTags { ... } block found");
-    expect(r.content[0].text).toContain("- WEAPON");
   });
 
   it("a missing file is still a tool error", async () => {

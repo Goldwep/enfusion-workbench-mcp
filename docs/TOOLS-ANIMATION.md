@@ -4,7 +4,7 @@ Three shipped animation tools plus an unshipped `project_validate scope=anim` sl
 
 ## animation_graph
 
-The omnibus animation tool — `action` field discriminates between three modes. Scoped to **vehicles** (wheeled / tracked / helicopter / boat); character animation lives in `weapon_pose_lint` and the unshipped `project_validate scope=anim`.
+The omnibus animation tool — the `action` field discriminates between six actions: `author`, `inspect`, `setup`, `validate`, `nodes`, `edit`. `author` and `setup` are scoped to **vehicles** (wheeled / tracked / helicopter / boat). `inspect`, `validate`, `nodes` and `edit` work on `.agr` / `.agf` / `.ast` / `.asi` / `.aw` files; character tag checks live in `weapon_pose_lint` and the unshipped `project_validate scope=anim`. This page documents `author`, `inspect` (with its `validate` mode) and `setup`; see the registered tool description for `validate`, `nodes` and `edit`.
 
 ### action: "author"
 
@@ -20,20 +20,20 @@ Generate and write `.agr` and `.ast` scaffold files for a new vehicle. Produces 
   "wheelCount": 4,
   "hasTurret": false,
   "hasSuspensionIK": true,
-  "outputDir": "C:/.../addons/MyMod/Animation/Vehicles/MyTruck"
+  "outputPath": "Animation/Vehicles/MyTruck"
 }
 ```
 
-Validates wheel count is even (2/4/6/8).
+`outputPath` is the destination folder, relative to the project root (the configured project, or `projectPath` when given). Always pass it: the tool does not apply a default when it is omitted. `vehicleName` is required. Validates wheel count is even (2/4/6/8).
 
 ### action: "inspect"
 
-Read and summarize an animation graph file. Sub-action `validate` runs pitfall checks against the file structure.
+Read and summarize an animation graph file (`path` is project-relative, or game-relative with `source: "game"`). Setting `inspectAction: "validate"` runs the 1.x text pitfall report against the file structure; the separate `validate` action returns the JSON validation result.
 
 **Input:**
 
 ```json
-{ "action": "inspect", "file_path": "Animation/Characters/Rifleman.agr", "subAction": "validate" }
+{ "action": "inspect", "path": "Animation/Characters/Rifleman.agr", "inspectAction": "validate" }
 ```
 
 **Sample output (excerpt):**
@@ -96,7 +96,7 @@ Returns a long-form markdown guide rather than file output. Compose with `wb_lau
 | ...                                                                                   |
 ```
 
-Use the output to drive `refactor_remove_unused` if you want a removal script, but most workflows let the human inspect each clip first.
+`refactor_remove_unused` can emit a removal script, but it takes only `source`, `shell` and `limit` and covers every unused resource in the project, not just clips, so most workflows let the human inspect each clip first.
 
 ## weapon_pose_lint
 
@@ -124,24 +124,25 @@ Use the output to drive `refactor_remove_unused` if you want a removal script, b
 **Sample output:**
 
 ```
-## weapon_pose_lint: Rifleman.agr
+## weapon_pose_lint: C:/.../addons/MyMod/Animation/Characters/Rifleman.agr
 
-GlobalTags block: present
+Status: FAILED (1 missing tag(s))
 
-Required tags:
-  ✓ WEAPON   — defined (3 values: rifle, pistol, launcher)
-  ✓ ADS      — defined (2 values: aim, hipfire)
-  ✗ STANCE   — MISSING (expected)
-  ✓ MOVEMENT — defined (4 values: idle, walk, run, sprint)
+### Missing tags (error)
+- STANCE
 
-1 error, 0 warnings.
+### Found tags
+WEAPON, ADS, CROUCH, PRONE, RELOAD, MOVEMENT
+
+### Unknown tags (warning)
+- MOVEMENT (not in expected set; may be project-specific)
 ```
 
 **Known limits:**
 
 - Regex-only — won't catch logical errors (e.g., a `WEAPON` tag with the wrong set of values).
 - Comparison is case-sensitive, matching the engine's behavior.
-- Default expected set: `WEAPON`, `ADS`, `STANCE`, `MOVEMENT`. Override per file.
+- Default expected set: `WEAPON`, `ADS`, `STANCE`, `CROUCH`, `PRONE`, `RELOAD`. Any other tag in the block is reported as an unknown-tag warning. Override per file with `expected_tags`.
 
 ## project_validate scope=anim — NOT YET SHIPPED
 
@@ -155,14 +156,14 @@ When shipped, the rules will lint:
 - **V17** — every character `.conf` referenced animation graph exists and is loadable.
 - **V18** — `GlobalTags` consistency across a faction's character roster.
 
-Until shipped, `weapon_pose_lint` + `animation_graph action=inspect subAction=validate` cover the V14 territory; the other rules require new tooling.
+Until shipped, `weapon_pose_lint` + `animation_graph action=inspect inspectAction=validate` cover the V14 territory; the other rules require new tooling.
 
 ## Workflow: cleaning up animation assets before publish
 
 1. **`animation_find_unused_clips`** — list unused `.anm` files.
 2. (Human review) — confirm which are actually safe to drop.
-3. **`refactor_remove_unused`** with the unused clip GUIDs — emit a removal script.
+3. **`refactor_remove_unused`** — emit a removal script for every unused resource in the project (it takes only `source`, `shell` and `limit`, so it cannot be limited to the clips from step 1).
 4. (Human or external CI) — execute the script.
 5. **`weapon_pose_lint`** on every character `.agr` — pre-publish tag-set gate.
-6. **`animation_graph action=inspect subAction=validate`** on each character + vehicle `.agr` — deeper structural check.
+6. **`animation_graph action=inspect inspectAction=validate`** on each character + vehicle `.agr` — deeper structural check.
 7. (Future: `project_validate scope=anim`) — single-call gate over the whole anim cluster.

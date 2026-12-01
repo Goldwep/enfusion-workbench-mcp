@@ -486,7 +486,12 @@ export function replaceBracedGuid(
 
 // ── Formatter ────────────────────────────────────────────────────────────────
 
-export function formatPlan(plan: ReplaceGuidPlan, mode: "dry-run" | "committed"): string {
+export function formatPlan(
+  plan: ReplaceGuidPlan,
+  mode: "dry-run" | "committed",
+  /** The pre-write copies the commit made (AtomicCommitResult.edits[i].backupPath). */
+  backupPaths: string[] = [],
+): string {
   const lines: string[] = [];
   lines.push(`## refactor_replace_guid: {${plan.oldGuid}} → {${plan.newGuid}}`);
   lines.push("");
@@ -526,10 +531,14 @@ export function formatPlan(plan: ReplaceGuidPlan, mode: "dry-run" | "committed")
   if (mode === "dry-run") {
     lines.push("DRY-RUN. Pass `commit: true` to actually write the changes.");
     lines.push(
-      "Files will be backed up to `<path>.bak` before writing; rollback runs automatically on partial failure.",
+      "Each file gets a pre-write copy (`<path>.bak`, or `<path>.bak.<uuid>` when an older `.bak` exists) before writing; rollback runs automatically on partial failure.",
     );
   } else {
-    lines.push("✅ Committed. `.bak` sidecars left next to each modified file.");
+    lines.push("✅ Committed.");
+    if (backupPaths.length > 0) {
+      lines.push("Pre-write copies:");
+      for (const b of backupPaths) lines.push(`  - ${b}`);
+    }
   }
   return lines.join("\n");
 }
@@ -667,9 +676,14 @@ export function registerRefactorReplaceGuid(
           expectedMtimeMs: f.mtimeMs,
           expectedSize: f.size,
         }));
-        atomicCommit(edits, { force, keepBackup: true });
+        const committed = atomicCommit(edits, { force, keepBackup: true });
         return {
-          content: [{ type: "text" as const, text: formatPlan(plan, "committed") }],
+          content: [
+            {
+              type: "text" as const,
+              text: formatPlan(plan, "committed", committed.edits.map((r) => r.backupPath)),
+            },
+          ],
         };
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);

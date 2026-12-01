@@ -7,12 +7,12 @@ Six surgical refactor primitives built on top of the project-index. All edit on-
 The L5 refactor cluster is the highest-risk surface in the codebase — these tools rewrite files an LLM asked them to rewrite. Five guardrails make the surface safe:
 
 1. **Surgical byte-edits, not file rewrites.** Tools build a minimal `PendingEdit { filePath, newContent }` from a regex-driven `planFileEdit`, then atomically commit. The plan/commit split lets dry-run preview the exact diff without touching disk.
-2. **`.bak` sidecar on every committed file.** `atomicCommit` (`src/refactor/byte-edit.ts:438`) writes each edit's pre-state to `<file>.bak` before the new content lands. Any mid-write failure rolls every file back from its sidecar. The sidecar persists after success so a human can manually revert.
+2. **`.bak` sidecar on every committed file.** `atomicCommit` (`src/refactor/byte-edit.ts`) writes each edit's pre-state to `<file>.bak` before the new content lands. Any mid-write failure rolls every file back from its sidecar. The sidecar persists after success so a human can manually revert.
 3. **Git-clean refuse.** Before committing, every tool checks `git status` on each target file. If the working tree has uncommitted changes to the file, the commit refuses — pass `force: true` to override. Prevents the LLM from compounding edits on top of unreviewed work.
 4. **Dry-run defaults.** Every refactor tool defaults `commit: false`. The tool returns the full diff plan as readable markdown; the human (or another agent in a verification step) decides whether to flip `commit: true`. This is opt-in destructiveness.
 5. **No-op detection.** Empty plans, identical old/new values, and missing targets render as informational responses, NOT errors. Tools fail soft so an LLM doesn't loop on a refactor that's already done.
 
-The `force: true` escape hatch and the `keep_backup` flag are intentionally exposed — the doctrine is "safe by default with explicit overrides", not "never let the LLM do anything risky".
+The `force: true` escape hatch is intentionally exposed — the doctrine is "safe by default with explicit overrides", not "never let the LLM do anything risky".
 
 ## refactor_replace_guid
 
@@ -51,7 +51,7 @@ Pass commit: true to write. .bak sidecars will be left next to each file.
 
 ## refactor_move_resource_path
 
-Rename a resource file on disk and update every `{GUID}<oldPath>` reference across the project. GUID stays; only the path bytes change. Order on commit: ref updates land first (atomically), THEN the file rename — so a failure leaves the file at its original path.
+Rename a resource file on disk and update every `{GUID}<oldPath>` reference across the project. GUID stays; only the path bytes change. The `<file>.meta` sidecar (GUID + import settings) moves with the file and its `Name "{GUID}path"` line is rewritten to the new path. Order on commit: file rename first (a failed rename touches nothing), then the sidecar, THEN the atomic ref updates — a failure rolls the refs back and undoes the sidecar and file renames.
 
 **Input:**
 
@@ -64,9 +64,9 @@ Rename a resource file on disk and update every `{GUID}<oldPath>` reference acro
 }
 ```
 
-**Refuses on:** collision (new path exists), missing source file, out-of-index resource, uncommitted git changes (unless `force: true`).
+**Refuses on:** collision (destination file or destination `.meta` exists), missing source file, no GUID (neither a `.meta` nor an index entry), or uncommitted git changes in the moved file, its `.meta` or any ref file (unless `force: true`).
 
-**Why ref updates first:** if the rename happened before the refs were rewritten, a mid-commit crash would leave the project in a state where refs point at a non-existent path and disaster recovery requires understanding the half-applied state. With refs-first, a crash leaves the project pointing at the new path *intended* — and the file rename is the last thing to fail or succeed atomically.
+**Why the file rename goes first:** a failed rename touches nothing, so the refs are only rewritten once the file is already at its new path. If the ref update then fails, the tool rolls the refs back and undoes the sidecar and file renames. The remaining exposure is a hard crash (power loss, killed process) mid-move: the file and its `.meta` are at the new path while the refs still name the old one. Not verified live: how Workbench treats an offline move on its next open.
 
 ## refactor_rename_project_id
 
@@ -146,7 +146,7 @@ Remove-Item -LiteralPath 'C:\...\addons\MyMod\prefabs\unused_b.et'
 
 ## refactor_merge_duplicate_guids
 
-DIAGNOSE-ONLY. Walks the project root for `.gproj` / `.et` / `.conf` / `.ent` / `.layout` files and groups by extracted root GUID. Surfaces collisions — two or more files claiming the same 16-hex GUID. The recommended fix is `refactor_replace_guid` per duplicate to issue fresh GUIDs.
+DIAGNOSE-ONLY. Walks the project root for each `.gproj` GUID and every `.meta` sidecar's `Name` GUID (entity IDs inside `.et` / `.ent` / `.layout` files are not resource GUIDs and are not scanned) and groups by GUID. Surfaces collisions — two or more files claiming the same 16-hex GUID. The recommended fix is `refactor_replace_guid` per duplicate to issue fresh GUIDs.
 
 **Input:**
 
@@ -157,20 +157,20 @@ DIAGNOSE-ONLY. Walks the project root for `.gproj` / `.et` / `.conf` / `.ent` / 
 **Sample output:**
 
 ```
-refactor_merge_duplicate_guids: MyMod (scanned 412 files)
+## refactor_merge_duplicate_guids (diagnose) — C:/.../addons/MyMod
 
-2 collision groups found:
+Scanned 412 resource files.
+Found 2 GUID collisions.
 
-### {DEADBEEFCAFEBABE} (3 files claim this GUID)
-  - prefabs/military/jeep.et
-  - prefabs/civ/sedan.et         ← likely the duplicate (forked from jeep)
-  - configs/spawn_lookup.conf
+### {DEADBEEFCAFEBABE}
+  - prefabs/military/jeep.et.meta (MetaFileClass)
+  - prefabs/civ/sedan.et.meta (MetaFileClass)
 
-### {1234567890ABCDEF} (2 files)
-  - layouts/menu_main.layout
-  - layouts/menu_main.layout.bak  ← stale backup, not a real collision
+### {1234567890ABCDEF}
+  - MyMod.gproj (GameProject)
+  - MyMod_Fork/MyMod_Fork.gproj (GameProject)
 
-Recommended fix: refactor_replace_guid on each duplicate to issue fresh GUIDs.
+**Fix recommendation:** pick the canonical owner, then run `refactor_replace_guid` on each duplicate to issue a fresh GUID. The crawler will pick up the corrected state on next index.
 ```
 
 **Why diagnose-only:** picking which file keeps the original GUID and which gets a new one is a human decision. The tool surfaces the collision; the human decides the resolution.

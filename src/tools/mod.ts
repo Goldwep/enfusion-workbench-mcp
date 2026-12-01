@@ -2,7 +2,6 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { existsSync, mkdirSync, writeFileSync, readdirSync, statSync, rmSync } from "node:fs";
 import { resolve, join, extname, relative } from "node:path";
-import { spawn } from "node:child_process";
 import type { Config } from "../config.js";
 import { generateGproj } from "../templates/gproj.js";
 import { generateScript } from "../templates/script.js";
@@ -12,13 +11,15 @@ import { assertInsideRoot } from "../utils/path-guard.js";
 import { readTextFileBounded } from "../utils/safe-read.js";
 import type { SearchEngine } from "../index/search-engine.js";
 import { parse, getProperty } from "../formats/enfusion-text.js";
-import { headlessSpawnBlocker } from "../workbench/cli-runner.js";
-import { SCRIPT_AUTHORIZE_ALL, scriptAuthorizeAllEnabled } from "../workbench/client.js";
+import {
+  DEFAULT_BUILD_TIMEOUT_S,
+  executeBuildData,
+  type BuildPlatform,
+} from "./wb-build-data.js";
 
 // ─── build helpers ────────────────────────────────────────────────────────────
 
 const WORKBENCH_DIAG_EXE = "ArmaReforgerWorkbenchSteamDiag.exe";
-const BUILD_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
 function findWorkbenchExe(workbenchPath: string): string | null {
   // Check Workbench subdirectory first (standard Steam layout: "Arma Reforger Tools/Workbench/")
@@ -32,53 +33,20 @@ function findWorkbenchExe(workbenchPath: string): string | null {
   return null;
 }
 
-function runBuild(
-  exePath: string,
-  args: string[],
-  timeoutMs: number,
-): Promise<{ exitCode: number; stdout: string; stderr: string; timedOut: boolean }> {
-  return new Promise((resolve) => {
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-
-    const proc = spawn(exePath, args, {
-      windowsHide: true,
-    });
-
-    const timer = setTimeout(() => {
-      timedOut = true;
-      proc.kill("SIGTERM");
-    }, timeoutMs);
-
-    proc.stdout.on("data", (data) => {
-      stdout += data.toString();
-    });
-
-    proc.stderr.on("data", (data) => {
-      stderr += data.toString();
-    });
-
-    proc.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({
-        exitCode: code ?? 1,
-        stdout,
-        stderr,
-        timedOut,
-      });
-    });
-
-    proc.on("error", (err) => {
-      clearTimeout(timer);
-      resolve({
-        exitCode: 1,
-        stdout,
-        stderr: stderr + `\nProcess error: ${err.message}`,
-        timedOut: false,
-      });
-    });
-  });
+/**
+ * Resolve the .gproj for `mod build` when gprojPath is omitted: the single
+ * .gproj in `<projectPath>/<addonName>/`. Null when there is none or more
+ * than one (the caller then asks for gprojPath).
+ */
+export function detectBuildGproj(projectPath: string, addonName: string): string | null {
+  const dir = join(projectPath, addonName);
+  let files: string[];
+  try {
+    files = readdirSync(dir).filter((f) => extname(f).toLowerCase() === ".gproj");
+  } catch {
+    return null;
+  }
+  return files.length === 1 ? join(dir, files[0]) : null;
 }
 
 // ─── create helpers ───────────────────────────────────────────────────────────
@@ -454,11 +422,13 @@ export function registerMod(
         gprojPath: z
           .string()
           .optional()
-          .describe("(build) Path to .gproj file. Auto-detected if omitted."),
+          .describe(
+            "(build) Path to .gproj file. If omitted, the single .gproj in <configured project path>/<addonName>/ is used.",
+          ),
         filterPath: z
           .string()
           .optional()
-          .describe("(build) Limit build to a single folder or file for faster iteration"),
+          .describe("(build) Not supported: a build with filterPath is refused. Omit it."),
 
         // ── create params ─────────────────────────────────────────────────────
         name: z
@@ -553,100 +523,60 @@ export function registerMod(
           };
         }
 
+        // Audit A102/A103/A140: mod build runs through the one build path
+        // (executeBuildData): runWorkbench with refused switches, process-tree
+        // kill, bounded output and the launch watchdog; NUL/quote checks; an
+        // existing .gproj; success only when out_dir holds a file written this
+        // run. That path has no -filterPath, so refuse it rather than drop it.
+        if (filterPath !== undefined) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: "filterPath is not supported: mod build runs through the wb_build_data build path, which has no -filterPath. Omit filterPath to build the whole addon.",
+              },
+            ],
+            isError: true,
+          };
+        }
+
+        const gprojResolved = gprojPath ?? detectBuildGproj(config.projectPath, addonName);
+        if (!gprojResolved) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `No .gproj found for '${addonName}': expected exactly one .gproj in ${join(config.projectPath, addonName)}. Pass gprojPath.`,
+              },
+            ],
+            isError: true,
+          };
+        }
+
         const buildOutput =
           outputPath || resolve(config.workbenchPath, "addons", addonName, "output");
 
-        const args: string[] = [
-          "-wbModule=ResourceManager",
-          "-buildData",
-          platform ?? "PC",
-          buildOutput,
-          addonName,
-        ];
-
-        if (gprojPath) {
-          args.push("-gproj", gprojPath);
+        const outcome = await executeBuildData(
+          {
+            gproj_path: gprojResolved,
+            out_dir: buildOutput,
+            // PC_WB and HEADLESS are BIKI-listed -buildData platform names
+            // (data/wiki/export.xml, ResourceManager buildData section); the
+            // value is passed through as the positional platform argument.
+            platform: (platform ?? "PC") as BuildPlatform,
+            timeout_seconds: DEFAULT_BUILD_TIMEOUT_S,
+            launcher_nudge: true,
+          },
+          config,
+        );
+        let text = `## Build Result: ${addonName}\n\n${outcome.text}`;
+        if (outcome.isError) {
+          text += `\n\nmod build uses a ${DEFAULT_BUILD_TIMEOUT_S}s timeout; for a longer build call wb_build_data with timeout_seconds, or action:"start" then action:"poll".`;
         }
-
-        if (filterPath) {
-          args.push("-filterPath", filterPath);
-        }
-
-        if (scriptAuthorizeAllEnabled()) {
-          args.push(SCRIPT_AUTHORIZE_ALL);
-        }
-
-        // Plan 5.1: a headless build is a Workbench launch; refuse while a
-        // Workbench is open (single-instance launcher) or another session
-        // holds the lease.
-        const blocker = headlessSpawnBlocker(undefined, config);
-        if (blocker) {
-          return {
-            content: [{ type: "text" as const, text: `Error building mod: ${blocker}` }],
-            isError: true,
-          };
-        }
-
-        try {
-          const startTime = Date.now();
-          const result = await runBuild(exePath, args, BUILD_TIMEOUT_MS);
-          const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-
-          const lines: string[] = [];
-          lines.push(`## Build Result: ${addonName}`);
-          lines.push("");
-
-          if (result.timedOut) {
-            lines.push(`**Status:** TIMEOUT (exceeded ${BUILD_TIMEOUT_MS / 1000}s limit)`);
-            lines.push(
-              "The build process was killed. Try building a smaller scope with filterPath.",
-            );
-          } else if (result.exitCode === 0) {
-            lines.push("**Status:** SUCCESS");
-            lines.push(`**Build time:** ${elapsed}s`);
-            lines.push(`**Output:** ${buildOutput}`);
-          } else {
-            lines.push(`**Status:** FAILED (exit code ${result.exitCode})`);
-            lines.push(`**Build time:** ${elapsed}s`);
-          }
-
-          lines.push("");
-          lines.push(`**Command:** ${WORKBENCH_DIAG_EXE} ${args.join(" ")}`);
-
-          if (result.stdout.trim()) {
-            lines.push("");
-            lines.push("### Output");
-            lines.push("```");
-            const stdoutLines = result.stdout.trim().split("\n");
-            const shown = stdoutLines.slice(-100);
-            if (stdoutLines.length > 100) {
-              lines.push(`... (${stdoutLines.length - 100} lines omitted)`);
-            }
-            lines.push(shown.join("\n"));
-            lines.push("```");
-          }
-
-          if (result.stderr.trim()) {
-            lines.push("");
-            lines.push("### Errors");
-            lines.push("```");
-            const stderrLines = result.stderr.trim().split("\n");
-            const shown = stderrLines.slice(-50);
-            if (stderrLines.length > 50) {
-              lines.push(`... (${stderrLines.length - 50} lines omitted)`);
-            }
-            lines.push(shown.join("\n"));
-            lines.push("```");
-          }
-
-          return { content: [{ type: "text", text: lines.join("\n") }] };
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          return {
-            content: [{ type: "text", text: `Error running build: ${msg}` }],
-            isError: true,
-          };
-        }
+        return {
+          content: [{ type: "text", text }],
+          ...(outcome.isError ? { isError: true as const } : {}),
+        };
       }
 
       // ── create ─────────────────────────────────────────────────────────────
@@ -850,8 +780,8 @@ export function registerMod(
               // Ensure directory exists (prefabs go in type-specific subdirs)
               const prefabDir = join(addonDir, "Prefabs");
               mkdirSync(prefabDir, { recursive: true });
-              // Note: prefab file generation is done via prefab_create tool for full control
-              createdFiles.push(`(Use prefab_create for: ${prefabName})`);
+              // Note: prefab file generation is done via the prefab tool (action=create) for full control
+              createdFiles.push(`(Use prefab action=create for: ${prefabName})`);
             }
 
             // Apply pattern configs

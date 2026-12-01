@@ -235,12 +235,49 @@ function buildDefaultLayer(opts: ConflictScenarioOptions): string {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** Position "x y z" as three finite numbers; validateOptions refuses anything else first. */
 function parsePos(pos: string): [number, number, number] {
-  const parts = pos.trim().split(/\s+/);
-  const x = parseFloat(parts[0] ?? "0");
-  const y = parseFloat(parts[1] ?? "0");
-  const z = parseFloat(parts[2] ?? "0");
-  return [isNaN(x) ? 0 : x, isNaN(y) ? 0 : y, isNaN(z) ? 0 : z];
+  const [x, y, z] = pos.trim().split(/\s+/).map(Number);
+  return [x, y, z];
+}
+
+const IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Refuse caller text that would break the generated files, before any of them is built:
+ * a quoted value cannot hold a quote, a line break or a trailing backslash (the rule of
+ * quote() in src/formats/enfusion-cst.ts), an entity name must be one identifier, and a
+ * position must be three finite numbers.
+ */
+function validateOptions(opts: ConflictScenarioOptions): void {
+  const quotable = (label: string, s: string | undefined): void => {
+    if (s !== undefined && (/["\r\n]/.test(s) || s.endsWith("\\"))) {
+      throw new Error(`${label} cannot hold a double quote, a line break or a trailing backslash`);
+    }
+  };
+  quotable("scenarioName", opts.scenarioName);
+  quotable("worldName", opts.worldName);
+  quotable("description", opts.description);
+  quotable("author", opts.author);
+  quotable("gameModeLabel", opts.gameModeLabel);
+  for (const base of opts.bases) {
+    if (!IDENT_RE.test(base.name)) {
+      throw new Error(
+        `base name "${base.name}" must be one identifier (letters, digits, underscore; no spaces)`,
+      );
+    }
+    for (const zone of base.cahZones ?? []) {
+      if (!IDENT_RE.test(zone)) {
+        throw new Error(
+          `base "${base.name}": CAH zone name "${zone}" must be one identifier (letters, digits, underscore; no spaces)`,
+        );
+      }
+    }
+    const parts = base.position.trim().split(/\s+/);
+    if (parts.length !== 3 || parts.some((p) => !Number.isFinite(Number(p)))) {
+      throw new Error(`base "${base.name}": position must be three numbers "x y z", got "${base.position}"`);
+    }
+  }
 }
 
 function fmtPos(x: number, y: number, z: number): string {
@@ -517,6 +554,7 @@ export function generateConflictScenario(opts: ConflictScenarioOptions): Conflic
   if (opts.bases.length === 0) {
     throw new Error("At least one base is required to generate a Conflict scenario.");
   }
+  validateOptions(opts);
 
   const worldKey = opts.worldName.toLowerCase().replace(/\s+/g, " ").trim();
   const worldRef = WORLD_PARENTS[worldKey] ?? opts.worldName;

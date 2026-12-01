@@ -68,10 +68,11 @@ import {
   type ActionOk,
   type Change,
   type ErrorCode,
+  UNDO_ROUTE,
 } from "../manifest/vocabulary.js";
 import { assertInsideRoot } from "../utils/path-guard.js";
-import { WorkbenchError, type WorkbenchClient } from "../workbench/client.js";
-import { runModule, type ModuleClient } from "./wb-module.js";
+import type { WorkbenchClient } from "../workbench/client.js";
+import { codeOfClientError, runModule, type ModuleClient } from "./wb-module.js";
 
 // ── Contract ──────────────────────────────────────────────────────────────────
 
@@ -190,7 +191,8 @@ export const NOTE_SIZE_MAX = 100;
 const WORLD_ENTITY_CLASS = "GenericWorldEntity";
 const PREFAB = /^\{[0-9A-Fa-f]{16}\}[^"\r\n\\]+\.et$/;
 const WORLD_NAME = /^[A-Za-z0-9_][A-Za-z0-9_ .-]*$/;
-const FS_PREFIX = /^\$[A-Za-z0-9_]*:/;
+/** `$<addon id>:`; an addon id may hold a hyphen, dot or blank (A143). */
+const FS_PREFIX = /^\$([^:\\/]+):/;
 const KNOWN_CODES: ReadonlySet<string> = new Set(Object.keys(ERROR_CODES));
 const OPEN = "open:WorldEditor";
 
@@ -232,25 +234,25 @@ export function truthy(v: unknown): boolean {
   return v === true || v === 1 || v === "1" || v === "true";
 }
 
-/** Maps a client failure to a code (MODAL_OPEN, LOST and WEDGED keep their names). */
+/**
+ * Maps a client failure to a code through the shared wb_module mapping (MODAL_OPEN, LOST and
+ * WEDGED keep their names; a timed-out read is BUSY, an API error HANDLER_ERROR; lease, launch and
+ * protocol failures keep UNREACHABLE with their own next).
+ */
 function clientFailure(action: string, target: string, e: unknown, mutating: boolean): WorldError {
-  const message = e instanceof Error ? e.message : String(e);
-  if (e instanceof WorkbenchError) {
-    if (e.code === "MODAL_OPEN") return fail(action, target, "MODAL_OPEN", message);
-    if (e.code === "WEDGED") return fail(action, target, "WEDGED", message);
-    if (e.code === "LOST") {
-      return fail(
-        action,
-        target,
-        "LOST",
-        message,
-        mutating
-          ? "The call was lost and is never retried; read back with wb_world state first."
-          : undefined,
-      );
-    }
+  const c = codeOfClientError(e);
+  if (c.code === "LOST") {
+    return fail(
+      action,
+      target,
+      "LOST",
+      c.message,
+      mutating
+        ? "The call was lost and is never retried; read back with wb_world state first."
+        : undefined,
+    );
   }
-  return fail(action, target, "UNREACHABLE", message);
+  return fail(action, target, c.code, c.message, c.next);
 }
 
 /** A handler answer that is not ok, as an error (the handler's code and next win), else null. */
@@ -592,11 +594,12 @@ async function runHandlerAction(
       const p = await pollMode(client, str(r.mode), want, deps);
       if (!p.settled) {
         warnings.push(
-          `the mode read back is '${p.mode}' after ${p.reads} state reads${p.error ? ` (${p.error})` : ""}; the switch may still land`,
+          `the mode read back is '${p.mode}' after ${p.reads} state reads${p.error ? ` (${p.error})` : ""}; the switch may still land, so no change is recorded`,
         );
       }
+      // A switch the read-back did not confirm is not a change (changed: null).
       return done(
-        [{ path: "WorldEditor.mode", before, after: p.mode }],
+        p.settled ? [{ path: "WorldEditor.mode", before, after: p.mode }] : null,
         { mode: p.mode, settled: p.settled, stateReads: p.reads, eventSeq: num(r.eventSeq) },
         p.settled ? undefined : "wb_world state to read the mode again",
       );
@@ -606,7 +609,7 @@ async function runHandlerAction(
       return done(
         [{ path: id, before: null, after: "CommentEntity" }],
         { id, undoName: str(r.undoName) },
-        "wb_undo_redo undo reverses it",
+        `${UNDO_ROUTE} reverses it`,
       );
     }
     case "annotate": {
@@ -648,7 +651,7 @@ async function runHandlerAction(
           ...(applied ? { applied } : {}),
           undoName: str(r.undoName),
         },
-        "wb_undo_redo undo reverses it; wb_world comments lists the note",
+        `${UNDO_ROUTE} reverses it; wb_world comments lists the note`,
       );
     }
     default:

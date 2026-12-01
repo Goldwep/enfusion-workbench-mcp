@@ -465,7 +465,7 @@ export function menuRunGate(
       pack.paths.length === 0
         ? "the allow-list holds no path (or its file could not be read); nothing may run"
         : `${normalized} is not on the allow-list; nothing was sent`,
-      "wb_menu list shows allowListed per item",
+      "the allow-list is compiled into EMCP_WB_ActionAllowList.c; wb_menu list (extended toolset) shows allowListed per item",
     );
   }
   const denied = deniedBy(pack, segments);
@@ -498,8 +498,8 @@ export function menuRunGate(
   if (onlyModule && module !== onlyModule) {
     return refuse(
       "MODULE_NOT_SUPPORTED",
-      `the ExecuteAction handler drives the ${onlyModule} only, not ${module}`,
-      "use a World Editor menu item",
+      `the ExecuteAction handler drives the ${onlyModule} only, not ${module}; nothing was sent`,
+      `wb_module action module ${module} menuPath ${JSON.stringify([...segments])} runs it (the same checks)`,
     );
   }
   // The mode is the World Editor's (edit or play), so only a World Editor item checks it: an
@@ -552,7 +552,7 @@ async function doRun(client: MenuClient, args: MenuArgs, deps: MenuDeps): Promis
     return shapeRun(target, normalized, r);
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail("run", target, c.code, c.message);
+    const f = fail("run", target, c.code, c.message, c.next);
     if (c.code === "LOST") {
       f.next = "The call was lost and is never retried; read back the state before any retry.";
     }
@@ -573,7 +573,7 @@ export async function runMenu(
   } catch (e) {
     if (e instanceof VocabularyError) return fail(args.action, targetOf(args), e.code, e.message);
     const c = codeOfClientError(e);
-    return fail(args.action, targetOf(args), c.code, c.message);
+    return fail(args.action, targetOf(args), c.code, c.message, c.next);
   }
 }
 
@@ -587,7 +587,7 @@ export function toToolResult(r: MenuResponse) {
 // ── Registration ──────────────────────────────────────────────────────────────
 
 export const WB_MENU_DESCRIPTION =
-  "Workbench menu items from the census ledger. list and describe page them (read only): path, risk, verified, allowListed, opensDialog. run presses one via ExecuteAction, only if on the allow-list; a dialog or risk item refuses, a mutating one is a dry run unless confirm: true. The module must be open.";
+  "Workbench menu items from the census ledger. list and describe page them (read only): path, risk, verified, allowListed, opensDialog. run presses an allow-listed World Editor item (another module: wb_module action); a dialog or risk item refuses, a mutating one is a dry run unless confirm: true.";
 
 export const WB_MENU_INPUT = {
   action: z.enum(MENU_ACTIONS),

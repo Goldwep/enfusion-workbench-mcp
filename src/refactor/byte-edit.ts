@@ -30,10 +30,11 @@ import {
   mkdirSync,
 } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { dirname, join, relative } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { dirname, isAbsolute, join, relative } from "node:path";
 import { logger } from "../utils/logger.js";
 import { writeFileAtomic } from "../utils/atomic-write.js";
+import { isPathInsideRoot } from "../utils/path-guard.js";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -133,6 +134,7 @@ export interface EditOptions {
 
 export interface EditResult {
   filePath: string;
+  /** This write's pre-write copy: `<path>.bak` on the first backup, else `<path>.bak.<uuid>` (RBE-3 keeps the older `.bak`). */
   backupPath: string;
   bytesWritten: number;
 }
@@ -459,7 +461,7 @@ export function writeWithBackup(
   // RBE-3: never clobber a pre-existing pristine `.bak`. `runBak` holds the
   // pre-this-write content (for undoing THIS write); `pristineBak` is the
   // true original that restoreFromBackup prefers.
-  const { runBak, pristineBak } = createBackup(filePath);
+  const { runBak } = createBackup(filePath);
 
   try {
     // Write-then-rename (Phase 7 write-safety gap 18): a cut-short write never replaces the file.
@@ -487,8 +489,9 @@ export function writeWithBackup(
 
   return {
     filePath,
-    // Report the pristine `.bak` — that's the original a caller restores.
-    backupPath: pristineBak,
+    // A071: report THIS write's pre-write copy. The pristine `.bak` may be
+    // the first-ever original from an older refactor, not what this replaced.
+    backupPath: runBak,
     bytesWritten: Buffer.byteLength(newContent, "utf-8"),
   };
 }
@@ -517,8 +520,47 @@ interface JournalRecord {
     tmp: string;
     bytes_before: number;
     bytes_after: number;
+    /** sha256 (hex) of the staged bytes. Absent in older journals (size check only). */
+    sha_after?: string;
   }[];
   status: "in_progress" | "completed";
+  /** A248: pid of the process that wrote the journal. Absent in older journals. */
+  pid?: number;
+  /** A248: Date.now() when the commit started. Absent in older journals. */
+  started_at?: number;
+}
+
+/**
+ * A248: an in_progress journal written by another live process, or one that
+ * started less than this long ago, may be a commit still in flight in a second
+ * server; recovery leaves it alone.
+ */
+const JOURNAL_IN_FLIGHT_GRACE_MS = 10_000;
+
+/** True when `pid` names a running process (EPERM still means it exists). */
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * A248: why an in_progress journal must be left for its owner, or null when
+ * recovery may act. atomicCommit is synchronous, so a journal carrying this
+ * process's own pid is never in flight while a sweep runs here. Journals
+ * without a pid (older builds) keep the old behaviour.
+ */
+function inFlightReason(record: JournalRecord): string | null {
+  const { pid, started_at } = record;
+  if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0 || pid === process.pid) return null;
+  if (isProcessAlive(pid)) return `its writer (pid ${pid}) is still running`;
+  if (typeof started_at === "number" && Date.now() - started_at < JOURNAL_IN_FLIGHT_GRACE_MS) {
+    return `it started less than ${JOURNAL_IN_FLIGHT_GRACE_MS / 1000}s ago`;
+  }
+  return null;
 }
 
 const JOURNAL_PREFIX = ".atomic-commit.";
@@ -667,8 +709,8 @@ export function atomicCommit(edits: PendingEdit[], options: EditOptions = {}): A
   // Phase 1: back up every file. RBE-3: createBackup preserves a pristine
   // `.bak` from a prior refactor and writes this run's backup to a unique
   // sidecar when one already exists. `runBak` is the pre-commit content
-  // (used for rollback + journal recovery); `pristineBak` is the true
-  // original reported to the caller.
+  // (used for rollback + journal recovery, and reported to the caller);
+  // `pristineBak` is the true original, dropped only when keepBackup is false.
   const backedUp: {
     original: string;
     runBak: string;
@@ -713,9 +755,12 @@ export function atomicCommit(edits: PendingEdit[], options: EditOptions = {}): A
         tmp: `${e.filePath}.tmp.${commitId}`,
         bytes_before: Buffer.byteLength(b.originalContent, "utf-8"),
         bytes_after: Buffer.byteLength(e.newContent, "utf-8"),
+        sha_after: sha256Hex(Buffer.from(e.newContent, "utf-8")),
       };
     }),
     status: "in_progress",
+    pid: process.pid,
+    started_at: Date.now(),
   };
 
   try {
@@ -782,8 +827,8 @@ export function atomicCommit(edits: PendingEdit[], options: EditOptions = {}): A
       renamedCount++;
       result.edits.push({
         filePath: e.filePath,
-        // Report the pristine `.bak` (true original) for the caller.
-        backupPath: backedUp[i].pristineBak,
+        // A071: report this commit's pre-write copy, not an older pristine `.bak`.
+        backupPath: backedUp[i].runBak,
         bytesWritten: Buffer.byteLength(e.newContent, "utf-8"),
       });
     } catch (err) {
@@ -838,11 +883,22 @@ export function atomicCommit(edits: PendingEdit[], options: EditOptions = {}): A
   // "completed" write means a crash here leaves the journal in a state
   // where {@link recoverFromJournal} knows the writes landed — it just
   // needs to clean up the stale journal file.
+  // A072: every rename landed, so the journal only has to go. Try the
+  // `completed` rewrite and the unlink independently; if both fail, recovery
+  // still sees every target holding its staged bytes (and no tmp left) and
+  // rolls forward instead of reverting a commit that succeeded.
   try {
     writeJournal(journalFile, { ...journal, status: "completed" });
-    unlinkSync(journalFile);
   } catch {
-    // Journal cleanup is best-effort. The recovery sweep will catch it.
+    /* the unlink below is what matters */
+  }
+  try {
+    unlinkSync(journalFile);
+  } catch (err) {
+    logger.warn(
+      `[byte-edit] commit landed but journal ${journalFile} could not be removed ` +
+        `(${err instanceof Error ? err.message : String(err)}); the next recovery sweep deletes it without reverting`,
+    );
   }
 
   // Optionally clean up .bak sidecars. Drop both this run's sidecar AND the
@@ -874,8 +930,14 @@ export function atomicCommit(edits: PendingEdit[], options: EditOptions = {}): A
  * the working-directory root to clean up any torn state.
  *
  * Behavior:
- *   - `in_progress` journal → restore each listed target from its `.bak`,
- *     delete any orphaned `.tmp.<uuid>` files, then delete the journal.
+ *   - a journal that is malformed, not named after its id, or names any
+ *     path/bak/tmp outside `rootDir` (or not shaped `<path>.bak[.<uuid>]` /
+ *     `<path>.tmp.<id>`) → refused and reported, nothing touched (A067/A246).
+ *   - `in_progress` journal → if any target matches neither its backup nor
+ *     the staged write, report and leave everything (A072); if every target
+ *     holds the staged write and no tmp is left, the commit completed, so
+ *     just delete the journal; otherwise restore the landed targets from
+ *     their backup, delete any orphaned `.tmp.<id>` files, then the journal.
  *   - `completed` journal   → just delete the journal (a crash between
  *     setting `completed` and unlinking is benign; the writes landed).
  *
@@ -886,8 +948,9 @@ export function atomicCommit(edits: PendingEdit[], options: EditOptions = {}): A
  *   2. `<rootDir>` itself — back-compat for legacy journals dropped beside
  *      the first target (and for callers that pass the journal dir directly).
  * Each journal record lists every target's absolute path/bak/tmp, so a
- * single recovered journal restores all directories the commit touched —
- * the sweep dir only needs to FIND the journal, not contain the targets.
+ * single recovered journal restores all directories the commit touched, as
+ * long as every target sits inside the swept `rootDir` (a journal anchors at
+ * an ancestor of all its targets, so one atomicCommit wrote always does).
  */
 export function recoverFromJournal(rootDir: string): RecoveryResult {
   const result: RecoveryResult = { recovered: 0, errors: [] };
@@ -916,24 +979,116 @@ export function recoverFromJournal(rootDir: string): RecoveryResult {
       // Skip if we already processed this exact journal via another candidate.
       if (seen.has(journalFile)) continue;
       seen.add(journalFile);
-      processJournalFile(journalFile, result);
+      try {
+        processJournalFile(journalFile, name, rootDir, result);
+      } catch (e) {
+        // One bad journal never aborts the sweep (and with it the crawl).
+        result.errors.push(
+          `Failed to process journal ${journalFile}: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
     }
   }
 
   return result;
 }
 
-/** Recover a single journal file in place, mutating `result`. */
-function processJournalFile(journalFile: string, result: RecoveryResult): void {
-  let record: JournalRecord;
+function sha256Hex(buf: Buffer): string {
+  return createHash("sha256").update(buf).digest("hex");
+}
+
+/** atomicCommit writes UUID ids; older journals and tests use short tokens. */
+const JOURNAL_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+
+/**
+ * A067/A246: a journal is a file found in a crawled folder (a third-party
+ * addon can ship one), so it is data, not an instruction. Return why `record`
+ * is not a journal atomicCommit could have written for targets inside
+ * `rootDir`, or null when it is: well-formed, named after its id, every
+ * `path` absolute and inside the swept root, `tmp` exactly `<path>.tmp.<id>`,
+ * `bak` exactly `<path>.bak` or `<path>.bak.<uuid>`, all three inside the
+ * root after symlink/junction resolution.
+ */
+function journalRejection(record: unknown, journalName: string, rootDir: string): string | null {
+  if (typeof record !== "object" || record === null || Array.isArray(record)) {
+    return "not a JSON object";
+  }
+  const r = record as Record<string, unknown>;
+  const id = r.id;
+  if (typeof id !== "string" || !JOURNAL_ID_RE.test(id)) return "missing or malformed id";
+  if (journalName !== `${JOURNAL_PREFIX}${id}${JOURNAL_SUFFIX}`) return "file name does not match its id";
+  if (r.status !== "in_progress" && r.status !== "completed") return "unknown status";
+  if (!Array.isArray(r.targets) || r.targets.length === 0) return "no targets";
+  for (const t of r.targets as unknown[]) {
+    if (typeof t !== "object" || t === null) return "malformed target";
+    const { path, bak, tmp, bytes_after, sha_after } = t as Record<string, unknown>;
+    if (typeof path !== "string" || typeof bak !== "string" || typeof tmp !== "string") {
+      return "malformed target";
+    }
+    if (typeof bytes_after !== "number") return `target ${path}: bytes_after is not a number`;
+    if (sha_after !== undefined && (typeof sha_after !== "string" || !/^[0-9a-f]{64}$/.test(sha_after))) {
+      return `target ${path}: malformed sha_after`;
+    }
+    if (!isAbsolute(path)) return `target ${path}: path is not absolute`;
+    if (tmp !== `${path}.tmp.${id}`) return `target ${path}: tmp is not <path>.tmp.<id>`;
+    const bakSuffix = bak.startsWith(`${path}.bak`) ? bak.slice(path.length + ".bak".length) : null;
+    if (bakSuffix === null || !(bakSuffix === "" || /^\.[0-9a-f-]{36}$/i.test(bakSuffix))) {
+      return `target ${path}: bak is not <path>.bak or <path>.bak.<uuid>`;
+    }
+    for (const p of [path, bak, tmp]) {
+      if (!isPathInsideRoot(p, rootDir)) return `${p} is outside the swept root ${rootDir}`;
+    }
+  }
+  return null;
+}
+
+type JournalTarget = JournalRecord["targets"][number];
+
+/**
+ * A072: where an in_progress target stands. `original` = still the backup's
+ * bytes; `landed` = holds exactly the staged bytes (sha256, or the size for
+ * an older journal without one); `diverged` = neither, or missing: someone
+ * wrote the file after the commit, so reverting it would destroy that work.
+ */
+function classifyTarget(t: JournalTarget): "original" | "landed" | "diverged" {
+  let cur: Buffer;
   try {
-    record = JSON.parse(readFileSync(journalFile, "utf-8")) as JournalRecord;
+    cur = readFileSync(t.path);
+  } catch {
+    return "diverged";
+  }
+  try {
+    if (existsSync(t.bak) && cur.equals(readFileSync(t.bak))) return "original";
+  } catch {
+    /* unreadable backup: fall through to the staged-bytes check */
+  }
+  const landed = t.sha_after !== undefined ? sha256Hex(cur) === t.sha_after : cur.length === t.bytes_after;
+  return landed ? "landed" : "diverged";
+}
+
+/** Recover a single journal file in place, mutating `result`. */
+function processJournalFile(
+  journalFile: string,
+  journalName: string,
+  rootDir: string,
+  result: RecoveryResult,
+): void {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(journalFile, "utf-8"));
   } catch (e) {
     result.errors.push(
       `Failed to parse journal ${journalFile}: ${e instanceof Error ? e.message : String(e)}`,
     );
     return;
   }
+
+  const rejection = journalRejection(parsed, journalName, rootDir);
+  if (rejection !== null) {
+    result.errors.push(`Refused journal ${journalFile} (left in place, nothing touched): ${rejection}`);
+    return;
+  }
+  const record = parsed as JournalRecord;
 
   if (record.status === "completed") {
     // Writes landed before the crash — just clean up the orphan journal.
@@ -948,11 +1103,46 @@ function processJournalFile(journalFile: string, result: RecoveryResult): void {
     return;
   }
 
-  // status === "in_progress": revert each target from its .bak.
-  let recoveryFailures = 0;
-  for (const t of record.targets) {
+  // status === "in_progress". A248: another process's commit may still be in
+  // flight; leave its journal for that process.
+  const inFlight = inFlightReason(record);
+  if (inFlight !== null) {
+    result.errors.push(`Journal ${journalFile} left in place, nothing reverted: ${inFlight}`);
+    return;
+  }
+
+  // A072: look before reverting anything.
+  const states = record.targets.map((t) => classifyTarget(t));
+  const diverged = record.targets.filter((_, i) => states[i] === "diverged");
+  if (diverged.length > 0) {
+    result.errors.push(
+      `Journal ${journalFile} left in place, nothing reverted: ` +
+        diverged.map((t) => t.path).join(", ") +
+        ` changed since the commit (matches neither its backup nor the staged write)`,
+    );
+    return;
+  }
+  // Every rename landed and no stage file is left: the commit completed and
+  // only the journal close failed. Roll forward (drop the journal).
+  if (states.every((s) => s === "landed") && record.targets.every((t) => !existsSync(t.tmp))) {
     try {
-      if (existsSync(t.bak)) {
+      unlinkSync(journalFile);
+      result.recovered += 1;
+    } catch (e) {
+      result.errors.push(
+        `Failed to delete journal ${journalFile}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+    return;
+  }
+
+  // Torn commit: revert the targets that landed from this commit's backup.
+  let recoveryFailures = 0;
+  for (let i = 0; i < record.targets.length; i++) {
+    const t = record.targets[i];
+    try {
+      if (states[i] === "landed") {
+        if (!existsSync(t.bak)) throw new Error(`backup ${t.bak} is missing`);
         copyFileSync(t.bak, t.path);
       }
       // Drop any orphan tmp file.

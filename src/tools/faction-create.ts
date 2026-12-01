@@ -29,6 +29,7 @@ import type { EnfusionNode } from "../formats/enfusion-text.js";
 import { buildFactionNode, renderFactionText } from "../templates/faction.js";
 import { isGitClean } from "../refactor/byte-edit.js";
 import { assertInsideRoot } from "../utils/path-guard.js";
+import { backUp } from "../utils/backup.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -306,8 +307,16 @@ export function registerFactionCreate(server: McpServer, config: Config): void {
         mkdirSync(dirname(targetPath), { recursive: true });
         // force replaces through write-then-rename; otherwise a new file only, flag wx
         // (write-safety gap 20).
-        if (force) writeFileAtomic(targetPath, content);
-        else writeFileSync(targetPath, content, { encoding: "utf-8", flag: "wx" });
+        let backup: string | undefined;
+        if (force) {
+          // A077: the file replaced is kept as its first free numbered backup, as the other offline writers.
+          if (existsSync(targetPath)) {
+            backup = backUp(targetPath, (m) => {
+              throw new Error(`${m}; nothing was written`);
+            });
+          }
+          writeFileAtomic(targetPath, content);
+        } else writeFileSync(targetPath, content, { encoding: "utf-8", flag: "wx" });
 
         return {
           content: [
@@ -315,6 +324,7 @@ export function registerFactionCreate(server: McpServer, config: Config): void {
               type: "text" as const,
               text:
                 `**Faction config created**: ${targetPath}\n\n` +
+                (backup ? `The replaced file is kept as ${backup}.\n\n` : "") +
                 "```\n" +
                 content +
                 "\n```\n\n" +

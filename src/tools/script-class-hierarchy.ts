@@ -74,7 +74,10 @@ interface HierarchyNode {
   className: string;
   records: ClassRecord[];
   parent: HierarchyNode | null;
+  /** Set on the head (start-class) node, which is what the formatter reads (audit A098). */
   cycleDetected: boolean;
+  /** The walk stopped at max_depth with a further base class still to visit (head node only). */
+  truncated?: boolean;
 }
 
 export function buildHierarchy(
@@ -91,7 +94,8 @@ export function buildHierarchy(
   let tail: HierarchyNode | null = null;
   while (current !== null && depth < maxDepth) {
     if (visited.has(current)) {
-      if (tail) tail.cycleDetected = true;
+      if (head) head.cycleDetected = true;
+      current = null;
       break;
     }
     visited.add(current);
@@ -110,6 +114,7 @@ export function buildHierarchy(
     current = defRecord?.baseClass ?? null;
     depth += 1;
   }
+  if (head && current !== null) head.truncated = true;
   return head ?? {
     className: startClass,
     records: [],
@@ -166,6 +171,12 @@ export function formatHierarchy(input: {
   if (root.cycleDetected) {
     lines.push("");
     lines.push("⚠ CYCLE DETECTED in inheritance chain (broken data).");
+  }
+  if (root.truncated) {
+    lines.push("");
+    lines.push(
+      `⚠ Stopped at max_depth after ${chain.length} classes: ${chain[0].className} has a further base class, so it is not the topmost ancestor. Raise max_depth to see more.`,
+    );
   }
   const issueLines = formatParseIssues(parseIssues);
   if (issueLines.length > 0) {

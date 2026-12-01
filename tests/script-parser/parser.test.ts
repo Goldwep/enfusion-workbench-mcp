@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseScript } from "../../src/script-parser/parser.ts";
+import { parseScript } from "../../src/script-parser/parser.js";
 
 describe("parseScript", () => {
   it("extracts a basic class", () => {

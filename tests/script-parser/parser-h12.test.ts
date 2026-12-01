@@ -4,7 +4,7 @@
  * blocks must never surface as phantom fields.
  */
 import { describe, it, expect } from "vitest";
-import { parseScript } from "../../src/script-parser/parser.ts";
+import { parseScript } from "../../src/script-parser/parser.js";
 
 const MODIFIER_WORDS = [
   "static", "const", "protected", "private", "override", "proto", "native", "external",

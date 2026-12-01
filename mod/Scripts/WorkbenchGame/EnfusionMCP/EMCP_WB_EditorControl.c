@@ -74,6 +74,14 @@ class EMCP_WB_EditorControl : NetApiHandler
 				resp.message = "WorldEditorAPI not available: no world is open";
 				return resp;
 			}
+			// A non-null API can hold no world after a failed load (EMCP_WB_Common.NoWorldReason).
+			string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
+			if (noWorld != "")
+			{
+				resp.status = "error";
+				resp.message = "NO_WORLD: " + noWorld + "; nothing was changed - open a world (wb_module setResource)";
+				return resp;
+			}
 			if (api.IsGameMode())
 			{
 				resp.status = "error";
@@ -157,13 +165,23 @@ class EMCP_WB_EditorControl : NetApiHandler
 			}
 			else
 			{
+				// The guard of EMCP_WB_Module setResource: a relative resource path only, never an
+				// absolute, $prefix, '.' or '..' path (A145).
+				string clean = "";
+				string why = "";
+				if (!EMCP_WB_Guard.CleanRelative(req.path, clean, why))
+				{
+					resp.status = "error";
+					resp.message = "INVALID_ARGUMENT: " + why + "; nothing was opened - pass a relative resource path, no drive, prefix, '.' or '..'";
+					return resp;
+				}
 				// Only the module that owns the file type is asked: the World Editor takes a .ent or
 				// a .et and nothing else (a .conf raised a modal, W2 run 2).
-				string openedIn = EMCP_WB_OpenResource.OpenInOwningModule(req.path);
+				string openedIn = EMCP_WB_OpenResource.OpenInOwningModule(clean);
 				if (openedIn != "")
 				{
 					resp.status = "ok";
-					resp.message = "Opened resource: " + req.path;
+					resp.message = "Opened resource: " + clean;
 					if (openedIn != "WorldEditor")
 						resp.message = resp.message + " (through " + openedIn + ")";
 				}

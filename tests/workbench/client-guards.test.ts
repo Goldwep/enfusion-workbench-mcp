@@ -153,6 +153,17 @@ function otherLease(heartbeatAt: number, wbPid: number | null = null): Workbench
   };
 }
 
+/**
+ * A client on a refused port that sees no running Workbench, so a launch
+ * reaches the exe lookup instead of consulting this machine's real tasklist
+ * (which would refuse as "already running" while a Workbench is open, A003).
+ */
+async function offlineClient(config: Config): Promise<WorkbenchClient> {
+  const client = new WorkbenchClient("127.0.0.1", await closedPort(), config);
+  client.workbenchPids = () => [];
+  return client;
+}
+
 async function codeOf(p: Promise<unknown>): Promise<string> {
   try {
     await p;
@@ -204,7 +215,7 @@ describe("WorkbenchClient guards", () => {
       const gproj = makeAddon(sb.addons, "ModA");
       makeAddon(sb.addons, "AaaFirstAlphabetically");
       sb.config.defaultMod = "ModA";
-      const client = new WorkbenchClient("127.0.0.1", await closedPort(), sb.config);
+      const client = await offlineClient(sb.config);
 
       const err = await client.call("EMCP_WB_GetState").catch((e: unknown) => e);
       // No executable under the absent tools dir: the launch fails before any spawn.
@@ -246,7 +257,7 @@ describe("WorkbenchClient guards", () => {
       const gproj = makeAddon(sb.addons, "ModA");
       mkdirSync(resolve(sb.markerPath, ".."), { recursive: true });
       writeFileSync(sb.markerPath, "");
-      const client = new WorkbenchClient("127.0.0.1", await closedPort(), sb.config);
+      const client = await offlineClient(sb.config);
 
       const err = await client.ensureRunning(gproj).catch((e: unknown) => e);
       expect((err as WorkbenchError).code).toBe("LAUNCH_FAILED");
@@ -535,7 +546,7 @@ describe("WorkbenchClient guards", () => {
       sb = makeSandbox();
       const userDir = join(sb.addons, "EnfusionMCP");
       makeUserEnfusionMcpAddon(userDir);
-      const client = new WorkbenchClient("127.0.0.1", await closedPort(), sb.config);
+      const client = await offlineClient(sb.config);
 
       const err = await client.ensureRunning(join(userDir, "EnfusionMCP.gproj")).catch((e) => e);
       // No executable in the sandbox: the launch stops after install + cleanup.
@@ -552,7 +563,7 @@ describe("WorkbenchClient guards", () => {
       mkdirSync(handlerDir(userDir), { recursive: true });
       writeFileSync(join(handlerDir(userDir), "EMCP_WB_Ping.c"), "// left by an earlier session");
       const gproj = makeAddon(sb.addons, "ModA");
-      const client = new WorkbenchClient("127.0.0.1", await closedPort(), sb.config);
+      const client = await offlineClient(sb.config);
 
       await client.ensureRunning(gproj).catch(() => undefined);
       expect(existsSync(join(userDir, "Scripts", "Game", "MyThing.c"))).toBe(true);
@@ -562,7 +573,7 @@ describe("WorkbenchClient guards", () => {
       sb = makeSandbox();
       const dir = join(sb.addons, "EnfusionMCP");
       makeLegacyStandalone(dir);
-      const client = new WorkbenchClient("127.0.0.1", await closedPort(), sb.config);
+      const client = await offlineClient(sb.config);
 
       await client.ensureRunning(join(dir, "EnfusionMCP.gproj")).catch(() => undefined);
       expect(existsSync(join(dir, "EnfusionMCP.gproj"))).toBe(true);
@@ -573,7 +584,7 @@ describe("WorkbenchClient guards", () => {
       const dir = join(sb.addons, "EnfusionMCP");
       makeLegacyStandalone(dir);
       const gproj = makeAddon(sb.addons, "ModA");
-      const client = new WorkbenchClient("127.0.0.1", await closedPort(), sb.config);
+      const client = await offlineClient(sb.config);
 
       await client.ensureRunning(gproj).catch(() => undefined);
       expect(existsSync(dir)).toBe(false);
@@ -586,7 +597,7 @@ describe("WorkbenchClient guards", () => {
       makeLegacyStandalone(dir);
       writeFileSync(join(dir, "notes.txt"), "mine");
       const gproj = makeAddon(sb.addons, "ModA");
-      const client = new WorkbenchClient("127.0.0.1", await closedPort(), sb.config);
+      const client = await offlineClient(sb.config);
 
       await client.ensureRunning(gproj).catch(() => undefined);
       expect(existsSync(join(dir, "notes.txt"))).toBe(true);

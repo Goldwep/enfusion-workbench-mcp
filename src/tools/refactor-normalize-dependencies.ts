@@ -181,8 +181,10 @@ export function formatPlan(input: {
   after: DepEntry[];
   changed: boolean;
   mode: "dry-run" | "committed";
+  /** The pre-write copy this commit made (EditResult.backupPath). */
+  backupPath?: string;
 }): string {
-  const { gprojPath, before, after, changed, mode } = input;
+  const { gprojPath, before, after, changed, mode, backupPath } = input;
   const lines: string[] = [];
   lines.push(`## refactor_normalize_dependencies: ${basename(gprojPath)}`);
   lines.push("");
@@ -212,7 +214,7 @@ export function formatPlan(input: {
   if (mode === "dry-run") {
     lines.push("DRY-RUN. Pass `commit: true` to write the normalized block.");
   } else {
-    lines.push("✅ Committed. `.bak` sidecar created.");
+    lines.push(`✅ Committed.${backupPath ? ` Pre-write copy: \`${backupPath}\`.` : ""}`);
   }
   return lines.join("\n");
 }
@@ -320,7 +322,7 @@ export function registerRefactorNormalizeDependencies(
         const newContent = content.slice(0, m.start) + newBlock + content.slice(m.end);
 
         const edit: PendingEdit = { filePath: fullPath, newContent };
-        atomicCommit([edit], { force, keepBackup: true });
+        const committed = atomicCommit([edit], { force, keepBackup: true });
 
         return {
           content: [
@@ -332,6 +334,7 @@ export function registerRefactorNormalizeDependencies(
                 after: sorted,
                 changed,
                 mode: "committed",
+                backupPath: committed.edits[0]?.backupPath,
               }),
             },
           ],

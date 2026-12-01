@@ -1,9 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import type { Config } from "../config.js";
 import { parse, type EnfusionNode } from "../formats/enfusion-text.js";
+import { childAddons, resolveAddonRoot } from "../utils/addon-root.js";
+import { findGproj } from "../utils/game-paths.js";
 
 export function registerWorkshopInfo(server: McpServer, config: Config): void {
   server.registerTool(
@@ -23,7 +25,7 @@ export function registerWorkshopInfo(server: McpServer, config: Config): void {
           .string()
           .optional()
           .describe(
-            "Mod/addon name to look up. Used to find the .gproj if projectPath points to the addons directory.",
+            "Addon folder name or .gproj ID to look up when projectPath points to the addons directory. Default: ENFUSION_DEFAULT_MOD (when projectPath is omitted), else the only addon there.",
           ),
       },
     },
@@ -41,24 +43,23 @@ export function registerWorkshopInfo(server: McpServer, config: Config): void {
             isError: true,
           };
         }
-        let gprojPath: string | null = null;
+        // The addon: basePath itself when it holds a .gproj, else the child folder named by modName
+        // (folder name or .gproj ID; the configured default mod when projectPath is not given),
+        // else the only child addon. Several with no name are listed, never guessed.
+        const addon = resolveAddonRoot(
+          { projectPath: basePath, defaultMod: projectPath ? undefined : config.defaultMod },
+          { modName },
+        );
+        const gprojPath = addon.ok ? findGproj(addon.root) : null;
 
-        if (modName) {
-          gprojPath = resolve(basePath, modName, `${modName}.gproj`);
-        } else {
-          const candidates = findGprojFiles(basePath);
-          gprojPath = candidates[0] || null;
-        }
-
-        if (!gprojPath || !existsSync(gprojPath)) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: `No .gproj found. ${gprojPath ? `Checked: ${gprojPath}` : "Provide projectPath or modName."}`,
-              },
-            ],
-          };
+        if (!gprojPath) {
+          const several = !modName && addon.ok === false ? childAddons(basePath) : [];
+          const text =
+            several.length > 1
+              ? `No .gproj chosen: ${several.length} addons under ${basePath}; pass modName (folder name or .gproj ID), or set ENFUSION_DEFAULT_MOD:\n` +
+                several.map((d) => `- ${basename(d)}`).join("\n")
+              : `No .gproj found: ${addon.ok ? `no .gproj in ${addon.root}` : addon.message}. Provide projectPath or modName.`;
+          return { content: [{ type: "text", text }] };
         }
 
         const raw = readFileSync(gprojPath, "utf-8");
@@ -110,13 +111,13 @@ export function registerWorkshopInfo(server: McpServer, config: Config): void {
         }
 
         lines.push("\n### Publishing");
+        // Menu, dialog and field names from the 1.9 Workbench census (data/kb/census/modules/ResourceManager.md).
         lines.push(
-          "To publish this mod to the Steam Workshop:\n" +
+          "To publish this mod to the Arma Reforger Workshop:\n" +
             "1. Open the mod in Workbench (wb_launch with the .gproj path)\n" +
-            "2. Go to **File > Addon Publishing**\n" +
-            "3. Fill in the Workshop details (description, tags, preview image)\n" +
-            "4. Click **Publish**\n\n" +
-            "Note: First-time publishing requires Steam Workshop agreement acceptance.",
+            "2. In the Resource Manager, choose **File > Publish to Workshop** (or **Workbench > Publish Project**)\n" +
+            "3. Fill in the **Publish Project** dialog (Summary, Description, Tags, Preview Image, Version, Visibility)\n" +
+            "4. Click **Publish**",
         );
 
         return { content: [{ type: "text", text: lines.join("\n") }] };
@@ -129,29 +130,6 @@ export function registerWorkshopInfo(server: McpServer, config: Config): void {
       }
     },
   );
-}
-
-function findGprojFiles(dirPath: string): string[] {
-  try {
-    const entries = readdirSync(dirPath, { withFileTypes: true });
-    const results: string[] = [];
-    for (const entry of entries) {
-      if (!entry.isDirectory()) {
-        if (entry.name.endsWith(".gproj")) {
-          results.push(join(dirPath, entry.name));
-        }
-      } else {
-        // Check for the conventional <addonName>/<addonName>.gproj layout one level deep.
-        const nested = join(dirPath, entry.name, `${entry.name}.gproj`);
-        if (existsSync(nested)) {
-          results.push(nested);
-        }
-      }
-    }
-    return results;
-  } catch {
-    return [];
-  }
 }
 
 function getProperty(node: EnfusionNode, key: string): string {

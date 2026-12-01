@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import { resolve, dirname, join } from "node:path";
+import { resolve, dirname, join, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { logger } from "./utils/logger.js";
@@ -81,11 +81,61 @@ const DEFAULTS: Config = {
   // workshopPath + gameLogsPath intentionally undefined — derived after env loading.
 };
 
+/** Config keys a file may set, by value type. Anything else is ignored with a warning. */
+const STRING_KEYS = new Set<keyof Config>([
+  "workbenchPath",
+  "projectPath",
+  "gamePath",
+  "extractedPath",
+  "dataDir",
+  "patternsDir",
+  "workbenchHost",
+  "defaultMod",
+  "projectIndexPath",
+  "workshopPath",
+  "corePath",
+  "logsPath",
+  "gameLogsPath",
+  "leasePath",
+  "noAutolaunchPath",
+]);
+
+/** Path keys a config file may give relative to its own directory. */
+const RELATIVE_TO_FILE_KEYS = ["dataDir", "patternsDir", "projectPath"] as const;
+
+/**
+ * Keep only the well-typed keys of a parsed config file: string paths as
+ * non-empty strings, `workbenchPort` as an integer in 1-65535 (the range the
+ * env path accepts). A file that is not a JSON object, or a key with the
+ * wrong type, is warned about with the file name and skipped, so a hand
+ * edit cannot crash startup with an unrelated TypeError.
+ */
+function validateConfigFile(path: string, parsed: unknown): Partial<Config> {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    logger.warn(`Ignoring config file ${path}: expected a JSON object`);
+    return {};
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(parsed)) {
+    if (v === undefined) continue;
+    if (STRING_KEYS.has(k as keyof Config)) {
+      if (typeof v === "string" && v.length > 0) out[k] = v;
+      else logger.warn(`Ignoring "${k}" in ${path}: expected a non-empty string`);
+    } else if (k === "workbenchPort") {
+      if (typeof v === "number" && Number.isInteger(v) && v > 0 && v < 65536) out[k] = v;
+      else logger.warn(`Ignoring "${k}" in ${path}: expected an integer port 1-65535`);
+    } else {
+      logger.warn(`Ignoring unknown key "${k}" in ${path}`);
+    }
+  }
+  return out as Partial<Config>;
+}
+
 function loadJsonFile(path: string): Partial<Config> {
   try {
     if (!existsSync(path)) return {};
     const raw = readFileSync(path, "utf-8");
-    return JSON.parse(raw) as Partial<Config>;
+    return validateConfigFile(path, JSON.parse(raw));
   } catch (e) {
     // Distinguish read errors from parse errors so users can fix malformed JSON
     const detail = e instanceof SyntaxError ? `invalid JSON: ${e.message}` : String(e);
@@ -113,6 +163,12 @@ export function loadConfig(sources: ConfigSources = {}): Config {
   const explicit = new Set<keyof Config>();
   const applyFile = (path: string): void => {
     const fromFile = loadJsonFile(path);
+    // A relative path in a file means relative to that file, not to whatever
+    // directory the MCP client started the server in (A131/A161).
+    for (const k of RELATIVE_TO_FILE_KEYS) {
+      const v = fromFile[k];
+      if (typeof v === "string" && !isAbsolute(v)) fromFile[k] = resolve(dirname(path), v);
+    }
     for (const k of Object.keys(fromFile) as (keyof Config)[]) {
       if (fromFile[k] !== undefined) explicit.add(k);
     }

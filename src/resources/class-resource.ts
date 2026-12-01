@@ -2,18 +2,29 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SearchEngine } from "../index/search-engine.js";
 
+/** Most class names the resource list returns. */
+const CLASS_LIST_LIMIT = 100;
+
 export function registerClassResource(server: McpServer, searchEngine: SearchEngine): void {
   server.registerResource(
     "class-info",
     new ResourceTemplate("enfusion://class/{className}", {
       list: async () => {
         const names = searchEngine.getAllClassNames();
-        // Return first 100 alphabetically to avoid overwhelming the list
+        // Return first 100 alphabetically to avoid overwhelming the list. The
+        // SDK neither passes a cursor to this callback nor returns nextCursor,
+        // so a truncated list says so on each entry instead.
         const sorted = [...names].sort();
+        const truncated = sorted.length > CLASS_LIST_LIMIT;
+        const description = truncated
+          ? `This list shows the first ${CLASS_LIST_LIMIT} of ${sorted.length} indexed classes alphabetically. ` +
+            "Read enfusion://class/<ClassName> for any other indexed class (find names with api_search)."
+          : undefined;
         return {
-          resources: sorted.slice(0, 100).map((name) => ({
+          resources: sorted.slice(0, CLASS_LIST_LIMIT).map((name) => ({
             uri: `enfusion://class/${name}`,
             name,
+            ...(description !== undefined ? { description } : {}),
           })),
         };
       },

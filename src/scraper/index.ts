@@ -199,7 +199,7 @@ export async function scrape(options: ScrapeOptions): Promise<void> {
   logger.info(`Starting scrape (source: ${options.source})`);
 
   if (options.source === "remote") {
-    logger.error("Remote scraping not yet implemented in Phase 0. Use --source local.");
+    logger.error("Remote scraping is not implemented. Use --source local (npm run scrape).");
     process.exit(1);
   }
 

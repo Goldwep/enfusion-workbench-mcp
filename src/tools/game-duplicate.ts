@@ -1,13 +1,16 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 import type { Config } from "../config.js";
 import { PakVirtualFS } from "../pak/vfs.js";
-import { readTextFileBounded } from "../utils/safe-read.js";
+import { MAX_TEXT_FILE_BYTES } from "../utils/safe-read.js";
 import type { WorkbenchClient } from "../workbench/client.js";
 import { validateProjectPath } from "../utils/safe-path.js";
-import { resolveGameDataPath, findLooseFile, resolveAddonDir } from "../utils/game-paths.js";
+import { assertInsideRoot } from "../utils/path-guard.js";
+import { resolveAddonRoot } from "../utils/addon-root.js";
+import { resolveGameDataPath, findLooseFile } from "../utils/game-paths.js";
+import { parseCst, type CstObject } from "../formats/enfusion-cst.js";
 import { generateGuid } from "../formats/guid.js";
 import { registerProjectFile } from "./wb-resources.js";
 import {
@@ -41,6 +44,40 @@ export function duplicatePathError(bareSource: string, destPath: string): string
   return null;
 }
 
+export type SourceEncoding = "utf8" | "utf16le" | "latin1";
+
+/**
+ * A source's text and the encoding to write the copy back in, detected as parseCstBytes does:
+ * UTF-16LE with a BOM, UTF-8 when the bytes round-trip, else latin-1 (every byte kept).
+ */
+export function decodeSource(buf: Buffer): { text: string; encoding: SourceEncoding } {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe && buf.length % 2 === 0) {
+    return { text: buf.toString("utf16le"), encoding: "utf16le" };
+  }
+  const u = buf.toString("utf8");
+  if (Buffer.from(u, "utf8").equals(buf)) return { text: u, encoding: "utf8" };
+  return { text: buf.toString("latin1"), encoding: "latin1" };
+}
+
+/**
+ * The copy's bytes in the source's encoding. Throws when the edited text cannot be written
+ * without loss: a character outside latin-1 in a latin-1 copy, or a U+FFFD the source did not
+ * hold (an injected ancestor fragment that was itself decoded with loss).
+ */
+export function encodeDuplicate(text: string, encoding: SourceEncoding, sourceText: string): Buffer {
+  if (text.includes("�") && !sourceText.includes("�")) {
+    throw new Error(
+      "an inherited component holds bytes that are not valid UTF-8 (read as U+FFFD); the copy would not keep them",
+    );
+  }
+  if (encoding === "latin1" && /[^\u0000-ÿ]/.test(text)) {
+    throw new Error(
+      "the source is latin-1 and an inherited component holds text outside latin-1; the copy would not keep it",
+    );
+  }
+  return Buffer.from(text, encoding);
+}
+
 export interface DuplicateTransformOptions {
   /** The ancestry chain, oldest ancestor first and the source itself last (walkChain). */
   levels?: readonly AncestorLevel[];
@@ -56,6 +93,69 @@ export interface DuplicateTransformResult {
   injected: string[];
   /** True when the chain had more than one level, so injection and flatten were considered. */
   ancestryApplied: boolean;
+  /**
+   * With `flatten`: the ancestor data the standalone copy could not carry (see flattenLoss). When
+   * non-empty the parent reference is kept and the caller must not write the copy as flattened.
+   */
+  flattenLoss: string[];
+}
+
+/** The single entity object of a prefab text, or null when it holds none or several. */
+function entityObject(text: string): CstObject | null {
+  const base = parseCst(text).base;
+  return base.kind === "object" ? base : null;
+}
+
+/**
+ * What a flattened copy would drop: flatten keeps the source's text and injects only the
+ * top-level components ancestors declare and the source does not. So it cannot carry
+ *   - an entity-level property or block (child entities included) of an ancestor that the source
+ *     does not set itself, and
+ *   - a component declared at more than one level: a child's declaration is an override holding
+ *     only the changed properties, and the rest it inherits by GUID would be lost with the parent.
+ * Empty when the chain has one level.
+ */
+export function flattenLoss(sourceText: string, levels: readonly AncestorLevel[]): string[] {
+  if (levels.length < 2) return [];
+  const loss: string[] = [];
+  const leaf = entityObject(sourceText);
+  const leafScalars = new Set(
+    (leaf?.children ?? []).flatMap((c) => (c.kind === "scalar" ? [c.key] : [])),
+  );
+  const declaredAt = new Map<string, { typeName: string; at: string[] }>();
+  levels.forEach((level, i) => {
+    const text = i === levels.length - 1 ? sourceText : level.rawContent;
+    for (const [guid, comp] of parseTopLevelComponents(text)) {
+      const d = declaredAt.get(guid) ?? { typeName: comp.typeName, at: [] };
+      d.at.push(`[${level.depth}] ${level.path}`);
+      declaredAt.set(guid, d);
+    }
+    if (i === levels.length - 1) return;
+    const where = `[${level.depth}] ${level.path}`;
+    const obj = entityObject(level.rawContent);
+    if (!obj) {
+      loss.push(`${where} could not be read as one entity`);
+      return;
+    }
+    for (const c of obj.children) {
+      if (c.kind === "scalar") {
+        if (c.key !== "ID" && !leafScalars.has(c.key)) loss.push(`property ${c.key} of ${where}`);
+      } else if (c.kind === "object") {
+        if (c.key !== "components")
+          loss.push(c.key ? `block ${c.key} of ${where}` : `child entities of ${where}`);
+      } else {
+        loss.push(`an unnamed entry of ${where}`);
+      }
+    }
+  });
+  for (const [guid, d] of declaredAt) {
+    if (d.at.length > 1) {
+      loss.push(
+        `inherited properties of component ${d.typeName} {${guid}} (declared at ${d.at.join(", ")}; only the last declaration would be kept)`,
+      );
+    }
+  }
+  return loss;
 }
 
 /**
@@ -63,7 +163,8 @@ export interface DuplicateTransformResult {
  * Three edits, each a splice that keeps every other byte:
  *   1. top-level components that ancestors declare and the source does not are inserted after the
  *      source's `components {` line (or a components block is added before the final `}`);
- *   2. with `flatten`, the parent reference of the first class line is removed;
+ *   2. with `flatten`, the parent reference of the first class line is removed, unless
+ *      `flattenLoss` names inherited data the copy would drop (then it stays, and the result says so);
  *   3. the first `ID "<16 hex>"` line gets `newEntityId`.
  * Edits 1 and 2 apply only when `levels` holds more than one level. With no levels, no flatten and
  * the ID the text already holds, the result is the input byte for byte.
@@ -76,6 +177,7 @@ export function transformDuplicate(
   let content = rawContent;
   const injected: string[] = [];
   const ancestryApplied = levels.length > 1;
+  const loss = options.flatten ? flattenLoss(rawContent, levels) : [];
 
   if (ancestryApplied) {
     // Merged components from the full ancestry.
@@ -121,8 +223,9 @@ export function transformDuplicate(
       }
     }
 
-    // With flatten, strip the parent reference from the raw text.
-    if (options.flatten) {
+    // With flatten, strip the parent reference from the raw text, only when nothing inherited
+    // would be lost with it (flattenLoss).
+    if (options.flatten && loss.length === 0) {
       content = content.replace(/^(\w+)\s*:\s*"[^"]*"\s*\{/m, "$1 {");
     }
   }
@@ -130,7 +233,7 @@ export function transformDuplicate(
   // The ID field (entity GUID) gets the new value so the duplicate is independent.
   content = content.replace(/^(\s*ID\s+")[0-9A-Fa-f]{16}(")/m, `$1${options.newEntityId}$2`);
 
-  return { content, injected, ancestryApplied };
+  return { content, injected, ancestryApplied, flattenLoss: loss };
 }
 
 export function registerGameDuplicate(
@@ -147,7 +250,9 @@ export function registerGameDuplicate(
         "inherited components so the duplicate is a complete representation of what the entity provides. " +
         "Writes the file to your mod's directory, then registers it with Workbench so it gets a new resource GUID. " +
         "Mirrors the Workbench right-click → Duplicate workflow. " +
-        "Set flatten=true to bake all ancestor components into a standalone prefab with no parent reference. " +
+        "Set flatten=true for a standalone prefab with no parent reference: ancestor components are baked in, and it is " +
+        "refused (nothing written) when an ancestor carries entity properties, child entities or a component a later " +
+        "level overrides, since those would be lost with the parent. " +
         "Use asset_search to find the source path (with GUID) first.",
       inputSchema: {
         sourcePath: z
@@ -166,8 +271,9 @@ export function registerGameDuplicate(
           .string()
           .optional()
           .describe(
-            "Addon folder name under ENFUSION_PROJECT_PATH (e.g., 'MyMod'). " +
-              "If omitted, the first addon found in the project path is used.",
+            "Addon folder name under ENFUSION_PROJECT_PATH, or its .gproj ID (e.g., 'MyMod'). " +
+              "Ignored when ENFUSION_PROJECT_PATH is itself an addon. If omitted, ENFUSION_DEFAULT_MOD, " +
+              "else the first addon found in the project path, is used.",
           ),
         flatten: z
           .boolean()
@@ -175,8 +281,8 @@ export function registerGameDuplicate(
           .describe(
             "When false (default), keeps the parent reference and includes ancestor components as overridable " +
               "entries with original GUIDs preserved. " +
-              "When true, strips the parent reference and bakes all ancestor components into the copy, producing " +
-              "a fully standalone prefab.",
+              "When true, strips the parent reference and bakes the ancestor components into the copy, producing " +
+              "a standalone prefab; refused when that would drop inherited data (the refusal lists it).",
           ),
         register: z
           .boolean()
@@ -252,31 +358,32 @@ export function registerGameDuplicate(
       }
 
       // Resolve destination addon directory
-      const addonDir = resolveAddonDir(config.projectPath, modName ?? config.defaultMod);
-      if (!addonDir) {
+      // The one reading of ENFUSION_PROJECT_PATH the addon writers share: the addon itself when it
+      // holds a .gproj, else the named (or only, or first) addon under it.
+      const addon = resolveAddonRoot(config, { modName, firstIfSeveral: true });
+      if (!addon.ok) {
         return {
           content: [
             {
               type: "text",
-              text:
-                "Could not find addon directory. " +
-                (modName
-                  ? `'${modName}' not found under ${config.projectPath}`
-                  : `No addons found under ${config.projectPath}`) +
-                ". Provide modName matching the addon folder name.",
+              text: `Could not find addon directory: ${addon.message}. Provide modName matching the addon folder name.`,
             },
           ],
           isError: true,
         };
       }
+      const addonDir = addon.root;
 
-      // Validate and resolve the destination path
+      // Validate and resolve the destination path; a junction inside the addon cannot lead the
+      // write out of it (realpath containment).
       let absDestPath: string;
       try {
         absDestPath = validateProjectPath(addonDir, destPath.replace(/\\/g, "/"));
-      } catch {
+        assertInsideRoot(absDestPath, addonDir, "destPath");
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
         return {
-          content: [{ type: "text", text: `Invalid destination path: ${destPath}` }],
+          content: [{ type: "text", text: `Invalid destination path: ${destPath} (${msg})` }],
           isError: true,
         };
       }
@@ -288,16 +395,26 @@ export function registerGameDuplicate(
         };
       }
 
-      // Read source content
+      // Read source content as bytes and keep its encoding, so a latin-1 or UTF-16 source is not
+      // turned into U+FFFD by a UTF-8 decode.
       let rawContent: string;
+      let encoding: SourceEncoding;
       try {
+        let bytes: Buffer;
         if (pakSource) {
           const pakVfs = PakVirtualFS.get(config.gamePath);
           if (!pakVfs) throw new Error("pak VFS unavailable");
-          rawContent = pakVfs.readTextFile(bareSourcePath);
+          bytes = pakVfs.readFile(bareSourcePath);
         } else {
-          rawContent = readTextFileBounded(sourceFile);
+          const size = statSync(sourceFile).size;
+          if (size > MAX_TEXT_FILE_BYTES) {
+            throw new Error(
+              `File too large: ${sourceFile} (${size} bytes > ${MAX_TEXT_FILE_BYTES} byte cap)`,
+            );
+          }
+          bytes = readFileSync(sourceFile);
         }
+        ({ text: rawContent, encoding } = decodeSource(bytes));
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         return {
@@ -308,7 +425,7 @@ export function registerGameDuplicate(
 
       // Resolve ancestry (only for .et prefab files, not .conf), then apply the text edits.
       let ancestryNote = "";
-      let finalContent: string;
+      let finalBytes: Buffer;
       try {
         const chain = bareSourcePath.endsWith(".et")
           ? walkChain(bareSourcePath, config)
@@ -319,7 +436,21 @@ export function registerGameDuplicate(
           flatten,
           newEntityId: generateGuid(),
         });
-        finalContent = edit.content;
+        if (edit.flattenLoss.length > 0) {
+          return {
+            content: [
+              {
+                type: "text",
+                text:
+                  `flatten refused for ${bareSourcePath}: a standalone copy would drop inherited data, ` +
+                  `and nothing was written.\nNot carried: ${edit.flattenLoss.join("; ")}\n` +
+                  "Duplicate with flatten=false to keep the parent reference.",
+              },
+            ],
+            isError: true,
+          };
+        }
+        finalBytes = encodeDuplicate(edit.content, encoding, rawContent);
         if (edit.ancestryApplied) {
           ancestryNote = `\n\nAncestry: resolved ${chain.levels.length} level(s), injected ${edit.injected.length} inherited component(s).`;
           if (edit.injected.length > 0) {
@@ -343,7 +474,7 @@ export function registerGameDuplicate(
       try {
         mkdirSync(dirname(absDestPath), { recursive: true });
         // A new file only (the existsSync refusal above): flag wx refuses one that appeared since.
-        writeFileSync(absDestPath, finalContent, { encoding: "utf-8", flag: "wx" });
+        writeFileSync(absDestPath, finalBytes, { flag: "wx" });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         return {

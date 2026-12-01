@@ -42,6 +42,9 @@ export interface FactionValidationFinding {
 /** Must match `faction-create.ts` FACTION_KEY_RE. Kept in sync by lockstep edit. */
 const FACTION_KEY_RE = /^[A-Z][A-Z0-9_]{1,15}$/;
 
+/** A .conf whose root object is SCR_Faction (with or without inheritance). */
+const FACTION_ROOT_RE = /^﻿?\s*SCR_Faction\b/;
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /** Read a string property off a node. */
@@ -224,8 +227,9 @@ export function validateFactionFile(
  * Validate `targetPath` (a .conf or its containing project root) against
  * the full F1-F5 ruleset. When `targetPath` points at a .conf, that file
  * is validated F1-F3 and the project root (parent of `Configs/Factions/`)
- * is walked for F4/F5. When `targetPath` is a directory, every faction
- * .conf under it is validated.
+ * is walked for F4/F5. When `targetPath` is a directory, every .conf under
+ * it whose root is SCR_Faction is validated (other .conf files are skipped);
+ * an info finding says so when there is none.
  *
  * The project root for F4/F5 derivation: we look for the nearest ancestor
  * that contains a `Configs` subdir or that ends in `addons/<name>`. As a
@@ -328,10 +332,31 @@ export function validateFaction(targetPath: string): FactionValidationFinding[] 
   if (primaryConfPath !== null) {
     collectAndValidate(primaryConfPath);
   }
-  if (existsSync(factionsDir)) {
-    for (const fp of walkConfFiles(factionsDir)) {
-      collectAndValidate(fp);
+  // Audit A269: a directory target is walked whole (factions need not sit
+  // in Configs/Factions, and the target may be an addons folder holding
+  // several mods); a file target walks its Configs/Factions siblings for
+  // F4. Only SCR_Faction-rooted .conf files are validated in the walk:
+  // other configs (e.g. SCR_FactionManager) are skipped, not flagged.
+  const walkRoot = primaryConfPath === null ? projectRoot : factionsDir;
+  if (existsSync(walkRoot)) {
+    for (const fp of walkConfFiles(walkRoot)) {
+      let head: string;
+      try {
+        head = readFileSync(fp, "utf-8");
+      } catch {
+        collectAndValidate(fp); // surfaces the read failure
+        continue;
+      }
+      if (FACTION_ROOT_RE.test(head)) collectAndValidate(fp);
     }
+  }
+  if (primaryConfPath === null && seen.size === 0) {
+    findings.push({
+      severity: "info",
+      path: ".",
+      message: `No SCR_Faction .conf found under ${projectRoot}; nothing was validated`,
+    });
+    return findings;
   }
 
   // ── F4: duplicate keys across project ──────────────────────────────────────

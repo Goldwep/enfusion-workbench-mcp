@@ -471,7 +471,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && mutating) {
       f.next =
         action === "check"
@@ -807,7 +807,7 @@ async function shapeCheck(
     warnings,
   };
   ok.next = !readOk
-    ? "The log span was not read in full; wb_logs tail (logs_tail) shows the log by hand."
+    ? "The log span was not read in full; logs_tail shows the log by hand."
     : readback.log.errorCount > 0
       ? "Fix what the log lines name, then check again (animation_graph, behavior_tree or procanim edit)."
       : "No error between the markers.";

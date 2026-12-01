@@ -7,5 +7,5 @@
 
 class EMCP_WB_BuildStamp
 {
-	static const string VALUE = "fd43038398f9f998d18eeac718546d88e6279e8b";
+	static const string VALUE = "ba75481999c624c5ee812b4eecccabe4508d0744";
 }

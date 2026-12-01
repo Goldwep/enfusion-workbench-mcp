@@ -29,7 +29,7 @@ export function registerServerStop(server: McpServer, _config: Config): void {
     {
       description:
         "Terminate an ArmaReforgerServer.exe previously launched by `server_launch` against the same server.json. " +
-        "Reads the PID file at `<dirname(server_config_path)>/.arma-reforger-server.pid`, sends SIGTERM, " +
+        "Reads the PID file at `<dirname(server_config_path)>/.arma-reforger-server.pid`, sends a graceful stop request (SIGTERM; on Windows taskkill without /F), " +
         "polls for exit up to `timeout_ms` (default 5000), and falls back to a force-kill (taskkill /F /T on Windows, " +
         "SIGKILL on POSIX) if needed. Reports `not_running` when no live process matches the PID file.",
       inputSchema: {
@@ -47,7 +47,7 @@ export function registerServerStop(server: McpServer, _config: Config): void {
           .optional()
           .default(5000)
           .describe(
-            "Time budget for the graceful SIGTERM wait before falling back to a force-kill. Default 5000.",
+            "Time budget for the wait after the graceful stop request (SIGTERM; on Windows taskkill without /F) before falling back to a force-kill. Default 5000.",
           ),
       },
     },
@@ -83,11 +83,11 @@ export function registerServerStop(server: McpServer, _config: Config): void {
         switch (result.status) {
           case "stopped":
             summary =
-              "Server process exited cleanly after SIGTERM. PID file removed.";
+              "Server process exited after the graceful stop request. PID file removed.";
             break;
           case "force_killed":
             summary =
-              "Server did not exit on SIGTERM within the timeout; force-killed and PID file removed.";
+              "Server did not exit on the graceful stop request within the timeout, or Windows refused it; force-killed and PID file removed.";
             break;
           case "not_running":
             summary =

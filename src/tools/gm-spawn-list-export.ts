@@ -52,6 +52,8 @@ export function registerGmSpawnListExport(server: McpServer, config?: Config): v
           "Returns one markdown table per faction by default, or JSON when `format='json'`. " +
           "Faction keys are inferred from the registry filename stem (e.g., `Characters_BLUFOR.conf` -> `BLUFOR`); " +
           "category is the parent directory name under `Configs/Editor/PlaceableEntities/`. " +
+          "Without that directory, `project_path` must be an addon folder or a folder of addons (a .gproj in it or one level down), " +
+          "or the call returns an error. " +
           "Read-only — no files are modified.",
       inputSchema: {
         project_path: z

@@ -68,7 +68,6 @@ export function registerLayoutCreate(server: McpServer, config: Config): void {
           .describe(
             "Additional widgets to add beyond the layout type defaults. Each widget needs at minimum a type and name.",
           ),
-        description: z.string().optional().describe("Description comment for the layout"),
         projectPath: z
           .string()
           .optional()
@@ -82,13 +81,19 @@ export function registerLayoutCreate(server: McpServer, config: Config): void {
       anchor,
       offset,
       widgets,
-      description,
       projectPath,
     }) => {
       const basePath = projectPath || config.projectPath;
 
       try {
         validateFilename(name);
+        // With no configured root there is nothing to contain a caller's projectPath in: refuse it
+        // rather than write into any folder on disk (pinnedProjectRoot's rule).
+        if (projectPath && !config.projectPath) {
+          throw new Error(
+            "projectPath needs a configured project root (ENFUSION_PROJECT_PATH) to stay inside",
+          );
+        }
 
         const content = generateLayout({
           name,
@@ -97,7 +102,6 @@ export function registerLayoutCreate(server: McpServer, config: Config): void {
           anchor,
           offset,
           widgets: widgets as WidgetDef[] | undefined,
-          description,
         });
 
         if (basePath) {
@@ -108,10 +112,10 @@ export function registerLayoutCreate(server: McpServer, config: Config): void {
 
           // Containment, as config_create: a caller-supplied projectPath must stay inside the
           // configured project root, and so must the final write path (Phase 7 write-safety gap 21).
-          if (config.projectPath) {
-            assertInsideRoot(resolve(basePath), config.projectPath, "projectPath");
-            assertInsideRoot(targetPath, config.projectPath, "layout path");
-          }
+          // basePath is set only when a project root is configured (the refusal above).
+          const root = config.projectPath as string;
+          assertInsideRoot(resolve(basePath), root, "projectPath");
+          assertInsideRoot(targetPath, root, "layout path");
 
           mkdirSync(targetDir, { recursive: true });
 

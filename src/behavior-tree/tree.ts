@@ -172,6 +172,12 @@ export interface BtView {
 const INLINE_VAR = /^(In|Out)[A-Z]/;
 const STRUCTURAL = new Set(["Name", "EditorPos", "Group"]);
 const NODE_BLOCKS = new Set(["Nodes", "InPorts", "OutPorts"]);
+const PROP_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** A property key is written bare into the file, so it must be one word the parser reads back. */
+function checkPropKey(key: string): void {
+  if (!PROP_KEY.test(key)) throw new Error(`property name "${key}" must be an identifier`);
+}
 
 function intOf(text: string | undefined): number {
   return text !== undefined && /^-?\d+$/.test(text) ? Number(text) : NaN;
@@ -677,6 +683,7 @@ function buildNode(
     );
   };
   for (const [key, value] of Object.entries(spec.props ?? {})) {
+    checkPropKey(key);
     if (STRUCTURAL.has(key) || NODE_BLOCKS.has(key))
       throw new Error(`property ${key} is set by the builder`);
     entries.push({
@@ -686,6 +693,7 @@ function buildNode(
     });
   }
   for (const [key, variable] of Object.entries(spec.vars ?? {})) {
+    checkPropKey(key);
     if (!INLINE_VAR.test(key))
       throw new Error(
         `"${key}" is not a variable property: those start with In or Out (InVariable, OutEntity)`,
@@ -798,6 +806,7 @@ export function applyOp(doc: BtDocument, op: BtOp, catalog?: BtCatalog): string 
   switch (op.op) {
     case "set_property": {
       const n = findNode(view, op.node);
+      checkPropKey(op.key);
       if (STRUCTURAL.has(op.key) && op.key !== "Group")
         throw new Error(`${op.key} is not set this way (rename_node sets the name)`);
       if (INLINE_VAR.test(op.key) && n.ports.some((p) => p.inline && p.name === op.key))
@@ -896,6 +905,7 @@ export function applyOp(doc: BtDocument, op: BtOp, catalog?: BtCatalog): string 
       }
       const known = catalog ? lookupNode(catalog, n.type) : undefined;
       if (INLINE_VAR.test(op.port) && (!known || known.vars.includes(op.port))) {
+        checkPropKey(op.port);
         setProp(n.block, op.port, [bare(index)]);
         return `${n.type} [${n.path || "root"}]: ${op.port} added, ${op.variable === null ? "unconnected" : `wired to ${op.variable}`}`;
       }

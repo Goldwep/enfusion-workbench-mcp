@@ -881,9 +881,16 @@ class EMCP_WB_Module : NetApiHandler
 
 		if (!req.confirm)
 		{
+			// The dry run names the refusal confirm would meet, so it never promises a save that is refused.
 			resp.dryRun = true;
 			resp.status = "ok";
-			resp.message = "dry run: would save the open world (" + resp.worldPathForm + "); nothing was written; pass confirm true to save";
+			string dryNoWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
+			if (resp.worldPathForm == "project" && dryNoWorld == "")
+				resp.message = "dry run: would save the open world (" + resp.worldPathForm + "); nothing was written; pass confirm true to save";
+			else if (resp.worldPathForm == "project")
+				resp.message = "dry run: confirm true would be refused NO_WORLD (" + dryNoWorld + "); nothing was written";
+			else
+				resp.message = "dry run: confirm true would be refused NOT_IN_PROJECT, the open world is not a world of the open project (" + resp.worldPathForm + "); nothing was written";
 			return;
 		}
 		if (resp.worldPathForm != "project")

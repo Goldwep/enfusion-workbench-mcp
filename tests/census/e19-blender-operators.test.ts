@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { beforeAll, describe, it, expect } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -1266,13 +1266,18 @@ function realBlenderDir(): string | null {
 const REAL = realBlenderDir();
 
 describe.skipIf(!INSTALL_IS_CENSUS_BUILD || REAL === null)("e19 against the installed Enfusion Blender Tools", () => {
-  const sources = readSources(REAL as string);
-  const buildVer = (() => {
+  // vitest runs a skipped describe's body to collect its tests, and REAL is null when skipped: the
+  // inputs are computed in beforeAll, which only runs when the block does.
+  let sources!: ReturnType<typeof readSources>;
+  let r!: ReturnType<typeof importOperators>;
+  let a!: ReturnType<typeof importOperators>["analysis"];
+  beforeAll(() => {
+    sources = readSources(REAL as string);
     const p = join(REAL as string, "scripts", "addons", "EnfusionBlenderTools", "build_ver.json");
-    return existsSync(p) ? readFileSync(p, "utf-8") : undefined;
-  })();
-  const r = importOperators(sources, buildVer);
-  const a = r.analysis;
+    const buildVer = existsSync(p) ? readFileSync(p, "utf-8") : undefined;
+    r = importOperators(sources, buildVer);
+    a = r.analysis;
+  });
 
   it("reproduces the headline counts of build 1.8.0.13", () => {
     expect(a.sources).toBe(213);

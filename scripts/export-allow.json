@@ -1,5 +1,5 @@
 {
-  "$comment": "Public export filter for scripts/export-public.ts (plan 5.2). A tracked path at the gate tag is exported when it matches an include glob, matches no exclude glob, and carries no tag listed in excludeTags. Globs: ** spans directories, * and ? stay within one path segment. .githooks/** is included on purpose. docs/v2/** (the 2.0 programme record) is excluded since 2.0.0-rc.1 (owner, 2026-11-16). Files tagged executable-derived (E05 label tables, decision D2 default) are excluded until the owner decides otherwise. transforms: name to globs of exported files rewritten on the way out; redact-e05 replaces each E05 source quote and every exe:0x ref in the ledger shards with a length and a hash (D2), keeping row ids, tiers and other sources.",
+  "$comment": "Public export filter for scripts/export-public.ts (plan 5.2). A tracked path at the gate tag is exported when it matches an include glob, matches no exclude glob, and carries no tag listed in excludeTags. Globs: ** spans directories, * and ? stay within one path segment. .githooks/** is included on purpose. docs/v2/** (the 2.0 programme record) is excluded since 2.0.0-rc.1 (owner, 2026-11-16). Files tagged executable-derived (E05 label tables, decision D2 default) are excluded until the owner decides otherwise. transforms: name to globs of exported files rewritten on the way out; redact-e05 replaces each E05 source quote and every exe:0x ref in the ledger shards, and the exe:0x offsets in the E04 observation shards' unverified strings, with a length and a hash (D2), keeping row ids, tiers and other sources.",
   "include": ["**"],
   "exclude": [
     "docs/v2/STATE.md",
@@ -15,6 +15,6 @@
   },
   "excludeTags": ["executable-derived"],
   "transforms": {
-    "redact-e05": ["data/census/ledger*.jsonl"]
+    "redact-e05": ["data/census/ledger*.jsonl", "data/census/observations/E04/*.jsonl"]
   }
 }

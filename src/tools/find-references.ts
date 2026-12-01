@@ -164,6 +164,8 @@ export function registerFindReferences(
         "Returns paginated results — each ref shows the source file, ref kind " +
         "(inheritance/asset_path/dep/value), and context (property name or parent type). " +
         "Use this for refactor impact analysis, finding broken refs, or tracing inheritance chains. " +
+        "Only indexed references are returned: .layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, " +
+        "bare paths and meshes (.xob) are not read, so an empty result does not prove the resource is unused. " +
         "Paginate via the `cursor` field when total > limit.",
       inputSchema: {
         guid: z
@@ -216,7 +218,9 @@ export function registerFindReferences(
                 type: "text" as const,
                 text:
                   `No references found for {${normalizedGuid}}${kindSuffix}. ` +
-                  "Either the resource is unused, or the project containing references isn't indexed yet.",
+                  "No references in the scanned file types: .layer/.c/.bt/.ct/.agr/.agf/.asi files count only references " +
+                  "written with their {GUID}, a bare path (e.g. Resource.Load in a script) and meshes (.xob) are not read, " +
+                  "and the project holding a reference may not be indexed yet. This does not prove the resource is unused.",
               },
             ],
           };

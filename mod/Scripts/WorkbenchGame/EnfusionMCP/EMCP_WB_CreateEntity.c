@@ -90,6 +90,14 @@ class EMCP_WB_CreateEntity : NetApiHandler
 			resp.message = "WorldEditorAPI not available (in game mode?)";
 			return resp;
 		}
+		// A non-null API can hold no world after a failed load (EMCP_WB_Common.NoWorldReason).
+		string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
+		if (noWorld != "")
+		{
+			resp.status = "error";
+			resp.message = "NO_WORLD: " + noWorld + "; nothing was changed - open a world (wb_module setResource)";
+			return resp;
+		}
 
 		// The guard of the W-wave edit handlers (DEC-058, EditApi of EMCP_WB_Entity.c): the project
 		// is found, the editor is not in play mode.

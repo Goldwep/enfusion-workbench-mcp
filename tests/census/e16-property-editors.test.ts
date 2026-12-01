@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildLedger } from "../../src/census/build-ledger.js";
 import { sha256 } from "../../src/census/canon.js";
 import { containsMachinePath } from "../../src/census/hygiene.js";
@@ -808,18 +808,27 @@ const REAL_WIKI = join(REPO_ROOT, "data", "wiki", "export.xml");
 describe.skipIf(!INSTALL_IS_CENSUS_BUILD || !HAVE_GAME || !HAVE_INDEX)(
   "e16 against the source index and paks (build 1.8.0.13)",
   () => {
-    const index = HAVE_INDEX ? loadSourceIndex(REAL_BUILD) : undefined;
-    const bytes = HAVE_GAME ? pakBytes(GAME_PATH) : null;
-    const wikiRaw = existsSync(REAL_WIKI) ? readFileSync(REAL_WIKI) : undefined;
-    const result =
-      index && bytes
-        ? observationRows(index, {
-            build: REAL_BUILD,
-            scripts: bytes,
-            wikiRows: wikiRaw ? wikiWidgetRows(wikiRaw.toString("utf-8")) : undefined,
-          })
-        : undefined;
-    const h = result ? headline(result) : undefined;
+    // Computed in beforeAll, not in the describe body: vitest runs a skipped
+    // describe body at collection, and this reads every pak.
+    let index: ReturnType<typeof loadSourceIndex> | undefined;
+    let bytes: ReturnType<typeof pakBytes> | null = null;
+    let wikiRaw: Buffer | undefined;
+    let result: RowsResult | undefined;
+    let h: ReturnType<typeof headline> | undefined;
+    beforeAll(() => {
+      index = HAVE_INDEX ? loadSourceIndex(REAL_BUILD) : undefined;
+      bytes = HAVE_GAME ? pakBytes(GAME_PATH) : null;
+      wikiRaw = existsSync(REAL_WIKI) ? readFileSync(REAL_WIKI) : undefined;
+      result =
+        index && bytes
+          ? observationRows(index, {
+              build: REAL_BUILD,
+              scripts: bytes,
+              wikiRows: wikiRaw ? wikiWidgetRows(wikiRaw.toString("utf-8")) : undefined,
+            })
+          : undefined;
+      h = result ? headline(result) : undefined;
+    });
 
     it("has 31 members and 31 property-editor rows, and 6 popup rows", () => {
       expect(h?.members).toBe(31);

@@ -1,6 +1,6 @@
 # Scenario + faction tools (L3 / L8)
 
-Tools that author, inspect, and validate Arma Reforger scenarios and the factions they reference. Mix of pure-FS readers, scenario writers (with the L5 safety doctrine — dry-run defaults, `.bak` sidecars, git-clean refuse), and one live-Workbench placement tool (`scenario_create`).
+Tools that author, inspect, and validate Arma Reforger scenarios and the factions they reference. Mix of pure-FS readers, scenario writers (with the L5 safety doctrine — dry-run previews, `.bak` sidecars, git-clean refuse; `scenario_apply_template` defaults to a dry run, while `scenario_clone_area` and `faction_create` write unless `dry_run: true`), and one live-Workbench placement tool (`scenario_create`).
 
 ## Scenario tools
 
@@ -28,7 +28,7 @@ Tools that author, inspect, and validate Arma Reforger scenarios and the faction
 {
   "type": "base",
   "baseName": "Camp_Tango",
-  "factionKey": "US",
+  "baseFaction": "US",
   "position": "1234 0 5678"
 }
 ```
@@ -46,13 +46,15 @@ Tools that author, inspect, and validate Arma Reforger scenarios and the faction
   "scenarioName": "MyConflict_Everon",
   "worldName": "Everon",
   "bases": [
-    { "name": "MOB_US", "factionKey": "US", "position": [1000, 0, 1000], "isMOB": true },
-    { "name": "MOB_USSR", "factionKey": "USSR", "position": [5000, 0, 5000], "isMOB": true },
-    { "name": "Camp_North", "factionKey": "NEUTRAL", "position": [3000, 0, 4000], "isContested": true }
+    { "name": "MOB_US", "faction": "US", "position": "1000 0 1000", "type": "MOB" },
+    { "name": "MOB_USSR", "faction": "USSR", "position": "5000 0 5000", "type": "MOB" },
+    { "name": "Camp_North", "faction": "FIA", "position": "3000 0 4000", "type": "base" }
   ],
   "playerCount": 40
 }
 ```
+
+Each base takes `name`, `position` (a string `"x y z"`), `faction` (the starting faction key) and an optional `type` (`base` (default, contested), `major`, `MOB`, `controlPoint`, `sourceBase`, `harbor`) and `patrolCount` (0-6). There is no `factionKey`, `isMOB` or `isContested`.
 
 **Generates:**
 
@@ -189,7 +191,7 @@ Defaults to `dry_run: true` — stamping mutates layer files, so the safe defaul
 
 ### faction_create
 
-**FS write with L5 safety.** Scaffold a new `Configs/Factions/<Key>.conf` for an Arma Reforger mod. Emits `SCR_Faction` with `m_sFactionKey`, `m_sFactionName`, and a nested `m_FactionColor` (R/G/B/A) block. Refuses on existing file or uncommitted git changes; `force: true` overrides. `dry_run: true` previews.
+**FS write with L5 safety.** Scaffold a new `Configs/Factions/<Key>.conf` for an Arma Reforger mod. Emits `SCR_Faction` with `FactionKey`, `FactionColor` (four 0-1 floats R G B A, converted from `color_rgb`) and `UIInfo SCR_FactionUIInfo { Name }`, the attribute names vanilla faction configs use. Refuses on existing file or uncommitted git changes; `force: true` overrides. `dry_run: true` previews.
 
 **Validates:** `faction_key` must match `^[A-Z][A-Z0-9_]{1,15}$` (uppercase leading letter, 2-16 chars, uppercase + digits + underscore only).
 
@@ -205,7 +207,7 @@ Defaults to `dry_run: true` — stamping mutates layer files, so the safe defaul
 }
 ```
 
-**For the legacy `m_sKey` / `m_sName` / `m_Color`-string shape**, use `config_create` with `configType: 'faction'` instead. `faction_create` emits the modern `SCR_Faction` shape used by current Reforger code.
+**Legacy names:** the member-style names `m_sFactionKey` / `m_sFactionName` / `m_FactionColor` (and `m_sKey` / `m_sName` / `m_Color`) are loaded but ignored by the engine, and `project_validate scope=faction` flags them. `config_create` with `configType: 'faction'` writes the same shape as `faction_create`, from an RGBA string.
 
 ### faction_list_units
 
@@ -237,9 +239,9 @@ Defaults to `dry_run: true` — stamping mutates layer files, so the safe defaul
 
 The omnibus `project_validate` tool runs a faction-specific lint when called with `scope: "faction"`. Rules F1-F5:
 
-- **F1** — required fields present (`m_sFactionKey`, `m_sFactionName`)
-- **F2** — `m_sFactionKey` shape matches `^[A-Z][A-Z0-9_]{1,15}$`
-- **F3** — `m_FactionColor` R/G/B/A all in `[0, 255]`
+- **F1** — `FactionKey` present; `FactionColor` and `UIInfo` present unless the file inherits from a parent faction `.conf`; the ignored legacy names `m_sFactionKey` / `m_sFactionName` / `m_FactionColor` are flagged as errors
+- **F2** — `FactionKey` shape matches `^[A-Z][A-Z0-9_]{1,15}$`
+- **F3** — `FactionColor` is four floats, each in `[0, 1]`
 - **F4** — no duplicate faction keys within the project
 - **F5** — no orphan factions (faction is defined but not referenced by any entity)
 
@@ -258,9 +260,9 @@ project_validate scope=faction: MyMod
 
 3 findings:
 
-[E] Configs/Factions/INVALID.conf (F2): faction_key "invalid_lower" does not match required shape
+[E] Configs/Factions/INVALID.conf (F2): Key "invalid_lower" must match /^[A-Z][A-Z0-9_]{1,15}$/
 [W] Configs/Factions/ORPHAN.conf (F5): faction "ORPHAN" defined but not referenced by any entity
-[W] Configs/Factions/US.conf (F3): m_FactionColor.r = 300, out of range [0, 255]
+[E] Configs/Factions/US.conf (F3): FactionColor "300 0.5 0.5 1" has a channel outside [0, 1]
 ```
 
 ## Workflow: building a new Conflict scenario from scratch

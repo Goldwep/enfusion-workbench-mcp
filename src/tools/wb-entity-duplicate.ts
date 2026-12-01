@@ -6,6 +6,7 @@ import type { Config } from "../config.js";
 import type { WorkbenchClient } from "../workbench/client.js";
 import { resolveAddonRoot } from "../utils/addon-root.js";
 import { validateProjectPath } from "../utils/safe-path.js";
+import { assertInsideRoot } from "../utils/path-guard.js";
 import { registerProjectFile } from "./wb-resources.js";
 import { runPrefabs } from "./wb-prefabs.js";
 import { requireEditMode, formatConnectionStatus } from "../workbench/status.js";
@@ -22,8 +23,10 @@ import { modeGateResponse } from "../workbench/response.js";
  *      engine's template inherits from the ancestor or flattens it is not verified.
  *   2. The new GUID: the answer's resourceName, else the .meta (registered through
  *      EMCP_WB_Resources when the engine left none).
- *   3. replaceInScene: EMCP_WB_Entity get of the original (world coords, angles, parent, layer,
- *      sub-scene); a child is refused. EMCP_WB_Entity create of the new prefab on the original's
+ *   0. replaceInScene, before step 1: EMCP_WB_Entity get of the original (world coords, angles,
+ *      parent, layer, sub-scene) and of `<name>_copy`; a child, an unreadable placement or a taken
+ *      temporary name is refused with nothing written.
+ *   3. replaceInScene: EMCP_WB_Entity create of the new prefab on the original's
  *      layer as `<name>_copy`, read back by its id (position, top level, same layer and
  *      sub-scene), EMCP_WB_Entity delete of the original, then rename of the copy to the
  *      original's name. Every failure after the first world edit says what stands.
@@ -71,7 +74,17 @@ export function registerWbEntityDuplicate(
 
       // Check destination doesn't already exist
       const relDest = destPath.replace(/\\/g, "/");
-      const absDestPath = validateProjectPath(addonDir, relDest);
+      let absDestPath: string;
+      try {
+        absDestPath = validateProjectPath(addonDir, relDest);
+        // A142: the string check above does not follow a junction inside the addon.
+        assertInsideRoot(absDestPath, addonDir, "destPath");
+      } catch (e) {
+        return {
+          content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }],
+          isError: true,
+        };
+      }
       if (existsSync(absDestPath)) {
         return {
           content: [{ type: "text", text: `Destination already exists: ${absDestPath}` }],
@@ -90,6 +103,40 @@ export function registerWbEntityDuplicate(
             "**Prefab not saved — scene not modified**",
             `- The addon at ${addonDir} is not a project Workbench has loaded (loaded: ${open.reported}).`,
             "- createTemplate writes into the open project: omit modName or name the open project's addon.",
+          ]);
+        }
+      }
+
+      // replaceInScene: read the original's world transform, parent and layer, and check the
+      // temporary name, BEFORE createTemplate (which writes the .et and may make the placed entity
+      // an instance of it), so a refusal here leaves nothing written. If the placement cannot be
+      // read, ABORT: never place at the origin, never delete on a guess.
+      const tempName = entityName + "_copy";
+      let orig: Awaited<ReturnType<typeof readEntityPlacement>> = null;
+      if (replaceInScene) {
+        orig = await readEntityPlacement(client, `name:${entityName}`);
+        if (!orig) {
+          return fail([
+            "**Prefab not saved — scene not modified**",
+            `- Could not read the world position of "${entityName}" (EMCP_WB_Entity get failed).`,
+            `- Original entity "${entityName}" was NOT deleted and no copy was placed.`,
+            "- Check the entity name (wb_entity list), or pass replaceInScene false to only save the prefab.",
+          ]);
+        }
+        if (orig.parentId || orig.parentName) {
+          // The parent-local coordinate rule of create with parent is not checked live yet.
+          return fail([
+            "**Prefab not saved — scene not modified**",
+            `- "${entityName}" is a child of ${orig.parentName || orig.parentId}; a child is not replaced, so no prefab was written, no copy was placed and the original was NOT deleted.`,
+            "- Pass replaceInScene false to only save the prefab, then place it under the same parent with wb_entity create (parent).",
+          ]);
+        }
+        // An entity of that name from an earlier run would be read back as this run's copy.
+        if (await readEntityPlacement(client, `name:${tempName}`)) {
+          return fail([
+            "**Prefab not saved — scene not modified**",
+            `- An entity named "${tempName}" already stands in the world; the copy would take that name.`,
+            `- Original entity "${entityName}" was NOT deleted and no copy was placed. Rename or delete "${tempName}", then run again.`,
           ]);
         }
       }
@@ -162,48 +209,18 @@ export function registerWbEntityDuplicate(
           ],
         };
       }
-      if (!prefabRef) {
+      if (!prefabRef || !orig) {
         return fail([
-          "**Prefab saved, but scene was NOT modified**",
+          "**Prefab saved; no copy placed and the original was NOT deleted**",
           ...saved,
           "- No resource name or GUID was found for the new file, so no instance of it can be placed.",
-        ]);
-      }
-
-      // Step 3: read the original's world transform, parent and layer BEFORE touching the scene.
-      // If it cannot be read, ABORT: never place at the origin, never delete on a guess.
-      const orig = await readEntityPlacement(client, `name:${entityName}`);
-      if (!orig) {
-        return fail([
-          "**Prefab saved, but scene was NOT modified**",
-          ...saved,
-          `- Could not read the world position of "${entityName}" (EMCP_WB_Entity get failed).`,
-          `- Original entity "${entityName}" was NOT deleted and no copy was placed.`,
-          "- Place manually with wb_entity create using the reference above, then delete the original.",
-        ]);
-      }
-      if (orig.parentId || orig.parentName) {
-        // The parent-local coordinate rule of create with parent is not checked live yet.
-        return fail([
-          "**Prefab saved, but scene was NOT modified**",
-          ...saved,
-          `- "${entityName}" is a child of ${orig.parentName || orig.parentId}; a child is not replaced, so no copy was placed and the original was NOT deleted.`,
-          "- Place the reference under the same parent with wb_entity create (parent), then delete the original.",
+          "- The handler makes the placed entity an instance of the new prefab (one undo step, wb_undo_redo).",
         ]);
       }
       const { position, rotation } = orig;
 
+      // Step 3 (placement, parent, layer and the temporary name were checked before step 1).
       // Step 4: place the copy FIRST (create before delete), on the original's layer.
-      const tempName = entityName + "_copy";
-      // An entity of that name from an earlier run would be read back as this run's copy.
-      if (await readEntityPlacement(client, `name:${tempName}`)) {
-        return fail([
-          "**Prefab saved, but scene was NOT modified**",
-          ...saved,
-          `- An entity named "${tempName}" already stands in the world; the copy would take that name.`,
-          `- Original entity "${entityName}" was NOT deleted and no copy was placed. Rename or delete "${tempName}", then place the reference (wb_entity create).`,
-        ]);
-      }
       const created = await mutate(() =>
         client.call<Record<string, unknown>>(
           "EMCP_WB_Entity",

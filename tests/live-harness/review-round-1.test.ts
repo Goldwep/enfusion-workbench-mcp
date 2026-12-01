@@ -186,11 +186,13 @@ describe("F6: wb_container describe pages carry <offset>:<total> and never reuse
     expect(body).toContain('resp.nextCursor = last.ToString() + ":" + rowCount.ToString();');
   });
 
-  it("keeps a walk only for path: and class: targets", () => {
+  // Audit round 2026-11-30: a path: file can change between pages (another tool, another
+  // handler, a save in Workbench), so only a class: schema keeps its walk.
+  it("keeps a walk only for class: targets", () => {
     expect(body).toContain("&& KeepsWalk(req.target))");
     const keeps = method(src, "KeepsWalk", "protected static bool");
-    expect(keeps).toContain('return target.StartsWith("path:") || target.StartsWith("class:");');
-    expect(keeps).not.toMatch(/open:|entity:/);
+    expect(keeps).toContain('return target.StartsWith("class:");');
+    expect(keeps).not.toMatch(/path:|open:|entity:/);
   });
 });
 

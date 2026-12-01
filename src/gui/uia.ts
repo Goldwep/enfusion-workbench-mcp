@@ -69,6 +69,14 @@ export function powershellArgs(script: string): string[] {
   ];
 }
 
+/**
+ * Prepended by `runPowerShell` to every script: without it PowerShell writes stdout in the OEM
+ * code page (IBM437 here) while Node decodes UTF-8, and every non-ASCII title or name ("…", "é",
+ * Cyrillic) is corrupted (audit A203). UTF-8 without a BOM, so the first line stays clean.
+ */
+export const UTF8_OUTPUT_PRELUDE =
+  "try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}";
+
 export const runPowerShell: PowerShellRunner = (script, opts) => {
   if (process.platform !== "win32") {
     return Promise.resolve({
@@ -81,8 +89,9 @@ export const runPowerShell: PowerShellRunner = (script, opts) => {
   return new Promise((resolvePromise) => {
     execFile(
       powershellExe(),
-      powershellArgs(script),
+      powershellArgs(`${UTF8_OUTPUT_PRELUDE}\n${script}`),
       {
+        encoding: "utf8",
         timeout: opts.timeoutMs,
         windowsHide: true,
         maxBuffer: 16 * 1024 * 1024,
@@ -173,9 +182,26 @@ export function redactTree(n: UiaNode, env: NodeJS.ProcessEnv = process.env): Ui
   return out;
 }
 
-/** A window's title and class through `redactText`. */
+/** A window's title, class and executable path through `redactText`. */
 export function redactWindow(w: WindowInfo, env: NodeJS.ProcessEnv = process.env): WindowInfo {
-  return { ...w, title: redactText(w.title, env), className: redactText(w.className, env) };
+  const out = { ...w, title: redactText(w.title, env), className: redactText(w.className, env) };
+  if (typeof w.image === "string") out.image = redactText(w.image, env);
+  return out;
+}
+
+/** The Workbench executable's file-name shape (ArmaReforgerWorkbench.exe and its variants). */
+export const WORKBENCH_IMAGE_RX = /^ArmaReforgerWorkbench[\w.-]*\.exe$/i;
+
+/**
+ * True when a window list shows the pid's executable is the Workbench (A206). False when
+ * the list is empty, the image is unknown (null or absent), or it names another program:
+ * a caller refusing non-Workbench pids treats "cannot tell" as "not the Workbench".
+ */
+export function isWorkbenchProcess(windows: readonly Pick<WindowInfo, "image">[]): boolean {
+  const image = windows.find((w) => typeof w.image === "string" && w.image)?.image;
+  if (typeof image !== "string") return false;
+  const name = image.split(/[\\/]/).pop() ?? "";
+  return WORKBENCH_IMAGE_RX.test(name);
 }
 
 /** Last non-empty output line, where the scripts print their JSON. */
@@ -198,6 +224,16 @@ export interface WindowInfo {
   visible: boolean;
   owned: boolean;
   hung: boolean;
+  /**
+   * The owning process's executable (QueryFullProcessImageName), null when the process
+   * cannot be opened. Absent from window lists that predate the field.
+   */
+  image?: string | null;
+  /**
+   * That executable's ProductVersion, else its FileVersion (the order scripts/live/preflight.ts
+   * reads them in); null when it has neither or cannot be read.
+   */
+  fileVersion?: string | null;
 }
 
 /** One element, as `walker.py` `Walk.shape` / `Walk.node` emit it. */
@@ -270,7 +306,10 @@ export interface SnapshotTarget {
   /** Regular expression matched against the whole title (walker.py: `rx.fullmatch`). */
   titlePattern?: string;
   hwnd?: number;
-  /** Allow an owned window (a dialog or popup); walker.py refuses it without --allow-owned. */
+  /**
+   * Allow an owned window (a dialog or popup); walker.py refuses it without --allow-owned. A
+   * target named by hwnd allows it implicitly (the hwnd names exactly one window).
+   */
   allowOwned?: boolean;
 }
 
@@ -279,7 +318,13 @@ export interface SnapshotResult {
   /** Set when no window, or more than one, matches; or the read failed. */
   reason: string | null;
   window: WindowInfo | null;
+  /** The tree with every string through `redactText`: the form for an answer. */
   tree: UiaNode | null;
+  /**
+   * The same tree unredacted, same shape and paths (audit A205): for comparing with the live
+   * element (the driver's `expect`) only. Never placed in an answer.
+   */
+  rawTree: UiaNode | null;
   nodes: number;
   /** null when the walk finished inside every bound. */
   stopReason: "max-nodes" | "budget" | null;
@@ -345,7 +390,7 @@ export function validateSnapshotBounds(b: SnapshotBounds): string | null {
 /**
  * walker.py `select_window` over a window list: exactly one visible window of the pid whose
  * class equals `className` (when given) and whose title fully matches `titlePattern` (when
- * given), not owned unless allowed, not hung. With neither class nor pattern, the pid's
+ * given), not owned unless allowed or named by hwnd, not hung. With neither class nor pattern, the pid's
  * windows that are not popups and carry a title are the candidates (the main window).
  */
 export function selectWindow(
@@ -359,13 +404,15 @@ export function selectWindow(
     if (t.className !== undefined && w.className !== t.className) return false;
     if (rx && !rx.test(w.title ?? "")) return false;
     if (!w.visible) return false;
-    if (w.owned && !t.allowOwned) return false;
+    // An explicit hwnd names one window, so an owned one (a dialog, a floating panel) is allowed
+    // (audit A213); without it walker.py's rule stands: owned only with allowOwned.
+    if (w.owned && !t.allowOwned && t.hwnd === undefined) return false;
     return true;
   });
   if (matches.length === 0) {
     return {
       window: null,
-      reason: `no visible top-level window of pid ${t.pid} matches${t.className ? ` class "${t.className}"` : ""}${t.titlePattern !== undefined ? ` and title /${t.titlePattern}/` : ""}${t.allowOwned ? "" : " (owned windows excluded)"}`,
+      reason: `no visible top-level window of pid ${t.pid} matches${t.className ? ` class "${t.className}"` : ""}${t.titlePattern !== undefined ? ` and title /${t.titlePattern}/` : ""}${t.allowOwned || t.hwnd !== undefined ? "" : " (owned windows excluded)"}`,
       candidates: [],
     };
   }
@@ -416,7 +463,41 @@ public static class EmcpGuiWindows {
   [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
   [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
   [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr hWnd);
+  [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint flags, StringBuilder sb, ref uint size);
+  [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
   private const uint GW_OWNER = 4;
+  private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+  // The process's executable path; null when it cannot be opened (query-only access).
+  public static string Image(uint pid) {
+    IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+    if (h == IntPtr.Zero) return null;
+    try {
+      var sb = new StringBuilder(1024);
+      uint n = 1024;
+      return QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString(0, (int)n) : null;
+    } finally {
+      CloseHandle(h);
+    }
+  }
+
+  // The executable's ProductVersion, else FileVersion (scripts/live/preflight.ts's order);
+  // null when neither is present or the file is unreadable.
+  public static string FileVersion(string image) {
+    if (image == null) return null;
+    try {
+      var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(image);
+      string v = string.IsNullOrEmpty(info.ProductVersion) ? info.FileVersion : info.ProductVersion;
+      return string.IsNullOrEmpty(v) ? null : v;
+    } catch {
+      return null;
+    }
+  }
+
+  private static string Q(string s) {
+    return s == null ? "null" : "\"" + J(s) + "\"";
+  }
 
   public static string J(string s) {
     if (s == null) return "";
@@ -433,6 +514,8 @@ public static class EmcpGuiWindows {
   public static string List(int pid) {
     var o = new StringBuilder("[");
     bool first = true;
+    string image = Image((uint)pid);
+    string version = FileVersion(image);
     EnumWindows(delegate(IntPtr h, IntPtr lp) {
       uint wpid;
       GetWindowThreadProcessId(h, out wpid);
@@ -450,6 +533,8 @@ public static class EmcpGuiWindows {
       o.Append(",\"visible\":").Append(IsWindowVisible(h) ? "true" : "false");
       o.Append(",\"owned\":").Append(GetWindow(h, GW_OWNER) != IntPtr.Zero ? "true" : "false");
       o.Append(",\"hung\":").Append(IsHungAppWindow(h) ? "true" : "false");
+      o.Append(",\"image\":").Append(Q(image));
+      o.Append(",\"fileVersion\":").Append(Q(version));
       o.Append("}");
       return true;
     }, IntPtr.Zero);
@@ -731,6 +816,7 @@ export async function snapshot(
     reason,
     window: window ? redactWindow(window) : null,
     tree: null,
+    rawTree: null,
     nodes: 0,
     stopReason: null,
     elapsedMs: null,
@@ -789,6 +875,7 @@ export async function snapshot(
     reason: null,
     window: redactWindow(sel.window),
     tree: redactTree(doc.tree),
+    rawTree: doc.tree,
     nodes: typeof doc.nodes === "number" ? doc.nodes : 0,
     stopReason: doc.stopReason ?? null,
     elapsedMs: typeof doc.elapsedMs === "number" ? doc.elapsedMs : null,

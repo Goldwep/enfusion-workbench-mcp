@@ -140,7 +140,7 @@ describe("server_config", () => {
   });
 });
 
-describe("scenario_create", () => {
+describe("scenario_create_conflict", () => {
   it("refuses projectPath outside root and writes nothing", async () => {
     const tool = captureTool((s) => registerScenarioCreate(s, makeConfig({ projectPath: root })));
     const bad = await tool({

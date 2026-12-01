@@ -69,6 +69,7 @@ function report(modals: WatchReport["modals"]): WatchReport {
     error: null,
     baselineTaken: false,
     windows: 1 + modals.length,
+    newWindows: [],
     policy: "default: report and wait",
     modals,
   };

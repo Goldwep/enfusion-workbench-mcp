@@ -9,7 +9,8 @@
  *   - `dry_run` defaults to `true` — spawn is opt-in
  *   - `shell: false` — argv is passed as an array, no shell-string
  *   - All path inputs go through `rejectFlagLikePath` BEFORE `resolve()`
- *   - extra_args are gated by the strict EXTRA_ARG_RE in launch.ts
+ *   - extra_args are gated by validateExtraArgs in launch.ts (EXTRA_ARG_RE
+ *     for flags, EXTRA_ARG_VALUE_RE for the one value after a flag without '=')
  *   - Response NEVER echoes the raw server.json — only the redacted view
  *   - Child PID surfaced for visibility; no wait() on completion
  *   - PID file written next to server.json; second concurrent launch
@@ -38,6 +39,9 @@ import {
 import { stringifyRedacted } from "./server-redact.js";
 import { logger } from "../utils/logger.js";
 
+/** How long a spawned server must stay up before it is reported as running. */
+export const LAUNCH_SETTLE_MS = 1500;
+
 export function registerServerLaunch(server: McpServer, _config: Config): void {
   server.registerTool(
     "server_launch",
@@ -64,7 +68,9 @@ export function registerServerLaunch(server: McpServer, _config: Config): void {
           .max(10)
           .optional()
           .describe(
-            "Additional CLI flags. Each must match `^-[a-zA-Z0-9_=:.,/\\-]+$` — no shell metacharacters. Max 10.",
+            "Additional CLI flags, max 10 entries. A flag matches `^-[a-zA-Z0-9_=:.,/\\-]+$`; a flag without '=' may be " +
+              "followed by one value entry (no leading '-', no double quote or control character, spaces allowed), " +
+              'e.g. ["-maxFPS", "60"].',
           ),
         dry_run: z
           .boolean()
@@ -80,7 +86,9 @@ export function registerServerLaunch(server: McpServer, _config: Config): void {
           .default(false)
           .describe(
             "When true, bypass the double-launch guard (will spawn even if the PID file indicates " +
-              "an already-running server). Use with care — concurrent servers will fight for the same a2s/RCON ports.",
+              "an already-running server). Use with care — concurrent servers will fight for the same a2s/RCON ports, " +
+              "and the PID file then records only the new server, so `server_stop` can no longer stop the earlier one " +
+              "(its PID is named in the answer).",
           ),
       },
     },
@@ -183,6 +191,9 @@ export function registerServerLaunch(server: McpServer, _config: Config): void {
           );
           deletePidFile(pidFilePath);
         }
+        // Reached with state "alive" only under force: that server's PID file
+        // belongs to a live process and must not be deleted on a failed spawn.
+        const superseded = running.state === "alive" ? running.contents : null;
 
         // 7. Actually spawn. shell: false, detached so it keeps running
         // after the MCP request returns. stdio is fully ignored: this MCP
@@ -206,6 +217,12 @@ export function registerServerLaunch(server: McpServer, _config: Config): void {
         // return: with no listener the event is thrown and kills the MCP
         // process. Wait for either 'spawn' or 'error' so a failed spawn is
         // reported as isError instead of "spawned, PID (not assigned)".
+        // Record an exit from the start so one during startup is never missed.
+        const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((res) => {
+          child.once("exit", (code: number | null, signal: NodeJS.Signals | null) =>
+            res({ code, signal }),
+          );
+        });
         const spawnOutcome = await new Promise<
           { ok: true } | { ok: false; err: NodeJS.ErrnoException }
         >((res) => {
@@ -224,13 +241,16 @@ export function registerServerLaunch(server: McpServer, _config: Config): void {
 
         if (!spawnOutcome.ok) {
           const err = spawnOutcome.err;
-          // Nothing is running; make sure no PID file claims otherwise.
-          try {
-            deletePidFile(pidFilePath);
-          } catch (cleanupErr) {
-            logger.warn(
-              `[server_launch] could not remove PID file after failed spawn: ${String(cleanupErr)}`,
-            );
+          // Nothing new is running; make sure no PID file claims otherwise —
+          // unless the file belongs to the live server `force` launched over.
+          if (!superseded) {
+            try {
+              deletePidFile(pidFilePath);
+            } catch (cleanupErr) {
+              logger.warn(
+                `[server_launch] could not remove PID file after failed spawn: ${String(cleanupErr)}`,
+              );
+            }
           }
           return {
             content: [
@@ -240,15 +260,50 @@ export function registerServerLaunch(server: McpServer, _config: Config): void {
                   "## server_launch — spawn failed\n\n" +
                   `**Exe:** \`${probe.path}\`\n` +
                   `**Error:** \`${err.code ?? "UNKNOWN"}\` — ${err.message}\n\n` +
-                  "No server process is running and no PID file was written.",
+                  (superseded
+                    ? `No new server process was started. The server already running (PID ${superseded.pid}) ` +
+                      `is untouched and its PID file \`${pidFilePath}\` is kept.`
+                    : "No server process is running and no PID file was written."),
               },
             ],
             isError: true,
           };
         }
 
-        // Detach the parent from the child so we return immediately.
+        // Detach the parent from the child so we return without waiting on it.
         child.unref();
+
+        // A server that dies right away (port in use, bad config, missing
+        // mod) must not be reported as running: wait a short settle period
+        // for an exit before recording a PID.
+        const earlyExit = await Promise.race([
+          exited,
+          new Promise<null>((res) => setTimeout(() => res(null), LAUNCH_SETTLE_MS)),
+        ]);
+        if (earlyExit) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text:
+                  "## server_launch — server exited during startup\n\n" +
+                  `**Exe:** \`${probe.path}\`\n` +
+                  `**Argv (display only):** \`${argvForDisplay}\`\n` +
+                  `**PID:** ${child.pid ?? "(not assigned)"}\n` +
+                  `**Exit:** code ${earlyExit.code ?? "(none)"}` +
+                  (earlyExit.signal ? `, signal ${earlyExit.signal}` : "") +
+                  ` within ${LAUNCH_SETTLE_MS} ms of spawning\n\n` +
+                  "The server's console output is not captured; its own log under its profile directory " +
+                  "gives the reason (common causes: a port already in use, a server.json the server cannot " +
+                  "read, a missing mod). `server_validate_config` checks the file.\n\n" +
+                  (superseded
+                    ? `The PID file \`${pidFilePath}\` still records the earlier server (PID ${superseded.pid}).`
+                    : "No PID file was written."),
+              },
+            ],
+            isError: true,
+          };
+        }
 
         // We capture the PID but DO NOT block on the process — the server
         // is a long-running daemon.
@@ -269,6 +324,12 @@ export function registerServerLaunch(server: McpServer, _config: Config): void {
               argv,
             });
             pidFileNote = `**PID file:** \`${pidFilePath}\`\n`;
+            if (superseded) {
+              pidFileNote +=
+                `**Superseded PID:** ${superseded.pid} (started ${superseded.started_at}) — the PID file now ` +
+                "records only the new server, so `server_stop` can no longer stop this one. If it is still " +
+                `running, stop it by hand (\`taskkill /PID ${superseded.pid}\`).\n`;
+            }
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             logger.warn(
@@ -292,7 +353,7 @@ export function registerServerLaunch(server: McpServer, _config: Config): void {
                 "\n" +
                 `### Redacted server.json (\`${configAbsPath}\`)\n\n` +
                 `\`\`\`json\n${redactedJson}\n\`\`\`\n\n` +
-                "_Server is running in the background. Use `server_health_probe` " +
+                `_Server spawned and still running ${LAUNCH_SETTLE_MS} ms later. Use \`server_health_probe\` ` +
                 "to confirm it's responding, or `server_stop` to terminate it._",
             },
           ],

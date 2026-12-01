@@ -13,9 +13,11 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
-import { parse, type EnfusionNode } from "../formats/enfusion-text.js";
+import { type EnfusionNode } from "../formats/enfusion-text.js";
+import { readTextFileBounded } from "../utils/safe-read.js";
+import { parseTopLevelNodes } from "./world-diff.js";
 import { ProjectIndex } from "../project-index/project-index.js";
 import type { ResourceRow } from "../project-index/types.js";
 
@@ -194,8 +196,8 @@ export function registerWorldValidateRefs(
     "world_validate_refs",
     {
       description:
-        "File-scoped variant of `find_broken_refs`. Reads a single `.ent` or `.layer` file, " +
-        "walks the parsed tree to extract every `{GUID}path` reference, and reports which GUIDs resolve " +
+        "File-scoped variant of `find_broken_refs`. Reads a single `.ent` or `.layer` file (at most 8 MiB), " +
+        "walks every top-level block of it to extract every `{GUID}path` reference, and reports which GUIDs resolve " +
         "against the project-index and which don't. Use for spot-checking one prefab/world before publish; " +
         "use `find_broken_refs` for the index-wide sweep.",
       inputSchema: {
@@ -224,11 +226,11 @@ export function registerWorldValidateRefs(
           };
         }
 
-        const content = readFileSync(resolved, "utf-8");
-        const root = parse(content);
+        const content = readTextFileBounded(resolved);
 
+        // Every top-level block: a `.layer` holds one per placed entity.
         const refs: WorldRefEntry[] = [];
-        collectRefs(root, refs);
+        for (const node of parseTopLevelNodes(content)) collectRefs(node, refs);
 
         // Resolve each ref against the project-index. Same GUID may appear
         // many times in a file — cache lookups so we don't slam the DB.

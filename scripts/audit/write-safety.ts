@@ -44,7 +44,7 @@ export type RoundTripStatus = "present" | "partial" | "lossy" | "missing" | "n/a
 export interface TestCite {
   /** Repo-relative test file. */
   file: string;
-  /** A literal substring of the test's name (describe or it) in that file. */
+  /** The start of the test's name: the first argument of an it( or test( call in that file. */
   needle: string;
 }
 
@@ -300,7 +300,7 @@ export const ROWS: Row[] = [
   },
   {
     tool: "animation_graph",
-    actions: "edit author",
+    actions: "edit author setup",
     sources: ["src/tools/animation-graph.ts"],
     kind: "edit",
     parser: "CST",
@@ -315,6 +315,10 @@ export const ROWS: Row[] = [
       note: "every vanilla .agr and .agf",
     },
     accept: [{ type: ".agr .agf", evidence: "EV-W4-043", note: "probe P-W4-24 PARTIAL" }],
+    writeClass: {
+      kind: "whole-replace",
+      note: "author/setup write a new .agr/.ast; an existing one only with overwrite:true, each replaced file copied to a numbered .bak first (backUp)",
+    },
   },
   {
     tool: "procanim",
@@ -886,9 +890,42 @@ export function checkEvidence(id: string, root = REPO_ROOT): EvidenceCheck {
   return { id, found: true, pass: /:\s*(PASS|pass)\b/.test(summary), summary };
 }
 
+/**
+ * True when `index` in `text` sits after `//` on its line, or inside a block comment that opens at
+ * the start of a line (the rule live-safety.ts uses).
+ */
+function inComment(text: string, index: number): boolean {
+  const lineStart = text.lastIndexOf("\n", index - 1) + 1;
+  if (text.slice(lineStart, index).includes("//")) return true;
+  let open = -1;
+  for (const m of text.matchAll(/^[ \t]*\/\*/gm)) {
+    if (m.index! >= index) break;
+    open = m.index!;
+  }
+  if (open < 0) return false;
+  const close = text.indexOf("*/", text.indexOf("/*", open) + 2);
+  return close < 0 || close > index;
+}
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * A cited test is found when its needle starts the name (first argument) of an `it(` or `test(`
+ * call, in any quote form, outside a comment. `.skip` and `.todo` calls do not count (live-safety.ts
+ * hasTestName's rule). Unlike live-safety, an environment gate (`.skipIf(..)`, `.runIf(..)`, or
+ * `(cond ? it : it.skip)(`) still counts: the corpus round-trip tests cited here run only where the
+ * game install or a local corpus is present.
+ */
 export function checkTest(t: TestCite, root = REPO_ROOT): boolean {
   const text = read(t.file, root);
-  return text !== undefined && text.includes(t.needle);
+  if (text === undefined) return false;
+  const arg = String.raw`\((?:[^()]|\([^()]*\))*\)`;
+  const callee =
+    String.raw`(?:(?<![\w.$])(?:it|test)(?:\.(?:only|concurrent|sequential|fails))*(?:\.(?:skipIf|runIf)${arg})?` +
+    String.raw`|\([^()?]*\?\s*(?:it|test)\s*:\s*(?:it|test)\.skip\s*\))`;
+  const re = new RegExp(`${callee}\\s*\\(\\s*["'\`]${escapeRe(t.needle)}`, "g");
+  for (const m of text.matchAll(re)) if (!inComment(text, m.index!)) return true;
+  return false;
 }
 
 /** Every file under src/tools that makes a write call. */

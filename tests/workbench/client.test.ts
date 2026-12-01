@@ -554,6 +554,9 @@ describe("ensureRunning launch coordination", () => {
 
   it("refuses a concurrent launch for a DIFFERENT gproj with LAUNCH_MISMATCH", async () => {
     const client = new WorkbenchClient("127.0.0.1", 1, config);
+    // No real tasklist probe: a Workbench open on this machine must not turn
+    // the expected "no exe" failure into an "already running" refusal.
+    client.workbenchPids = () => [];
     const a = join(tmp, "ModA", "ModA.gproj");
     const b = join(tmp, "ModB", "ModB.gproj");
     const first = client.ensureRunning(a);

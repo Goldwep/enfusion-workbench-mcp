@@ -917,10 +917,19 @@ function walkProject(
   want: Set<AudioKind>,
   sniffAll: boolean,
   out: Map<string, CatalogRow>,
-): void {
+): string | undefined {
   let visited = 0;
+  let cut: string | undefined;
+  const lowPrefix = prefix.toLowerCase();
   const walk = (dir: string, rel: string, depth: number): void => {
-    if (depth > 14 || visited > 60000) return;
+    if (depth > 14) {
+      cut ??= `folders deeper than 14 levels were not read (first: ${rel})`;
+      return;
+    }
+    if (visited > 60000) {
+      cut ??= "the walk stopped after 60000 files under the path";
+      return;
+    }
     let entries: import("node:fs").Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -931,11 +940,14 @@ function walkProject(
       if (e.name.startsWith(".") || e.name === "node_modules") continue;
       const r = rel === "" ? e.name : `${rel}/${e.name}`;
       if (e.isDirectory()) {
-        walk(join(dir, e.name), r, depth + 1);
+        // Only folders on the way to the prefix, or under it, can hold a match.
+        const d = `${r.toLowerCase()}/`;
+        if (d.startsWith(lowPrefix) || lowPrefix.startsWith(d))
+          walk(join(dir, e.name), r, depth + 1);
         continue;
       }
+      if (!e.isFile() || !r.toLowerCase().startsWith(lowPrefix)) continue;
       visited++;
-      if (!e.isFile() || !r.toLowerCase().startsWith(prefix.toLowerCase())) continue;
       const kind = kindOfPath(r);
       if (!kind || !want.has(kind)) continue;
       const file = join(dir, e.name);
@@ -958,6 +970,7 @@ function walkProject(
   };
   // A prefix names a folder or the start of a file name; walk from the project root.
   walk(root, "", 0);
+  return cut;
 }
 
 function catalogAction(req: AudioRequest, config: Config): ActionResponse {
@@ -999,10 +1012,12 @@ function catalogAction(req: AudioRequest, config: Config): ActionResponse {
       rows.set(p.toLowerCase(), { path: p, kind, source: "game", bytes });
     }
   }
-  if (root) walkProject(resolve(root), prefix, want, sniffAll, rows);
+  const cut = root ? walkProject(resolve(root), prefix, want, sniffAll, rows) : undefined;
   const all = [...rows.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const p = pageOf(all, req);
   const warnings: string[] = [];
+  if (cut)
+    warnings.push(`the project list is incomplete: ${cut}; narrow it with path (a folder prefix)`);
   if (!vfs)
     warnings.push("game paks not available (ENFUSION_GAME_PATH): only project files are listed");
   if (!root) warnings.push("no project path: only game files are listed");
@@ -1080,6 +1095,7 @@ function setOp(model: AudioModel, req: AudioRequest): OpResult {
   if (segs[0].name === "id")
     return bad("the id of a node is structural; this tool does not change it");
   const path = `${n.path}.${req.key}`;
+  const warnings = newKeyWarnings(model.doc, n.path, req.key, path);
   const ch = setCommon(model.doc, path, req.value, req.quoted);
   return {
     changes: [
@@ -1089,8 +1105,38 @@ function setOp(model: AudioModel, req: AudioRequest): OpResult {
         after: ch.after,
       },
     ],
-    warnings: [],
+    warnings,
   };
+}
+
+/**
+ * A set on a key the node does not carry adds a new property line (a default
+ * the file left out is set this way), so a misspelt or wrongly cased key is
+ * written as a new property too; the warning says so and names the node's keys.
+ */
+function newKeyWarnings(doc: CstDocument, nodePath: string, key: string, path: string): string[] {
+  if (rawOf(doc, path) !== null) return [];
+  let keys: string[] = [];
+  try {
+    const block = doc.resolve(nodePath);
+    if (block.kind === "object")
+      keys = block.children.flatMap((c) =>
+        c.kind === "object" || c.kind === "scalar" ? [c.key] : [],
+      );
+  } catch {
+    keys = [];
+  }
+  const head = parsePath(key)[0].name;
+  const sameButCase =
+    head === undefined
+      ? undefined
+      : keys.find((k) => k !== head && k.toLowerCase() === head.toLowerCase());
+  const shown = keys.slice(0, 30).join(", ") + (keys.length > 30 ? ", ..." : "");
+  return [
+    sameButCase !== undefined
+      ? `${key} is not set on this node, but ${sameButCase} is (the case differs): a new property ${key} is added and ${sameButCase} is left unchanged`
+      : `${key} is not set on this node: a new property line is added; check the name (the node's keys: ${shown || "none"})`,
+  ];
 }
 
 function renameEventOp(model: AudioModel, req: AudioRequest): OpResult {

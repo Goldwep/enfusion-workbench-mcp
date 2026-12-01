@@ -173,6 +173,13 @@ export function formatScenarioDiff(d: ScenarioDiffSummary): string {
   const afterName = basename(d.after.path);
   lines.push(`## Scenario diff: ${beforeName} -> ${afterName}`);
   lines.push("");
+  // Factions, bases and objectives usually live in the world's .layer files,
+  // which this diff does not read (audit A095).
+  lines.push(
+    "_Factions, bases/spawns, objectives and layer files are counted from the mission header .conf only; " +
+      "the world's `.layer` files are not read (scenario_inspect on each side counts them)._",
+  );
+  lines.push("");
 
   lines.push(
     `- Game mode: ${d.before.shape.gameModeClass} -> ${d.after.shape.gameModeClass}  [${d.gameModeChanged ? "CHANGED" : "unchanged"}]`,
@@ -233,6 +240,8 @@ export function registerScenarioDiff(server: McpServer): void {
         "Compute a high-level structural diff between two scenario .conf files. " +
         "Reports per-section deltas (game-mode class, linked world, factions, base/spawn count, objective count, layer set) " +
         "plus a list of scalar properties whose values differ. " +
+        "Factions, base/spawn and objective counts and the layer set come from the mission header .conf only; " +
+        "the world's .layer files, where those entities usually live, are not read (use scenario_inspect for layer counts). " +
         "Differs from `world_diff` (per-entity): this is per-section summary, useful for spotting what changed between a " +
         "Beta-Branch version of a scenario and its main-branch counterpart before merging. " +
         "Pure filesystem read — no project-index dependency.",

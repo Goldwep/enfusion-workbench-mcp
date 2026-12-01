@@ -1,9 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadContracts } from "../manifest/contract.js";
-import { shouldRegister } from "../manifest/tiers.js";
+import { shouldRegister, TIERS as TOOL_TIERS } from "../manifest/tiers.js";
 import { compareCodeUnits } from "../census/canon.js";
 import type { Config } from "../config.js";
 import { loadAliases } from "../census/census-config.js";
@@ -36,6 +37,7 @@ import {
 import { loadDiagCatalog } from "../census/diag-catalog.js";
 import { readCurrentBuild, loadLocatorRecords } from "../gui/locators.js";
 import { loadAllowListFile, runRefusal } from "./wb-menu.js";
+import { allowListOf } from "./wb-plugin.js";
 import {
   LEGACY_ACTIONS as TERRAIN_LEGACY,
   OTHER_TOOL_ACTIONS as TERRAIN_OTHER,
@@ -143,10 +145,8 @@ export function loadReach(root: string): ReachContext {
       guiRows.add((e as { id: string }).id);
   }
   const pluginRun = new Set<string>();
-  for (const e of Array.isArray(policy.plugin_run_allow_list) ? policy.plugin_run_allow_list : []) {
-    const cls = (e as { class?: unknown })?.class;
-    if (typeof cls === "string") pluginRun.add(cls);
-  }
+  // The shape wb_plugin run reads: plugin_run_allow_list.allow_list of [module, class] pairs.
+  for (const e of allowListOf(policy, "plugin_run_allow_list")) pluginRun.add(e.className);
   const diag = new Map<string, { enumName: string; kind: string }>();
   try {
     for (const e of loadDiagCatalog(join(root, "diag-catalog.json"))?.entries ?? []) {
@@ -430,8 +430,24 @@ export interface HowtoResult {
 /** Tool name to its registered actions, as the handler contracts list them. */
 export type RegisteredActions = ReadonlyMap<string, readonly string[]>;
 
-/** `<repo>/contracts`, from both `src/tools/` and a compiled `dist/tools/`. */
-const CONTRACTS_DIR = resolve(import.meta.dirname ?? ".", "..", "..", "contracts");
+/**
+ * `<repo>/contracts`, from both `src/tools/` and a compiled `dist/tools/`. Built from
+ * import.meta.url: import.meta.dirname exists only from Node 20.11 and engines allows 20.0.
+ */
+const CONTRACTS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "contracts");
+
+/**
+ * Contracts no registered tool serves (A304/A305). EMCP_WB_Info names wb_diagnose, which never
+ * calls it; EMCP_WB_Ping (wb_ping) and EMCP_WB_EditorControl (wb_editor) name tools that are not
+ * registered, their actions being reached through wb_connect, wb_play, wb_stop, wb_module and
+ * wb_undo_redo. registeredActions leaves them out, as it does any contract whose tool is not in
+ * the tier table, so howto neither advertises their actions nor warns against the tool's own.
+ */
+export const UNSERVED_CONTRACT_HANDLERS: ReadonlySet<string> = new Set([
+  "EMCP_WB_Info",
+  "EMCP_WB_Ping",
+  "EMCP_WB_EditorControl",
+]);
 
 let contractActions: RegisteredActions | undefined;
 
@@ -458,6 +474,7 @@ export function registeredActions(dir?: string): RegisteredActions {
   const map = new Map<string, string[]>();
   try {
     for (const c of loadContracts(dir ?? CONTRACTS_DIR)) {
+      if (UNSERVED_CONTRACT_HANDLERS.has(c.handler) || !Object.hasOwn(TOOL_TIERS, c.tool)) continue;
       const adj = CONTRACT_ADJUSTMENTS[c.tool] ?? {};
       const names = c.actions.map((a) => a.name).filter((n) => !adj.stripped?.includes(n));
       for (const l of adj.legacy ?? []) if (!names.includes(l)) names.push(l);

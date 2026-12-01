@@ -6,9 +6,10 @@
  *   1. Read the PID file at the given path. Missing → "not_running".
  *   2. Probe liveness via `process.kill(pid, 0)`. Dead → "not_running"
  *      and clean up the stale PID file.
- *   3. Send SIGTERM. On Windows, Node maps SIGTERM to TerminateProcess
- *      which is roughly equivalent to a forceful close — but the dedicated
- *      server may still take a moment to shut down cleanly, so we poll.
+ *   3. Send a graceful stop request. POSIX: SIGTERM. Windows: Node maps
+ *      SIGTERM to TerminateProcess (a hard kill), so `taskkill /PID <pid> /T`
+ *      without /F is used instead; it posts a close request. When Windows
+ *      refuses it (a process only a forced kill ends), skip to step 5 at once.
  *   4. Poll up to `timeout_ms` (default 5000) for the process to exit.
  *   5. If still alive after timeout, fall back to a hard kill:
  *        - Windows: `taskkill /F /PID <pid> /T` via execFileSync (no shell).
@@ -75,8 +76,13 @@ export interface StopResult {
 export interface StopDeps {
   /** Liveness probe. Should mirror `process.kill(pid, 0)` semantics. */
   isAlive: (pid: number) => boolean;
-  /** SIGTERM-equivalent. Should not throw on ESRCH. */
-  sendSigterm: (pid: number) => void;
+  /**
+   * Graceful stop request. Should not throw on ESRCH. Returns `false` when
+   * the request could not be delivered (win32: `taskkill` without /F refused,
+   * e.g. a console process that only a forced kill ends), so the caller goes
+   * straight to the force-kill instead of waiting out the timeout.
+   */
+  sendSigterm: (pid: number) => boolean | void;
   /** SIGKILL-equivalent (taskkill /F on Windows). */
   sendSigkill: (pid: number) => void;
   /** Sleep — milliseconds. Tests can replace this with a no-op. */
@@ -96,6 +102,20 @@ export const defaultStopDeps: StopDeps = {
   isAlive: isProcessAlive,
   imageName: process.platform === "win32" ? processImageName : undefined,
   sendSigterm: (pid: number) => {
+    if (process.platform === "win32") {
+      // process.kill(pid, "SIGTERM") on Windows is TerminateProcess, a hard
+      // kill. taskkill without /F posts a close request instead; /T reaches
+      // the children. It fails for a process that only a forced kill ends.
+      try {
+        execFileSync("taskkill", ["/PID", String(pid), "/T"], {
+          stdio: "ignore",
+          shell: false,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    }
     try {
       process.kill(pid, "SIGTERM");
     } catch (e) {
@@ -197,13 +217,15 @@ export async function stopServer(opts: {
     }
   }
 
-  // 3. SIGTERM.
-  deps.sendSigterm(contents.pid);
+  // 3. Graceful stop request (SIGTERM; win32: taskkill without /F).
+  const delivered = deps.sendSigterm(contents.pid);
+  const refused = delivered === false;
 
-  // 4. Poll until the process exits or we hit the timeout.
+  // 4. Poll until the process exits or we hit the timeout. A refused request
+  // skips the wait: nothing will make the process exit on its own.
   const deadline = deps.now() + timeoutMs;
-  let stillAlive = true;
-  while (deps.now() < deadline) {
+  let stillAlive = refused ? deps.isAlive(contents.pid) : true;
+  while (stillAlive && !refused && deps.now() < deadline) {
     await deps.sleep(POLL_INTERVAL_MS);
     if (!deps.isAlive(contents.pid)) {
       stillAlive = false;
@@ -221,7 +243,9 @@ export async function stopServer(opts: {
   }
 
   // 5. Force-kill fallback.
-  let forceErr: string | undefined;
+  let forceErr: string | undefined = refused
+    ? "The graceful close request was refused (the process can only be terminated forcefully), so it was force-killed without waiting"
+    : undefined;
   try {
     deps.sendSigkill(contents.pid);
   } catch (e) {

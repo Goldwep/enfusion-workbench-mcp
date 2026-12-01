@@ -28,7 +28,7 @@
 
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { findGameAcrossSteamLibraries, steamRootOf } from "../utils/steam.js";
 import { logger } from "../utils/logger.js";
 import { checkLease, leaseBlocker, resolveLeasePath } from "./lease.js";
@@ -113,14 +113,15 @@ const DEFAULT_MAX_OUTPUT_BYTES = 1 * 1024 * 1024;
  */
 export const WORKBENCH_IMAGE = "ArmaReforgerWorkbenchSteamDiag.exe";
 
+type ExecFn = (file: string, args: string[]) => string;
+const defaultExec: ExecFn = (f, a) => execFileSync(f, a, { encoding: "utf-8", windowsHide: true });
+
 /**
  * PIDs of running Workbench instances (win32 via `tasklist`, argv array, no
- * shell). Empty elsewhere or on error. Injectable for tests.
+ * shell). Empty elsewhere; `null` when the process table could not be read
+ * (tasklist missing from PATH, access denied). Injectable for tests.
  */
-export function runningWorkbenchPids(
-  exec: (file: string, args: string[]) => string = (f, a) =>
-    execFileSync(f, a, { encoding: "utf-8", windowsHide: true }),
-): number[] {
+export function probeWorkbenchPids(exec: ExecFn = defaultExec): number[] | null {
   if (process.platform !== "win32") return [];
   try {
     const out = exec("tasklist", ["/FI", `IMAGENAME eq ${WORKBENCH_IMAGE}`, "/FO", "CSV", "/NH"]);
@@ -131,8 +132,16 @@ export function runningWorkbenchPids(
     }
     return pids;
   } catch {
-    return [];
+    return null;
   }
+}
+
+/**
+ * PIDs of running Workbench instances. Empty elsewhere or on error (use
+ * {@link probeWorkbenchPids} to tell an unreadable process table apart).
+ */
+export function runningWorkbenchPids(exec: ExecFn = defaultExec): number[] {
+  return probeWorkbenchPids(exec) ?? [];
 }
 
 /**
@@ -142,9 +151,11 @@ export function runningWorkbenchPids(
  * session and re-opens the launcher picker (live-observed 2026-09-03 — the
  * open editor session was lost and a different recent project was opened).
  * Returns a user-facing refusal message, or null when it is safe to spawn.
+ * `pids === null` (process table unreadable) refuses: an unknown process
+ * table is not "no Workbench running".
  */
 export function headlessSpawnBlocker(
-  pids: number[] = runningWorkbenchPids(),
+  pids: number[] | null = probeWorkbenchPids(),
   config?: Pick<Config, "leasePath">,
 ): string | null {
   // Plan 5.1: no headless launch while another session holds the Workbench lease.
@@ -158,12 +169,20 @@ export function headlessSpawnBlocker(
       );
     }
   }
+  if (pids === null) {
+    return (
+      "Refusing to start a headless Workbench run: could not read the process table " +
+      `(tasklist failed), so it is unknown whether ${WORKBENCH_IMAGE} is already running. ` +
+      "Steam's single-instance launcher would forward the arguments to an open Workbench. " +
+      "Check that tasklist runs, close any open Workbench, then retry."
+    );
+  }
   if (pids.length === 0) return null;
   return (
     `Refusing to start a headless Workbench run: ${WORKBENCH_IMAGE} is already running ` +
     `(pid ${pids.join(", ")}). Steam's single-instance launcher would forward the arguments ` +
     "to the open Workbench, dropping the live session and re-opening the project picker. " +
-    "Close Workbench (or wb_stop your session) first, then retry."
+    "Close Workbench by hand first (no tool closes it), then retry."
   );
 }
 
@@ -180,7 +199,21 @@ export function resolveHeadlessCwd(workbenchPath: string, gamePath?: string): st
   if (gamePath && existsSync(join(gamePath, "addons"))) return gamePath;
   const scanned = findGameAcrossSteamLibraries("Arma Reforger", [steamRootOf(workbenchPath)]);
   if (scanned) return scanned;
-  return join(workbenchPath, "Workbench");
+  return dirname(resolveWorkbenchExe(workbenchPath));
+}
+
+/**
+ * Path of the Workbench exe under `workbenchPath`, which may be the Tools
+ * root or its Workbench subdirectory (same candidates as the GUI launcher,
+ * client.ts findWorkbenchExe). Returns the first existing candidate, else
+ * the Tools-root form `<workbenchPath>/Workbench/<exe>`.
+ */
+export function resolveWorkbenchExe(workbenchPath: string): string {
+  const sub = join(workbenchPath, "Workbench", WORKBENCH_EXE);
+  if (existsSync(sub)) return sub;
+  const root = join(workbenchPath, WORKBENCH_EXE);
+  if (existsSync(root)) return root;
+  return sub;
 }
 
 export function buildTaskkillArgv(pid: number): string[] {
@@ -279,7 +312,7 @@ export function runWorkbench(opts: RunOptions): Promise<RunResult> {
   } catch (e) {
     return Promise.reject(e);
   }
-  const exePath = opts.exePath ?? join(opts.workbenchPath, "Workbench", WORKBENCH_EXE);
+  const exePath = opts.exePath ?? resolveWorkbenchExe(opts.workbenchPath);
   if (!existsSync(exePath)) {
     return Promise.reject(
       new Error(

@@ -268,7 +268,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    return { error: fail(action, target, c.code, c.message) };
+    return { error: fail(action, target, c.code, c.message, c.next) };
   }
 }
 

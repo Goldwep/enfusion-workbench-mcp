@@ -145,13 +145,61 @@ function fail(
   };
 }
 
-/** Maps a client failure to a response code (MODAL_OPEN, LOST and WEDGED keep their names). */
-export function codeOfClientError(e: unknown): { code: ModuleErrorCode; message: string } {
+/** next for a read the client timed out on: Workbench answered nothing in time but is running. */
+export const TIMEOUT_NEXT =
+  "Workbench is running but did not answer in time (busy, e.g. loading a world); wait and retry the read, or check it with wb_state. Do not relaunch it.";
+/** next for an API_ERROR: Workbench answered, so it is running. */
+export const API_ERROR_NEXT =
+  "Workbench is running and answered an API error (see message); 'Undefined API func' means the handler is not loaded: wb_scripts reload. Do not relaunch it.";
+/** next for a refused lease: nothing was sent, and wb_launch is refused for the same reason. */
+export const LEASE_HELD_NEXT =
+  "Another session holds the Workbench lease (see message); nothing was sent and wb_launch is refused too. Ask the owner which session to stop.";
+/** next for a refused auto-launch (client.ts AUTOLAUNCH_REFUSED). */
+export const AUTOLAUNCH_REFUSED_NEXT =
+  "Workbench is not running and auto-launch was refused (see message); wb_launch with an explicit gprojPath.";
+/** next for a broken connection or an unreadable answer: Workbench may still be running. */
+export const PROTOCOL_ERROR_NEXT =
+  "The connection broke or the answer could not be read (see message); check whether Workbench is running (wb_state) before any wb_launch.";
+/** next for a failed launch or handler recovery: the client's message names cause and remedy. */
+export const LAUNCH_FAILED_NEXT =
+  "A launch or handler recovery failed; the message names the cause and its remedy. Workbench may be running: check with wb_state before any wb_launch.";
+
+/**
+ * Maps a client failure to a response code and, where the code's shared next text would send the
+ * caller the wrong way, a next of its own (callers pass it to fail). MODAL_OPEN, LOST and WEDGED
+ * keep their names; only a refused connection means Workbench is not running (UNREACHABLE with
+ * the shared text). A read that timed out is BUSY and an API error HANDLER_ERROR: Workbench is
+ * running in both. A lease, auto-launch, protocol or launch failure stays UNREACHABLE with its own
+ * next. Any other error (no WorkbenchError) stays UNREACHABLE.
+ */
+export function codeOfClientError(e: unknown): {
+  code: ModuleErrorCode;
+  message: string;
+  next?: string;
+} {
   const message = e instanceof Error ? e.message : String(e);
   if (e instanceof WorkbenchError) {
-    if (e.code === "MODAL_OPEN") return { code: "MODAL_OPEN", message };
-    if (e.code === "LOST") return { code: "LOST", message };
-    if (e.code === "WEDGED") return { code: "WEDGED", message };
+    switch (e.code) {
+      case "MODAL_OPEN":
+      case "LOST":
+      case "WEDGED":
+        return { code: e.code, message };
+      case "TIMEOUT":
+        return { code: "BUSY", message, next: TIMEOUT_NEXT };
+      case "API_ERROR":
+        return { code: "HANDLER_ERROR", message, next: API_ERROR_NEXT };
+      case "LEASE_HELD":
+        return { code: "UNREACHABLE", message, next: LEASE_HELD_NEXT };
+      case "AUTOLAUNCH_REFUSED":
+        return { code: "UNREACHABLE", message, next: AUTOLAUNCH_REFUSED_NEXT };
+      case "PROTOCOL_ERROR":
+        return { code: "UNREACHABLE", message, next: PROTOCOL_ERROR_NEXT };
+      case "LAUNCH_FAILED":
+      case "LAUNCH_MISMATCH":
+        return { code: "UNREACHABLE", message, next: LAUNCH_FAILED_NEXT };
+      default:
+        break;
+    }
   }
   return { code: "UNREACHABLE", message };
 }
@@ -373,7 +421,18 @@ function shapeOk(args: ModuleArgs, target: string, r: Record<string, unknown>): 
           readback,
           warnings,
         };
-        ok.next = "wb_module save with confirm: true writes the world named in readback";
+        // The handler's dry run names the refusal a confirmed save would meet (A025).
+        const dryMessage = str(r.message);
+        const form = str(r.worldPathForm);
+        if (form !== "project" || dryMessage.includes("would be refused")) {
+          if (dryMessage) warnings.push(dryMessage);
+          ok.next =
+            form !== "project" || dryMessage.includes("NOT_IN_PROJECT")
+              ? "open a world of the project you have open, then wb_module save again"
+              : "open a world (wb_module setResource), then wb_module save again";
+        } else {
+          ok.next = "wb_module save with confirm: true writes the world named in readback";
+        }
         return ok;
       }
       // No proven call reads the dirty state: 'before' is unknown.
@@ -392,8 +451,17 @@ function shapeOk(args: ModuleArgs, target: string, r: Record<string, unknown>): 
       warnings.push(
         "ExecuteAction answers only true or false; what the menu item changed is not read back",
       );
+      // A false is an error, as wb_menu run answers it (ENGINE_FALSE): nothing is known to have run.
       if (!truthy(r.result)) {
-        warnings.push("ExecuteAction returned false: the label may be wrong or unavailable");
+        const e = fail(
+          args.action,
+          target,
+          "ENGINE_FALSE",
+          "ExecuteAction returned false: the label may be wrong or unavailable",
+          ENGINE_FALSE_NEXT,
+        );
+        e.readback = readback;
+        return e;
       }
       break;
     default:
@@ -414,7 +482,14 @@ async function doFront(client: ModuleClient, args: ModuleArgs, target: string) {
   if (moduleAllowsRead(module)) {
     const r = await send(client, buildWireRequest({ action: "info", module }), true);
     const f = handlerFailure("front", target, r);
-    readback = f ? { error: f.message } : { isOpen: truthy(r.isOpen) };
+    readback = f
+      ? { error: f.message }
+      : { isOpen: truthy(r.isOpen), mayHaveOpened: truthy(r.mayHaveOpened) };
+    if (!f) {
+      warnings.push(
+        "the read-back calls GetModule, which opens the module window if it was closed: isOpen true does not show it was open before front",
+      );
+    }
     if (!f && !truthy(r.isOpen)) warnings.push(`${module} is not open; front cannot show it`);
   } else {
     warnings.push("ParticleEditor is never read back");
@@ -493,7 +568,7 @@ export function precheck(args: ModuleArgs): ModuleError | { resourcePath?: strin
         printTarget(t),
         "INVALID_ARGUMENT",
         `${module} cannot open ${t.path}: ${why}; nothing was opened`,
-        `wb_module setResource module ${owner} (or wb_resources open)`,
+        `wb_module setResource module ${owner} (or wb_resources open, extended toolset)`,
       );
     }
     return { resourcePath: t.path };
@@ -581,7 +656,7 @@ export async function runModule(
   } catch (e) {
     if (e instanceof VocabularyError) return fail(args.action, target, e.code, e.message);
     const c = codeOfClientError(e);
-    const f = fail(args.action, target, c.code, c.message);
+    const f = fail(args.action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && !READ_ACTIONS.includes(args.action)) {
       f.next =
         "The call was lost and is never retried; read back with wb_module info or list first.";

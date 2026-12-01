@@ -6,8 +6,57 @@ import type {
   EnumSearchResult,
   PropertySearchResult,
 } from "../index/search-engine.js";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ClassInfo, SourceProvenance } from "../index/types.js";
 import { normalizeClassName } from "../scraper/signature.js";
+
+/** `<repo>/data`, the default data folder (config.ts), from both `src/tools/` and `dist/tools/`. */
+const DEFAULT_DATA_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "data");
+
+const buildLines = new Map<string, string>();
+
+/**
+ * The data folder the engine loaded its index from (its constructor argument), so the build
+ * line describes the index the answers come from; the default data folder when unreadable.
+ */
+export function engineDataDir(searchEngine: SearchEngine): string {
+  const dir = (searchEngine as unknown as { dataDir?: unknown }).dataDir;
+  return typeof dir === "string" && dir.length > 0 ? dir : DEFAULT_DATA_DIR;
+}
+
+/**
+ * The line that says which build the API index was scraped from (A267), read from
+ * `<dataDir>/api/scrape-meta.json`: `sourceBackfill.build` and `buildBranch`, for example
+ * `Index: 1.8.0.13 scrape (stable_1_88_80)`. Empty when the file is missing or names no build.
+ * api_search and component_search print it under every answer.
+ */
+export function indexBuildLine(dataDir: string = DEFAULT_DATA_DIR): string {
+  const cached = buildLines.get(dataDir);
+  if (cached !== undefined) return cached;
+  let line = "";
+  try {
+    const meta = JSON.parse(readFileSync(resolve(dataDir, "api", "scrape-meta.json"), "utf-8")) as {
+      buildBranch?: unknown;
+      sourceBackfill?: { build?: unknown };
+    };
+    const build = typeof meta.sourceBackfill?.build === "string" ? meta.sourceBackfill.build : "";
+    const branch = typeof meta.buildBranch === "string" ? meta.buildBranch : "";
+    if (build) line = `Index: ${build} scrape${branch ? ` (${branch})` : ""}`;
+    else if (branch) line = `Index: ${branch} scrape`;
+  } catch {
+    // no scrape metadata: say nothing about the build
+  }
+  buildLines.set(dataDir, line);
+  return line;
+}
+
+/** `text` with the index build line under it, when one is known. */
+export function withIndexBuild(text: string, dataDir?: string): string {
+  const line = indexBuildLine(dataDir);
+  return line ? `${text}\n\n${line}` : text;
+}
 
 /** A guard as the source writes it: `ENABLE_DIAG` → `#ifdef ENABLE_DIAG`, `!WORKBENCH` → `#ifndef WORKBENCH`, `if <expr>` → `#if <expr>`. */
 function guardDirective(guard: string): string {
@@ -122,6 +171,16 @@ function formatClassResult(
     }
     if (!verbose && cls.methods.length > 10) {
       lines.push(`  ... and ${cls.methods.length - 10} more`);
+    }
+  }
+
+  if (!verbose) {
+    const hidden = cls.protectedMethods.length + (cls.protectedProperties || []).length;
+    if (hidden > 0) {
+      lines.push("");
+      lines.push(
+        `(${hidden} protected member(s) not shown; search the exact class name to list them)`,
+      );
     }
   }
 
@@ -244,13 +303,31 @@ function formatClassResult(
   return lines.join("\n");
 }
 
+/** Marker for a method the fuzzy fallback found (edit distance or trigram), not a name match. */
+function fuzzyNote(r: MethodSearchResult): string {
+  return r.fuzzy ? " [fuzzy match: the name differs from the query]" : "";
+}
+
+/**
+ * Answer for type: 'enum' with no results. The shipped scrape holds no enum declarations
+ * (A256), so say that only enum-like constant classes are searchable.
+ */
+export function noEnumsText(query: string, enumDeclarationCount: number): string {
+  const base = `No enums found matching "${query}".`;
+  return enumDeclarationCount === 0
+    ? `${base} The scraped index holds no enum declarations; only enum-like constant classes (no methods, every property static or const) are searchable. Try type: 'class' or 'any' for the enum's name.`
+    : base;
+}
+
 function formatMethodResult(results: MethodSearchResult[]): string {
   const lines: string[] = [];
   lines.push(`Found ${results.length} method match${results.length !== 1 ? "es" : ""}:\n`);
 
   for (let i = 0; i < results.length; i++) {
     const r = results[i];
-    lines.push(`${i + 1}. ${r.className}.${r.method.signature}${provenanceNote(r.method)}`);
+    lines.push(
+      `${i + 1}. ${r.className}.${r.method.signature}${provenanceNote(r.method)}${fuzzyNote(r)}`,
+    );
     if (r.method.description) {
       lines.push(`   ${r.method.description}`);
     }
@@ -400,18 +477,47 @@ function formatPropertyResult(results: PropertySearchResult[]): string {
   return lines.join("\n");
 }
 
-export function registerApiSearch(server: McpServer, searchEngine: SearchEngine): void {
+/** One class in full: every member, its inherited members and its group's other classes. */
+function formatClassVerbose(cls: ClassInfo, searchEngine: SearchEngine): string {
+  let inheritedCtx: InheritedContext | undefined;
+  if (cls.parents.length > 0) {
+    const chain = searchEngine.getInheritanceChain(cls.name);
+    const inherited = searchEngine.getInheritedMembersLimited(cls.name, 3);
+    inheritedCtx = { ...inherited, totalAncestorCount: chain.length - 1 };
+  }
+  let siblings: string[] | undefined;
+  if (cls.group) {
+    const group = searchEngine.getGroup(cls.group);
+    if (group) siblings = group.classes.filter((name) => name !== cls.name);
+  }
+  return formatClassResult(cls, true, inheritedCtx, siblings, searchEngine.getChildren(cls.name));
+}
+
+/** The class whose name is the query (any case), shown in full when other classes also match. */
+function exactClassOf(classes: readonly ClassInfo[], query: string): ClassInfo | undefined {
+  const q = query.trim().toLowerCase();
+  return classes.find((c) => c.name.toLowerCase() === q);
+}
+
+/** `dataDir` locates scrape-meta.json; by default the folder the engine loaded. */
+export function registerApiSearch(
+  server: McpServer,
+  searchEngine: SearchEngine,
+  dataDir: string = engineDataDir(searchEngine),
+): void {
   server.registerTool(
     "api_search",
     {
       description:
-        "Search the Enfusion / Arma Reforger script API by class name, method name, or keyword. Results automatically include inherited methods from parent classes, detect enum-like constant classes (use type: 'enum'), and show related sibling classes from the same API group. Use format: 'tree' with class searches to visualize the full inheritance hierarchy as an ASCII tree. For component-specific searches (finding what to attach to entities), use the component_search tool for more targeted filtering by category and event handlers.",
+        "Search the Enfusion / Arma Reforger script API by class name, method name, or keyword. A class whose name is the query (any case), or the only class that matches, is shown in full: every member including protected ones, the methods inherited from its parent classes, and related sibling classes from the same API group; other matching classes are listed in a short form (or by name only for type: 'class'). type: 'enum' finds enum-like constant classes (no methods, every property static or const); the scraped index holds no enum declarations, so a real enum is not found by it. A method the fuzzy fallback found is marked as a fuzzy match. Every answer ends with the build the index was scraped from. Use format: 'tree' with class searches to visualize the full inheritance hierarchy as an ASCII tree. For component-specific searches (finding what to attach to entities), use the component_search tool for more targeted filtering by category and event handlers.",
       inputSchema: {
         query: z.string().describe("Class name, method name, or keyword to search for"),
         type: z
           .enum(["class", "method", "enum", "property", "any"])
           .default("any")
-          .describe("Narrow search to classes, methods, enums, or properties"),
+          .describe(
+            "Narrow search to classes, methods, enum-like constant classes ('enum'), or properties",
+          ),
         source: z
           .enum(["enfusion", "arma", "all"])
           .default("all")
@@ -444,28 +550,14 @@ export function registerApiSearch(server: McpServer, searchEngine: SearchEngine)
               text += `\n... and ${results.length - 5} more`;
             }
           }
-        } else if (results.length === 1) {
-          const cls = results[0];
-          let inheritedCtx: InheritedContext | undefined;
-          if (cls.parents.length > 0) {
-            const chain = searchEngine.getInheritanceChain(cls.name);
-            const inherited = searchEngine.getInheritedMembersLimited(cls.name, 3);
-            inheritedCtx = { ...inherited, totalAncestorCount: chain.length - 1 };
+        } else if (results.length === 1 || exactClassOf(results, query)) {
+          // The class the query names (or the only match) in full; the other matches by name.
+          const cls = results.length === 1 ? results[0] : exactClassOf(results, query)!;
+          text = formatClassVerbose(cls, searchEngine);
+          const others = results.filter((c) => c !== cls);
+          if (others.length > 0) {
+            text += `\n\n---\nOther matches:\n${others.map((c) => `- ${c.name}`).join("\n")}`;
           }
-          let siblings: string[] | undefined;
-          if (cls.group) {
-            const group = searchEngine.getGroup(cls.group);
-            if (group) {
-              siblings = group.classes.filter((name) => name !== cls.name);
-            }
-          }
-          text = formatClassResult(
-            cls,
-            true,
-            inheritedCtx,
-            siblings,
-            searchEngine.getChildren(cls.name),
-          );
         } else {
           text = results
             .map((cls) =>
@@ -489,7 +581,7 @@ export function registerApiSearch(server: McpServer, searchEngine: SearchEngine)
       } else if (type === "enum") {
         const results = searchEngine.searchEnums(query, source, limit);
         if (results.length === 0) {
-          text = `No enums found matching "${query}".`;
+          text = noEnumsText(query, searchEngine.getEnumDeclarationCount());
         } else {
           text = formatEnumResult(results);
         }
@@ -512,7 +604,7 @@ export function registerApiSearch(server: McpServer, searchEngine: SearchEngine)
               .map((r) => {
                 if (r.type === "class" && r.classInfo) return `- ${r.classInfo.name} (class)`;
                 if (r.type === "method" && r.methodResult)
-                  return `- ${r.methodResult.className}.${r.methodResult.method.name} (method)${provenanceNote(r.methodResult.method)}`;
+                  return `- ${r.methodResult.className}.${r.methodResult.method.name} (method)${provenanceNote(r.methodResult.method)}${fuzzyNote(r.methodResult)}`;
                 if (r.type === "enum" && r.enumResult)
                   return `- ${r.enumResult.enumInfo.name} (enum)`;
                 if (r.type === "property" && r.propertyResult)
@@ -530,36 +622,30 @@ export function registerApiSearch(server: McpServer, searchEngine: SearchEngine)
           }
         } else {
           const parts: string[] = [];
+          // The class the query names is shown in full even when other results match too.
+          const exact = exactClassOf(
+            results.flatMap((r) => (r.type === "class" && r.classInfo ? [r.classInfo] : [])),
+            query,
+          );
           for (const r of results) {
             if (r.type === "class" && r.classInfo) {
-              const verbose = results.length === 1;
-              let inheritedCtx: InheritedContext | undefined;
-              if (verbose && r.classInfo.parents.length > 0) {
-                const chain = searchEngine.getInheritanceChain(r.classInfo.name);
-                const inherited = searchEngine.getInheritedMembersLimited(r.classInfo.name, 3);
-                inheritedCtx = { ...inherited, totalAncestorCount: chain.length - 1 };
-              }
-              let siblings: string[] | undefined;
-              if (verbose && r.classInfo.group) {
-                const group = searchEngine.getGroup(r.classInfo.group);
-                if (group) {
-                  siblings = group.classes.filter((name) => name !== r.classInfo!.name);
-                }
-              }
+              const verbose = results.length === 1 || r.classInfo === exact;
               parts.push(
-                formatClassResult(
-                  r.classInfo,
-                  verbose,
-                  inheritedCtx,
-                  siblings,
-                  searchEngine.getChildren(r.classInfo.name),
-                ),
+                verbose
+                  ? formatClassVerbose(r.classInfo, searchEngine)
+                  : formatClassResult(
+                      r.classInfo,
+                      false,
+                      undefined,
+                      undefined,
+                      searchEngine.getChildren(r.classInfo.name),
+                    ),
               );
             } else if (r.type === "method" && r.methodResult) {
               const mr = r.methodResult;
               const sourceLabel = mr.classSource === "enfusion" ? "Enfusion" : "Arma Reforger";
               parts.push(
-                `**Method:** ${mr.className}.${mr.method.signature}${provenanceNote(mr.method)}\n${mr.method.description || ""}\n(${sourceLabel}${mr.classGroup ? ` > ${mr.classGroup}` : ""})`,
+                `**Method:** ${mr.className}.${mr.method.signature}${provenanceNote(mr.method)}${fuzzyNote(mr)}\n${mr.method.description || ""}\n(${sourceLabel}${mr.classGroup ? ` > ${mr.classGroup}` : ""})`,
               );
             } else if (r.type === "enum" && r.enumResult) {
               const er = r.enumResult;
@@ -584,7 +670,7 @@ export function registerApiSearch(server: McpServer, searchEngine: SearchEngine)
         }
       }
 
-      return { content: [{ type: "text", text }] };
+      return { content: [{ type: "text", text: withIndexBuild(text, dataDir) }] };
     },
   );
 }

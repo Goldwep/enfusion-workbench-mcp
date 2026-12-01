@@ -10,8 +10,9 @@
  * The 1.x route (the BI MaterialValidator and TextureValidator NET handlers) is gone: material had
  * no verdict (KD-011) and texture only printed. The 1.x inputs still work: `action` material or
  * texture with `path` as a project-relative path, a `{GUID}path` resource name, or an absolute path
- * under the configured project, workshop or core root (turned into a root-relative path here
- * before anything is sent; any other absolute path is refused).
+ * under the configured project, workshop or core root (turned into a path relative to the addon
+ * folder holding it, the nearest folder with a .gproj, before anything is sent; any other absolute
+ * path is refused).
  *
  * The request is checked against the contract's per-action schema before anything is sent.
  * Nothing here names a sandbox or a project. Registered by src/server.ts.
@@ -35,6 +36,7 @@ import {
   type ErrorCode,
 } from "../manifest/vocabulary.js";
 import { isPathInsideRoot } from "../utils/path-guard.js";
+import { findGproj } from "../utils/game-paths.js";
 import { codeOfClientError } from "./wb-module.js";
 
 export const HANDLER = "EMCP_WB_Validate";
@@ -123,10 +125,29 @@ const GUID_PREFIX = /^(\{[0-9A-Fa-f]{16}\})(.*)$/;
 const ABSOLUTE = /^([A-Za-z]:[\\/]|[\\/])/;
 
 /**
+ * The addon folder `abs` sits in under `root`: the nearest folder from the file's own up to `root`
+ * (inclusive) that holds a .gproj. The project, workshop and core roots are parents of addon
+ * folders (src/config.ts) and the handler takes an addon-relative path, so the addon folder is
+ * stripped. With no .gproj on the way, `root` itself.
+ */
+function addonDirOf(abs: string, root: string): string {
+  const top = resolve(root);
+  let dir = dirname(abs);
+  while (isPathInsideRoot(dir, top)) {
+    if (findGproj(dir)) return dir;
+    if (dir === top) break;
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return top;
+}
+
+/**
  * The path to send. A relative path or a `{GUID}path` name passes the project-relative check
  * (no drive, no `..`). An absolute path (a 1.x input) must sit under a configured root and is
- * sent relative to it; `projectOnly` allows the project root alone (a write). Throws
- * VocabularyError.
+ * sent relative to its addon folder (addonDirOf); `projectOnly` allows the project root alone (a
+ * write). Throws VocabularyError.
  */
 export function toResourcePath(raw: string, config?: RootConfig, projectOnly = false): string {
   const trimmed = raw.trim();
@@ -153,7 +174,7 @@ export function toResourcePath(raw: string, config?: RootConfig, projectOnly = f
   const abs = resolve(trimmed);
   for (const root of roots) {
     if (!isPathInsideRoot(abs, root)) continue;
-    const rel = relative(resolve(root), abs).replace(/\\/g, "/");
+    const rel = relative(addonDirOf(abs, root), abs).replace(/\\/g, "/");
     if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) continue;
     return checkRelativePath(rel);
   }
@@ -269,7 +290,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && mutating) {
       f.next =
         "The call was lost and is never retried; read back with wb_validate texture and wb_meta get first.";
@@ -397,6 +418,17 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ActionOk 
           next = "The inverse is wb_meta set (or setAncestor) with each 'before' value.";
           if (params.rebuild === true && !rebuilt) {
             warnings.push("the rebuild was asked for but WaitForFile did not report it finished");
+          }
+        } else if (truthy(r.fatal)) {
+          // A fatal check the fixer cannot repair is not "nothing to fix".
+          next =
+            str(r.message) ||
+            "A check found an issue it cannot fix (UnfixedFatalIssue); nothing was written";
+          warnings.push(
+            "a check returned UnfixedFatalIssue (see checks); nothing was fixed and the meta was not written",
+          );
+          if (params.rebuild === true) {
+            warnings.push("rebuild was asked for but nothing was saved, so nothing was rebuilt");
           }
         } else {
           next = "Nothing needed fixing; the meta was not written.";

@@ -2,9 +2,9 @@ import { describe, it, expect, afterEach } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openProjectIndex } from "../../src/project-index/migrate.ts";
-import { ProjectIndex } from "../../src/project-index/project-index.ts";
-import { formatScript } from "../../src/tools/refactor-remove-unused.ts";
+import { openProjectIndex } from "../../src/project-index/migrate.js";
+import { ProjectIndex } from "../../src/project-index/project-index.js";
+import { formatScript } from "../../src/tools/refactor-remove-unused.js";
 
 /**
  * RBE-8 regression: the removal script must emit an ABSOLUTE on-disk path,

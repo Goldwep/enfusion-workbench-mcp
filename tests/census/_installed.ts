@@ -4,12 +4,18 @@
  * Several census tests run an enumerator over the real install and compare with
  * numbers recorded at one build. On another build those numbers are simply not
  * the install's, so such a block skips instead of failing: a game update is not
- * a regression of the enumerator. The check is the corpus baseline's
- * (tests/corpus/_corpus.ts): the census build is the baseline's build and the
- * paks hold the baseline's file count. The Tools install (executable, docs,
- * Blender add-on) is taken to move with the game.
+ * a regression of the enumerator. The check: the census build
+ * (data/census/current-build.json) is RECORDED_BUILD, the corpus baseline
+ * (tests/corpus/_corpus.ts) is that build too, and the paks hold the baseline's
+ * file count. The Tools install (executable, docs, Blender add-on) is taken to
+ * move with the game.
  *
  * True when there is no install to compare: each block has its own skip for that.
+ *
+ * Open: the census has moved past RECORDED_BUILD and the gated numbers have not
+ * been re-recorded, so with a game installed this is false on every machine and
+ * every gated block skips. Until they are re-recorded at the current census
+ * build, those blocks give no real-install count check.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

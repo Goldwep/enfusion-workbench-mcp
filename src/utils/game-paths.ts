@@ -43,8 +43,12 @@ export function findLooseFile(gameDataPath: string, relativePath: string): strin
   return null;
 }
 
-/** Find the addon directory: by modName (folder name) or first addon with a .gproj. */
+/**
+ * Find the addon directory: projectPath itself when it holds a .gproj (as resolveAddonRoot reads
+ * it, audit A125), else by modName (folder name) or the first addon with a .gproj.
+ */
 export function resolveAddonDir(projectPath: string, modName?: string): string | null {
+  if (findGproj(projectPath)) return resolve(projectPath);
   if (modName) {
     const base = resolve(projectPath);
     const dir = resolve(base, modName);

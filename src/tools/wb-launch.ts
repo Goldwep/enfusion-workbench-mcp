@@ -19,6 +19,25 @@ import {
 import { formatConnectionStatus } from "../workbench/status.js";
 import { handlerErrorMessage } from "../workbench/response.js";
 import { openResourceFailed } from "./wb-editor.js";
+import { checkRelativePath } from "../manifest/vocabulary.js";
+
+/** How to open a world with a core-tier tool (wb_open_resource is registered only under ENFUSION_TOOLSET=all). */
+const OPEN_WORLD_HINT = "`wb_module` action `setResource`, module `WorldEditor`, target `path:<world>`";
+
+/** wb_cleanup is extended-tier: the default core toolset does not register it. */
+const CLEANUP_HINT =
+  "call **wb_cleanup** with the mod directory path (an extended-tier tool: under the default core " +
+  "toolset enable it with ENFUSION_TOOLS=+wb_cleanup or ENFUSION_TOOLSET=extended), or delete that " +
+  "EnfusionMCP folder by hand";
+
+/** True when `gproj` is the .gproj the bare folder name resolves to under config.projectPath. */
+function isProjectPathAddon(config: Config, gproj: string, name: string): boolean {
+  const found = findDefaultModGproj({ ...config, defaultMod: name });
+  if (!found) return false;
+  const a = resolve(found);
+  const b = resolve(gproj);
+  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
 
 /** Project-relative paths of all .ent world files in a mod (skips Scripts/, capped walk). */
 function findWorldFiles(modDir: string, maxDepth = 4): string[] {
@@ -60,9 +79,13 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
         ".gproj) under the project path; without either the launch is refused and no addon is guessed. " +
         "An explicit gprojPath works even while the no-autolaunch marker exists. Launching takes the " +
         "machine-wide Workbench lease and is refused while another session holds it. Other wb_* tools " +
-        "auto-launch only the ENFUSION_DEFAULT_MOD project, and never while the no-autolaunch marker " +
-        "exists. IMPORTANT: When done working with Workbench, call wb_cleanup to remove the " +
-        "handler scripts from the mod before the user publishes.",
+        "auto-launch only the default-mod project, and never while the no-autolaunch marker exists; " +
+        "a successful launch with a gprojPath of an addon folder directly under the project path makes " +
+        "that addon the session's default mod (a gprojPath elsewhere leaves the default unchanged). " +
+        "IMPORTANT: When done working with Workbench, remove the handler scripts from the mod before " +
+        "the user publishes: wb_cleanup does it, but it is an extended-tier tool (enable it with " +
+        "ENFUSION_TOOLS=+wb_cleanup under the default core toolset), or delete " +
+        "Scripts/WorkbenchGame/EnfusionMCP/ by hand.",
       inputSchema: {
         gprojPath: z
           .string()
@@ -78,7 +101,8 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
           .optional()
           .describe(
             "Project-relative path of a world/scenario to open in the World Editor after launch " +
-              "(e.g., 'worlds/MP/MyMission.ent'). Without an open world most entity/terrain tools " +
+              "(e.g., 'worlds/MP/MyMission.ent'); an absolute, `$prefix:` or '..' path is refused " +
+              "before anything is launched. Without an open world most entity/terrain tools " +
               "have nothing to operate on. If omitted and the mod contains exactly one .ent file, " +
               "that world is opened automatically; with several, they are listed instead.",
           ),
@@ -94,6 +118,25 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
     },
     async ({ gprojPath, world, forceSettings }) => {
       try {
+        // The World Editor opens whatever path it is given: hold `world` to a
+        // project-relative path, as wb_open_resource does, before anything runs.
+        if (world !== undefined) {
+          try {
+            world = checkRelativePath(world);
+          } catch (e) {
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text:
+                    "**Launch Refused — world is not a project-relative path**\n\n" +
+                    `${e instanceof Error ? e.message : String(e)}\n\nNothing was probed, installed or launched.`,
+                },
+              ],
+              isError: true,
+            };
+          }
+        }
         // An explicit project, or the configured default mod's project. Never
         // a guessed addon: without either, a LAUNCH is refused. A Workbench
         // that is already running needs no project to be opened, so the
@@ -208,7 +251,7 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
           } else if (ents.length > 1) {
             worldNote =
               `\n\nThis mod has ${ents.length} worlds — none opened automatically. ` +
-              "Open one with `wb_open_resource`:\n" +
+              `Open one with ${OPEN_WORLD_HINT}:\n` +
               ents.map((w) => `- ${w}`).join("\n");
           }
         }
@@ -220,9 +263,19 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
           });
         }
         // Remember which addon was requested so other tools default to it
-        // (only once the launch was not refused).
+        // (only once the launch was not refused). Consumers resolve defaultMod
+        // by name under projectPath, so adopt it only when that name leads back
+        // to this same .gproj; a project elsewhere leaves the default alone.
+        let defaultModNote = "";
         if (gprojPath && modDir) {
-          config.defaultMod = basename(modDir);
+          if (isProjectPathAddon(config, gprojPath, basename(modDir))) {
+            config.defaultMod = basename(modDir);
+          } else {
+            defaultModNote =
+              `\n\nThe launched project is not an addon folder under ${config.projectPath}, so the ` +
+              `default mod was left as ${config.defaultMod ? `"${config.defaultMod}"` : "unset"}; ` +
+              "tools that resolve the default mod by name do not target this project.";
+          }
         }
 
         let worldFailed = false;
@@ -235,7 +288,7 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
             worldFailed = true;
             worldNote =
               `\n\n**World NOT opened** — \`${world}\` failed to open: ${handlerErrorMessage(openRes)}. ` +
-              "Workbench is running but no world is loaded; open one with `wb_open_resource` (check the project-relative path).";
+              `Workbench is running but no world is loaded; open one with ${OPEN_WORLD_HINT} (check the project-relative path).`;
           } else {
             worldNote =
               `\n\nOpening world **${world}** in the World Editor — large worlds take ` +
@@ -248,7 +301,7 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
             content: [
               {
                 type: "text" as const,
-                text: `**Workbench Already Running** — NET API is responding. All \`wb_*\` tools are available.${recoveredNote}${worldNote}${formatConnectionStatus(client)}`,
+                text: `**Workbench Already Running** — NET API is responding; the registered \`wb_*\` tools can reach it.${recoveredNote}${worldNote}${defaultModNote}${formatConnectionStatus(client)}`,
               },
             ],
             ...(worldFailed ? { isError: true } : {}),
@@ -257,7 +310,7 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
 
         const note =
           `\n\nNote: Handler scripts were copied to ${modDir}/Scripts/WorkbenchGame/EnfusionMCP/. ` +
-          "Call **wb_cleanup** with the mod directory path when done to remove them before publishing.";
+          `To remove them before publishing, ${CLEANUP_HINT}.`;
 
         // Launch-time observations (launcher picker auto-confirmed,
         // dependency visibility warnings) recorded by the client.
@@ -270,7 +323,7 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
           content: [
             {
               type: "text" as const,
-              text: `**Workbench Ready** — Launched, handler scripts installed, NET API responding. All \`wb_*\` tools are available.${launchNotes}${worldNote}${note}${formatConnectionStatus(client)}`,
+              text: `**Workbench Ready** — Launched, handler scripts installed, NET API responding; the registered \`wb_*\` tools can reach it.${launchNotes}${worldNote}${defaultModNote}${note}${formatConnectionStatus(client)}`,
             },
           ],
           ...(worldFailed ? { isError: true } : {}),

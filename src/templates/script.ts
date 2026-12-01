@@ -131,7 +131,10 @@ export function generateScript(opts: ScriptOptions): string {
 
   // Header comment
   if (opts.description) {
-    lines.push(`// ${opts.description}`);
+    // Every line is commented: a bare second line would be code and stop the module compiling.
+    for (const line of opts.description.split(/\r\n|\n|\r/)) {
+      lines.push(`// ${line}`);
+    }
     lines.push("");
   }
 
@@ -486,8 +489,22 @@ function extractMethodName(sig: string): string {
 function extractParamNames(sig: string): string {
   const match = sig.match(/\(([^)]*)\)/);
   if (!match || !match[1].trim()) return "";
-  return match[1]
-    .split(",")
+  // Split at top-level commas only: "map<string, int> m" is one parameter.
+  const pieces: string[] = [];
+  let depth = 0;
+  let start = 0;
+  const list = match[1];
+  for (let i = 0; i < list.length; i++) {
+    const ch = list[i];
+    if (ch === "<") depth++;
+    else if (ch === ">" && depth > 0) depth--;
+    else if (ch === "," && depth === 0) {
+      pieces.push(list.slice(start, i));
+      start = i + 1;
+    }
+  }
+  pieces.push(list.slice(start));
+  return pieces
     .map((p) => {
       // Strip default value: "IEntity owner = null" → "IEntity owner"
       const withoutDefault = p.split("=")[0].trim();

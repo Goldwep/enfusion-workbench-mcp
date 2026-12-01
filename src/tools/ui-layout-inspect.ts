@@ -54,19 +54,25 @@ function getStringProp(node: EnfusionNode, key: string): string | undefined {
   return undefined;
 }
 
+/** The vanilla FrameWidgetSlot offset keys, in "left top right bottom" order. */
+const SLOT_OFFSET_KEYS = ["OffsetLeft", "OffsetTop", "OffsetRight", "OffsetBottom"] as const;
+
 /**
  * Locate the `Slot` child of a widget node (if any) and pull out its Anchor /
- * Offset properties. Layouts encode positioning as a child block:
- *   Slot "FrameWidgetSlot {GUID}" { Anchor "..."; Offset "..." }
- * so neither lives directly on the widget itself.
+ * offset. Layouts encode positioning as a child block, in the vanilla shape
+ *   Slot FrameWidgetSlot "{GUID}" { Anchor 0 1 0 1  OffsetLeft 20  OffsetTop -120 ... }
+ * so neither lives directly on the widget itself. The four Offset* keys are
+ * joined into one "left top right bottom" string (an omitted key is 0, its
+ * default); a legacy single `Offset "..."` key is read when none is present.
  */
 function findSlotInfo(node: EnfusionNode): { anchor?: string; offset?: string } {
   for (const child of node.children) {
     if (child.type === "Slot") {
-      return {
-        anchor: getStringProp(child, "Anchor"),
-        offset: getStringProp(child, "Offset"),
-      };
+      const parts = SLOT_OFFSET_KEYS.map((k) => getStringProp(child, k));
+      const offset = parts.some((p) => p !== undefined)
+        ? parts.map((p) => p ?? "0").join(" ")
+        : getStringProp(child, "Offset");
+      return { anchor: getStringProp(child, "Anchor"), offset };
     }
   }
   return {};

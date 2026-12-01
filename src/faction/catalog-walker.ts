@@ -3,9 +3,10 @@
  * declare a faction-affiliation key on a `SCR_FactionAffiliationComponent`,
  * grouping by faction key.
  *
- * Walks `.et` and `.conf` files under the project root, parses each via the
- * shared `parseEnfusionText` helper, and collects every node whose type
- * matches `SCR_FactionAffiliationComponent` / `FactionAffiliationComponent`.
+ * Walks `.et`, `.conf` and `.layer` files under the project root, parses each
+ * via the shared `parseEnfusionText` helper, and collects every node whose
+ * type ends in `FactionAffiliationComponent` (the base class and its
+ * character / vehicle / other subclasses).
  * The serialized property is `"faction affiliation"` (a quoted key with a
  * space) — verified against `data/kb/patterns/Modding_And_Extensions/faction-creation.md`
  * and `src/tools/wb-scenario.ts`. See `faction_list_units` docs for the
@@ -44,8 +45,12 @@ export interface CatalogWalkResult {
 
 // ── Extension allow-list ──────────────────────────────────────────────────────
 
-/** File extensions that may contain entities with faction affiliation. */
-const ENTITY_EXTENSIONS = new Set([".et", ".conf"]);
+/**
+ * File extensions that may contain entities with faction affiliation. A
+ * `.layer` holds several top-level entities (placed in a world), each
+ * reported as its own unit.
+ */
+const ENTITY_EXTENSIONS = new Set([".et", ".conf", ".layer"]);
 
 /** Directory names we never descend into — performance + correctness. */
 const SKIP_DIRS = new Set([
@@ -94,12 +99,30 @@ function* walkFiles(root: string): Generator<string> {
 
 // ── Component extraction ──────────────────────────────────────────────────────
 
-/** Component type names that carry the `"faction affiliation"` property. */
-const FACTION_COMPONENT_TYPES = new Set([
-  "SCR_FactionAffiliationComponent",
-  "FactionAffiliationComponent",
-  "SCR_CharacterFactionAffiliationComponent",
-]);
+/**
+ * True for a component that carries the `"faction affiliation"` property:
+ * `FactionAffiliationComponent` and every class named after it
+ * (`SCR_FactionAffiliationComponent`, `SCR_CharacterFactionAffiliationComponent`,
+ * `SCR_VehicleFactionAffiliationComponent`, ...). Matched by name suffix so a
+ * vehicle or other subclass is not skipped.
+ */
+function isFactionComponent(n: EnfusionNode): boolean {
+  const suffix = "FactionAffiliationComponent";
+  return n.type.endsWith(suffix) || (n.className?.endsWith(suffix) ?? false);
+}
+
+/** The first faction key declared anywhere under `node`, or null. */
+function findFactionKey(node: EnfusionNode): string | null {
+  let foundKey: string | null = null;
+  visitAll(node, (n) => {
+    if (foundKey !== null) return;
+    if (isFactionComponent(n)) {
+      const key = extractFactionKey(n);
+      if (key !== null) foundKey = key;
+    }
+  });
+  return foundKey;
+}
 
 /**
  * Walk a parsed node tree, calling `visit` for every descendant. Order is
@@ -190,9 +213,10 @@ export function extractDisplayName(
 // ── Public walker ─────────────────────────────────────────────────────────────
 
 /**
- * Walk `projectRoot`, parse every `.et` / `.conf` file, and emit one
- * `FactionUnit` per entity that has an `SCR_FactionAffiliationComponent`
- * carrying a non-empty `"faction affiliation"` key.
+ * Walk `projectRoot`, parse every `.et` / `.conf` / `.layer` file, and emit
+ * one `FactionUnit` per entity (per file for `.et` / `.conf`, per top-level
+ * entity for `.layer`) that has a `*FactionAffiliationComponent` carrying a
+ * non-empty `"faction affiliation"` key.
  *
  * Optional `factionKey` filters the result to one key — but the full walk
  * still happens, so the same in-memory result is callable cheaply with
@@ -217,10 +241,13 @@ export function walkFactionCatalog(
 
   for (const fullPath of walkFiles(projectRoot)) {
     filesScanned++;
+    const isLayer = fullPath.toLowerCase().endsWith(".layer");
     let root: EnfusionNode;
     try {
       const content = readTextFileBounded(fullPath);
-      root = parse(content);
+      // A .layer is a list of top-level entities, not one node: wrap it so
+      // every entity parses, then treat each as its own unit below.
+      root = parse(isLayer ? `Layer {\n${content}\n}` : content);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       parseErrors.push({
@@ -231,29 +258,21 @@ export function walkFactionCatalog(
       continue;
     }
 
-    let foundKey: string | null = null;
-    visitAll(root, (n) => {
-      if (foundKey !== null) return;
-      if (FACTION_COMPONENT_TYPES.has(n.type)) {
-        const key = extractFactionKey(n);
-        if (key !== null) foundKey = key;
-      }
-    });
-    if (foundKey === null) continue;
-    // String-narrow: `foundKey` is now definitely a non-null string. TS's
-    // control-flow analysis can't see through the visitor mutation, so we
-    // re-assert into a local before use.
-    const key: string = foundKey;
-    if (options.factionKey !== undefined && key !== options.factionKey) {
-      continue;
-    }
     const file = relative(projectRoot, fullPath).split("\\").join("/");
-    units.push({
-      file,
-      rootType: root.type,
-      factionKey: key,
-      displayName: extractDisplayName(root, file),
-    });
+    const entities = isLayer ? root.children : [root];
+    for (const entity of entities) {
+      const key = findFactionKey(entity);
+      if (key === null) continue;
+      if (options.factionKey !== undefined && key !== options.factionKey) {
+        continue;
+      }
+      units.push({
+        file,
+        rootType: entity.type,
+        factionKey: key,
+        displayName: extractDisplayName(entity, file),
+      });
+    }
   }
 
   return { units, parseErrors, filesScanned };

@@ -81,6 +81,26 @@ describe("formatConnectionStatus", () => {
     await mock.close();
   });
 
+  // The handlers (EMCP_WB_Ping.c, EMCP_WB_GetState.c) answer "edit", "game" or
+  // "no_world_editor"; none sends "play". Drive the client with those real strings.
+  it("shows play mode after the handler answers mode=game", async () => {
+    const mock = createMockWorkbench(() => ({ status: "ok", mode: "game" }));
+    const client = new WorkbenchClient("127.0.0.1", mock.port);
+    await client.call("EMCP_WB_Ping");
+    expect(client.state.mode).toBe("play");
+    expect(formatConnectionStatus(client)).toContain("play mode");
+    await mock.close();
+  });
+
+  it("leaves mode unknown after the handler answers mode=no_world_editor", async () => {
+    const mock = createMockWorkbench(() => ({ status: "ok", mode: "no_world_editor" }));
+    const client = new WorkbenchClient("127.0.0.1", mock.port);
+    await client.call("EMCP_WB_Ping");
+    expect(client.state.mode).toBe("unknown");
+    expect(formatConnectionStatus(client)).toContain("mode unknown");
+    await mock.close();
+  });
+
   it("shows connected (mode unknown) when no mode in response", async () => {
     const mock = createMockWorkbench(() => ({ status: "ok" }));
     const client = new WorkbenchClient("127.0.0.1", mock.port);
@@ -124,6 +144,24 @@ describe("requireEditMode", () => {
     expect(result).not.toBeNull();
     expect(result).toContain("play mode");
     expect(result).toContain("wb_stop");
+  });
+
+  it("refuses with the play-mode message when the handler answers mode=game", async () => {
+    mock = createMockWorkbench(() => ({ status: "ok", mode: "game" }));
+    client = new WorkbenchClient("127.0.0.1", mock.port);
+    await client.call("EMCP_WB_Ping");
+    const result = requireEditMode(client, "create entity");
+    expect(result).toContain("play mode");
+    expect(result).toContain("wb_stop");
+  });
+
+  it("refuses as unknown (not play) when the handler answers mode=no_world_editor", async () => {
+    mock = createMockWorkbench(() => ({ status: "ok", mode: "no_world_editor" }));
+    client = new WorkbenchClient("127.0.0.1", mock.port);
+    await client.call("EMCP_WB_Ping");
+    const result = requireEditMode(client, "create entity");
+    expect(result).toContain("unknown");
+    expect(result).not.toContain("wb_stop");
   });
 });
 

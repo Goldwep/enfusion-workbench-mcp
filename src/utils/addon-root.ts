@@ -40,7 +40,8 @@ export type AddonRoot =
   | { ok: false; code: "NOT_IN_PROJECT"; message: string };
 
 const ID_RE = /\bID\s+"([^"]*)"/;
-const PREFIX_RE = /^\$([A-Za-z0-9_]*):/;
+// Any addon id: a .gproj may declare `ID "WCS_AH-64D"` (hyphen, dot, blank), audit A143.
+const PREFIX_RE = /^\$([^:\\/]+):/;
 
 function isPlainName(s: string): boolean {
   return s.length > 0 && s !== "." && s !== ".." && !/[\\/:]/.test(s);

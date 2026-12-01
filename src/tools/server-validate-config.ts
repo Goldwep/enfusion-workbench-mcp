@@ -39,6 +39,9 @@ const DEPRECATED_FIELD_MAP: Record<string, string> = {
   gameHostRegisterBindAddress: "publicAddress",
 };
 
+/** Fields that moved from the root into `game` in v0.9.8.73. */
+const DEPRECATED_ROOT_GAME_FIELDS = ["passwordAdmin", "admins", "crossPlatform"] as const;
+
 /**
  * Pure validator over a parsed JSON object (not yet typed as ServerConfig
  * — we accept any-shape and report violations).
@@ -146,13 +149,13 @@ export function validateServerConfig(raw: unknown): ValidationFinding[] {
 
     // Visible+no-password combination warning
     if (game.visible === true && (game.password === "" || game.password === undefined)) {
-      const adminSet = typeof obj.passwordAdmin === "string" && obj.passwordAdmin.length > 0;
+      const adminSet = typeof game.passwordAdmin === "string" && game.passwordAdmin.length > 0;
       if (!adminSet) {
         findings.push({
           severity: "warning",
           path: "game.visible",
           message: "Server is visible (public) with no join password AND no admin password",
-          hint: "Set passwordAdmin so you can kick/ban abusive users on a public server",
+          hint: "Set game.passwordAdmin so you can kick/ban abusive users on a public server",
         });
       }
     }
@@ -199,24 +202,42 @@ export function validateServerConfig(raw: unknown): ValidationFinding[] {
     }
   }
 
+  // passwordAdmin, admins and crossPlatform live under `game` since
+  // v0.9.8.73; at the root the server ignores them.
+  for (const field of DEPRECATED_ROOT_GAME_FIELDS) {
+    if (field in obj) {
+      findings.push({
+        severity: "warning",
+        path: field,
+        message: `'${field}' at the root is the deprecated pre-0.9.8.73 location; the server ignores it there.`,
+        hint: `Move it to 'game.${field}'.`,
+      });
+    }
+  }
+
+  const gameFields: Record<string, unknown> =
+    game && typeof game === "object" && !Array.isArray(game) ? game : {};
+
   // Admin password length
-  if (typeof obj.passwordAdmin === "string" && obj.passwordAdmin.length > 0 && obj.passwordAdmin.length < 8) {
+  const passwordAdmin = gameFields.passwordAdmin;
+  if (typeof passwordAdmin === "string" && passwordAdmin.length > 0 && passwordAdmin.length < 8) {
     findings.push({
       severity: "warning",
-      path: "passwordAdmin",
-      message: "passwordAdmin is shorter than 8 characters",
+      path: "game.passwordAdmin",
+      message: "game.passwordAdmin is shorter than 8 characters",
       hint: "Admin console grants full server control. Use a long random password.",
     });
   }
 
   // Admins SteamID format (loose check — must be 17-digit numeric)
-  if (Array.isArray(obj.admins)) {
-    for (let i = 0; i < obj.admins.length; i++) {
-      const a = obj.admins[i];
+  const admins = gameFields.admins;
+  if (Array.isArray(admins)) {
+    for (let i = 0; i < admins.length; i++) {
+      const a: unknown = admins[i];
       if (typeof a !== "string" || !/^\d{17}$/.test(a)) {
         findings.push({
           severity: "warning",
-          path: `admins[${i}]`,
+          path: `game.admins[${i}]`,
           // admins[] is sensitive: describe the entry, never echo it (read-knowledge-07).
           message: `Admin entry doesn't look like a Steam64 ID (expected 17 digits): got ${
             typeof a === "string" ? `a string of ${a.length} characters` : `a ${a === null ? "null" : typeof a}`
@@ -300,7 +321,7 @@ export function registerServerValidateConfig(server: McpServer, config: Config):
     {
       description:
         "Validate an existing `server.json` for schema correctness, port-range issues, and semantic warnings. " +
-        "Reports deprecated v0.9.8.72 field names (gameHostBindAddress et al — silently ignored now). " +
+        "Reports deprecated v0.9.8.72 field names (gameHostBindAddress et al — silently ignored now) and passwordAdmin / admins / crossPlatform at the root instead of under `game`. " +
         "Output is REDACTED — never echoes plaintext passwords from the file under inspection.",
       inputSchema: {
         config_path: z

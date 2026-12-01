@@ -192,13 +192,20 @@ export function redactUser(
   userName: string,
   env: NodeJS.ProcessEnv = process.env,
 ): string {
-  let out = text.replace(/[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s"]+/gi, "<home-path>");
+  // Known names first: a home prefix cut short at a space would leave the rest of a
+  // "First Last" name where the full-name search no longer finds it.
+  let out = text;
   const names: string[] = [];
   if (userName.trim().length >= 2) names.push(userName.trim());
   const envUser = env.USERNAME ?? env.USER ?? "";
   if (envUser.length >= 3) names.push(envUser);
   for (const n of names) out = out.replace(new RegExp(escapeRx(n), "gi"), "<user>");
-  return out;
+  // The profile segment may hold spaces when a separator, quote or the end follows it;
+  // otherwise it stops at the first white space.
+  return out.replace(
+    /[A-Za-z]:[\\/]+Users[\\/]+(?:[^\\/"\r\n]+(?=[\\/"]|$)|[^\\/\s"]+)/gi,
+    "<home-path>",
+  );
 }
 
 // ── Request checks ────────────────────────────────────────────────────────────
@@ -630,7 +637,7 @@ async function send(
     return f ? { error: f } : { r };
   } catch (e) {
     const c = codeOfClientError(e);
-    const f = fail(action, target, c.code, c.message);
+    const f = fail(action, target, c.code, c.message, c.next);
     if (c.code === "LOST" && mutating) {
       f.next =
         action === "set"

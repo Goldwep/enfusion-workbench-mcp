@@ -1,9 +1,10 @@
 /**
  * `world_compose_summary` — static, one-shot summary of a `.ent` world file.
  *
- * Pure file parsing: reads the file from disk, parses via the Enfusion text
- * parser, and emits a markdown overview (entity counts by class, SubScene
- * parent refs, sibling layer files, bounding info if discoverable).
+ * Pure file parsing: reads the `.ent` and its sibling `*_Layers/*.layer`
+ * files, parses every top-level block of each, and emits a markdown overview
+ * (placed-entity counts by class, SubScene parent refs, sibling layer files,
+ * bounding info if discoverable).
  *
  * No Workbench connection, no project-index lookups — runs against any `.ent`
  * file on disk, indexed or not.
@@ -11,9 +12,11 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, resolve, dirname, basename, extname } from "node:path";
-import { parse, type EnfusionNode } from "../formats/enfusion-text.js";
+import { type EnfusionNode } from "../formats/enfusion-text.js";
+import { readTextFileBounded } from "../utils/safe-read.js";
+import { parseTopLevelNodes } from "./world-diff.js";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -48,6 +51,8 @@ export interface WorldSummaryInput {
   subScenes: SubSceneRef[];
   layerCount: number;
   layerFiles?: string[];
+  /** Layers that could not be read or parsed (`name: reason`); their entities are not counted. */
+  layerErrors?: string[];
   bounding?: BoundingInfo;
 }
 
@@ -112,15 +117,35 @@ export function collectSubScenes(root: EnfusionNode): SubSceneRef[] {
 }
 
 /**
+ * Count placed entities by label (`className` if set, else `type`): one per
+ * node given, nothing nested (components and property blocks are not
+ * entities). Sorted like `countEntitiesByClass`.
+ */
+export function countTopLevelEntities(entities: readonly EnfusionNode[]): ClassCount[] {
+  const tally = new Map<string, number>();
+  for (const node of entities) {
+    const label = node.className ?? node.type;
+    tally.set(label, (tally.get(label) ?? 0) + 1);
+  }
+  return [...tally.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+/** `MyWorld.ent` → `<dir>/MyWorld_Layers`. */
+function layerDirFor(worldFilePath: string): string {
+  const stem = basename(worldFilePath, extname(worldFilePath));
+  return resolve(dirname(worldFilePath), `${stem}_Layers`);
+}
+
+/**
  * Find sibling `*_Layers/*.layer` files. Pattern: `MyWorld.ent` →
  * `MyWorld_Layers/*.layer` in the same directory. Returns `[]` if the
  * directory doesn't exist (no layers — totally normal for self-contained
  * worlds).
  */
 export function findSiblingLayerFiles(worldFilePath: string): string[] {
-  const dir = dirname(worldFilePath);
-  const stem = basename(worldFilePath, extname(worldFilePath));
-  const layersDir = resolve(dir, `${stem}_Layers`);
+  const layersDir = layerDirFor(worldFilePath);
   if (!existsSync(layersDir)) return [];
   try {
     const stat = statSync(layersDir);
@@ -194,7 +219,7 @@ export function computeBounding(root: EnfusionNode): BoundingInfo | undefined {
  * "(plus N more classes)" line so very dense worlds don't blow context.
  */
 export function formatWorldSummary(input: WorldSummaryInput): string {
-  const { worldPath, totalEntities: total, classCounts, subScenes, layerCount, layerFiles, bounding } = input;
+  const { worldPath, totalEntities: total, classCounts, subScenes, layerCount, layerFiles, layerErrors, bounding } = input;
   const TOP_N = 15;
   const lines: string[] = [];
   lines.push(`# World summary: ${worldPath}`);
@@ -244,6 +269,15 @@ export function formatWorldSummary(input: WorldSummaryInput): string {
     lines.push("");
   }
 
+  if (layerErrors && layerErrors.length > 0) {
+    lines.push("## Layers not counted");
+    lines.push("");
+    for (const err of layerErrors) {
+      lines.push(`  - ${err}`);
+    }
+    lines.push("");
+  }
+
   return lines.join("\n").trimEnd();
 }
 
@@ -254,7 +288,7 @@ export function registerWorldComposeSummary(server: McpServer): void {
     "world_compose_summary",
     {
       description:
-        "Produce a static markdown summary of a `.ent` world file — total entity count, top entity classes by count, SubScene parent references (worlds that wrap another world via `SubScene { Parent \"{GUID}path\" }`), sibling `*_Layers/*.layer` file count, and a best-effort XYZ bounding box from any positional properties found. " +
+        "Produce a static markdown summary of a `.ent` world file — total placed-entity count and top entity classes by count (top-level blocks of the `.ent` and of every sibling `*_Layers/*.layer`, a `$grp` group counted per member, SubScene stubs and nested components not counted; a layer that is over 8 MiB or does not parse is listed and not counted), SubScene parent references (worlds that wrap another world via `SubScene { Parent \"{GUID}path\" }`), sibling `*_Layers/*.layer` file count, and a best-effort XYZ bounding box from any positional properties found. " +
         "This is a STATIC analysis — pure file parsing, no Workbench connection or project-index required. " +
         "Accepts an absolute path or a path relative to the current working directory.",
       inputSchema: {
@@ -283,21 +317,39 @@ export function registerWorldComposeSummary(server: McpServer): void {
           };
         }
 
-        const content = readFileSync(resolved, "utf-8");
-        const root = parse(content);
-
-        const classCounts = countEntitiesByClass(root);
-        const subScenes = collectSubScenes(root);
+        const worldNodes = parseTopLevelNodes(readTextFileBounded(resolved));
+        const subScenes = worldNodes.flatMap((n) => collectSubScenes(n));
         const layerFiles = findSiblingLayerFiles(resolved);
-        const bounding = computeBounding(root);
+
+        // Placed entities: the top-level blocks of the .ent (a SubScene stub is
+        // a reference, not an entity) and of every sibling layer.
+        const entities = worldNodes.filter((n) => n.type !== "SubScene");
+        const layerErrors: string[] = [];
+        const layersDir = layerDirFor(resolved);
+        for (const name of layerFiles) {
+          try {
+            entities.push(...parseTopLevelNodes(readTextFileBounded(resolve(layersDir, name))));
+          } catch (e) {
+            layerErrors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        }
+
+        const classCounts = countTopLevelEntities(entities);
+        const bounding = computeBounding({
+          type: "(document)",
+          properties: [],
+          values: [],
+          children: entities,
+        });
 
         const text = formatWorldSummary({
           worldPath: resolved,
-          totalEntities: totalEntities(classCounts),
+          totalEntities: entities.length,
           classCounts,
           subScenes,
           layerCount: layerFiles.length,
           layerFiles,
+          layerErrors,
           bounding,
         });
 

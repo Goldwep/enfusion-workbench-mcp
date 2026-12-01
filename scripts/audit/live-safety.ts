@@ -7,7 +7,9 @@
  * each with a negative test." This script holds one row per safety mechanism: where it is
  * implemented (a file and a marker string the file must contain), its positive tests and its
  * NEGATIVE tests (the test that proves it refuses). Every reference is checked against the tree:
- * the file must exist and must contain the test name as a quoted string literal.
+ * the file must exist and must contain the test name as the quoted first argument of an `it(` or
+ * `test(` call that is not skipped, conditional or commented out. A citation under
+ * tests/live-harness is flagged when vitest.config.ts would not collect it (no docs/v2/sessions).
  *
  * It also checks the "from verified labels" half of the deny-list item against the census: every
  * label on a policy deny list must name at least one ui ledger row that a live census enumerator
@@ -513,6 +515,8 @@ export interface RefResult {
   ref: TestRef | ImplRef;
   found: boolean;
   why?: string;
+  /** The test resolves but vitest.config.ts does not collect it in this tree (no docs/v2/sessions). */
+  uncollected?: boolean;
 }
 
 export interface MechanismResult {
@@ -534,18 +538,55 @@ export const fsReader = (root: string = REPO): FileReader => ({
   read: (rel) => readFileSync(join(root, ...rel.split("/")), "utf-8"),
 });
 
-/** A test name appears in its file as a string literal in any of the three quote forms. */
-export function hasTestName(text: string, name: string): boolean {
-  return [`"${name}"`, `'${name}'`, `\`${name}\``].some((q) => text.includes(q));
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * True when `index` in `text` sits after `//` on its line, or inside a block comment that opens at
+ * the start of a line (a `/*` inside a string, such as a glob, is not taken for a comment).
+ */
+function inComment(text: string, index: number): boolean {
+  const lineStart = text.lastIndexOf("\n", index - 1) + 1;
+  if (text.slice(lineStart, index).includes("//")) return true;
+  let open = -1;
+  for (const m of text.matchAll(/^[ \t]*\/\*/gm)) {
+    if (m.index! >= index) break;
+    open = m.index!;
+  }
+  if (open < 0) return false;
+  const close = text.indexOf("*/", text.indexOf("/*", open) + 2);
+  return close < 0 || close > index;
 }
+
+/**
+ * A test name is the first argument of an `it(` or `test(` call, in any of the three quote forms,
+ * outside a comment. `.skip`, `.todo`, `.skipIf(..)` and `.runIf(..)` calls do not count: a skipped
+ * or conditional test is not proof that the mechanism refuses. An enclosing `describe.skip` is not
+ * detected.
+ */
+export function hasTestName(text: string, name: string): boolean {
+  const n = escapeRe(name);
+  const re = new RegExp(
+    `(?<![\\w.$])(?:it|test)(?:\\.(?:only|concurrent|sequential|fails))*\\s*\\(\\s*(?:"${n}"|'${n}'|\`${n}\`)`,
+    "g",
+  );
+  for (const m of text.matchAll(re)) if (!inComment(text, m.index!)) return true;
+  return false;
+}
+
+/**
+ * Test paths vitest.config.ts leaves out of the run when docs/v2/sessions is absent (a public
+ * clone): a citation there resolves but its test is not collected.
+ */
+export const UNCOLLECTED_WITHOUT_PROGRAMME = "tests/live-harness/";
 
 function checkTest(r: TestRef, io: FileReader, cache: Map<string, string>): RefResult {
   if (!io.exists(r.file)) return { ref: r, found: false, why: "file missing" };
   const text = cache.get(r.file) ?? io.read(r.file);
   cache.set(r.file, text);
-  return hasTestName(text, r.name)
-    ? { ref: r, found: true }
-    : { ref: r, found: false, why: "test name not in file" };
+  if (!hasTestName(text, r.name)) return { ref: r, found: false, why: "test name not in file" };
+  return r.file.startsWith(UNCOLLECTED_WITHOUT_PROGRAMME) && !io.exists("docs/v2/sessions")
+    ? { ref: r, found: true, uncollected: true }
+    : { ref: r, found: true };
 }
 
 function checkImpl(r: ImplRef, io: FileReader, cache: Map<string, string>): RefResult {
@@ -669,7 +710,8 @@ export function auditDenyLabels(policy: unknown, ledgerLines: Iterable<string>):
 const refText = (r: RefResult): string => {
   const t = r.ref as TestRef;
   const kind = t.kind === "static" ? " [static]" : "";
-  return `${r.found ? "" : "MISSING "}${t.file} :: ${t.name}${kind}${r.found ? "" : ` (${r.why})`}`;
+  const unrun = r.uncollected ? " (not collected here: vitest.config.ts skips tests/live-harness without docs/v2/sessions)" : "";
+  return `${r.found ? "" : "MISSING "}${t.file} :: ${t.name}${kind}${r.found ? "" : ` (${r.why})`}${unrun}`;
 };
 
 export function renderText(results: MechanismResult[], labels: LabelResult[] | null): string {

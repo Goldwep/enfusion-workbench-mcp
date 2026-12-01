@@ -9,13 +9,32 @@ All notable changes to this project. Dates are YYYY-MM-DD. Full notes for 2.0 ar
 
 - `wb_launch` no longer pings for its full 90 s wait when the Workbench log shows a script module failed to
   compile. It stops at once, returns the script errors and leaves Workbench open. Not yet run live.
+- A full audit of the repository on 2026-11-30 confirmed 276 defects; this change fixes 239 of them and leaves
+  the rest open (they need an owner decision, a live Workbench or an installed game). The fixes that matter most
+  to a user:
+  - Journal recovery no longer acts on an `.atomic-commit.*.json` file it finds in a crawled folder unless the
+    journal is one this server wrote for paths inside that project.
+  - `animation_graph` author and setup refuse to overwrite an existing `.agr` or `.ast` without `confirm`, and
+    keep a backup when they do.
+  - `wb_state` and `wb_connect` report `play`, `edit` or `no_world` from the editor itself; a World Editor with
+    no world open is no longer reported as game mode.
+  - Entity edits are refused in play mode and when no world is loaded, with nothing changed.
+  - `openResource` refuses an absolute, prefixed or `..` path.
+  - `server_config` writes `passwordAdmin`, `admins` and `crossPlatform` under `game`, where the server reads them.
+  - `world_diff` and `world_validate_refs` read every entity of a `.layer` file, not only the first.
+  - `find_unused_resources` reads references from `.layer`, script and graph files, and says which formats it
+    does not read.
+  - `game_browse` reports a path that does not exist as an error rather than an empty folder.
+  - A client timeout is reported as `BUSY`, a handler failure as `HANDLER_ERROR`.
+  The handler scripts changed, so the build stamp changed. Offline suite: 10,269 passed.
 
 ## 2.0.0-rc.2 (2026-11-26)
 
 Fixes since rc.1. They pass the offline test suite; the live batteries have not been rerun on them yet. Arma
-Reforger Tools updated to 1.9.0.42 on the same day: its script API, plugins, net functions and executable tables
-read the same as 1.9.0.37 offline, and its changelog lists no Workbench change. Nothing was run against a live
-1.9.0.42 Workbench.
+Reforger Tools updated to 1.9.0.42 on the same day. The author compared its script API, plugins, net functions and executable tables
+with 1.9.0.37 offline and found no difference; no observation or evidence file for 1.9.0.42 is committed, so that
+comparison cannot be re-run from the repository. Its changelog lists no Workbench change. No handler ran on a live
+1.9.0.42 Workbench (the one 1.9.0.42 launch, on 2026-11-26, stopped at a dependency's script compile error).
 
 ### Fixed
 
@@ -91,8 +110,8 @@ Built and checked against Arma Reforger Tools build 1.9.0.37 (`data/census/curre
   - W6 Plugins and tools: `wb_world_tools` (dialog-free ports of vanilla World Editor plugins).
   - W7 Terrain, shapes, generators: `wb_terrain_edit`, `wb_shape`, `wb_generator`.
   - W8 Settings, links, Diag Menu, menus: `wb_settings`, `wb_link`, `wb_diag`, `wb_menu`.
-  - W9 Menu toggles: 59 menu paths proven live (toggle and restore) on the `ExecuteAction`
-    allow-list that `wb_menu run` and `wb_module action` use.
+  - W9 Menu toggles: 58 menu paths on the `ExecuteAction` allow-list that `wb_menu run` and
+    `wb_module action` use, 50 of them proven live by toggle and restore.
 - **Live safety:** a Workbench lease, a modal watchdog that reports and waits (it never answers the
   authorization prompt), a handler build stamp that warns when the loaded handlers differ from the
   server's bundle, an opened-project check, an `ExecuteAction` deny list and allow-list.
@@ -212,7 +231,8 @@ Built and checked against Arma Reforger Tools build 1.9.0.37 (`data/census/curre
 - **GUI drive** (`wb_gui invoke`, `expand`, `setValue`): `GATED`; no GUI row is enabled.
 - **Particle Editor**: not opened by any tool (it crashed Workbench in a probe); `wb_particle`
   previews in the World Editor instead.
-- `script_lsp` needs `LSP_Enabled=1` in the Workbench ini; untested live without it.
+- `script_lsp`: `GATED` (probe P-W3-23); every action answers `GATED` unless the server runs with
+  `ENFUSION_SCRIPT_LSP=1`, and the Workbench ini also needs `LSP_Enabled=1`.
 - 48 further menu paths are candidates, not shipped; `Window > Manage Layouts` opens a dialog and is
   on neither list.
 

@@ -18,6 +18,7 @@ import {
   type Change,
 } from "../manifest/vocabulary.js";
 import { isPathInsideRoot } from "../utils/path-guard.js";
+import { resolveAddonRoot } from "../utils/addon-root.js";
 import { flatInputShape } from "./wb-entity.js";
 import {
   AREA_DEFAULTS,
@@ -138,8 +139,10 @@ export interface ShapeError {
 export type ShapeResponse = ActionOk | ShapeError;
 
 export interface ShapeOptions {
-  /** The project root (config.projectPath); import reads only inside it. */
+  /** The project addon root (resolveAddonRoot of the config); import reads only inside it. */
   projectPath?: string;
+  /** Why no addon root resolved, when projectPath is unset; carried into the refusal. */
+  projectRefusal?: string;
   /** Overrides PARALLEL_OPEN (tests and the probe). */
   parallelOpen?: boolean;
   /** Overrides EDIT_OPEN (tests and the probe); gates edit and area with a target. */
@@ -853,7 +856,9 @@ async function runImport(
       action,
       target,
       "NOT_IN_PROJECT",
-      "import needs the project path (ENFUSION_PROJECT_PATH); nothing was read",
+      options.projectRefusal
+        ? `import needs the project addon: ${options.projectRefusal}; nothing was read`
+        : "import needs the project path (ENFUSION_PROJECT_PATH); nothing was read",
     );
   }
   const file = resolve(root, rel);
@@ -1113,7 +1118,7 @@ export async function runShape(
 export function registerWbShape(
   server: McpServer,
   client: WorkbenchClient,
-  config?: Pick<Config, "projectPath">,
+  config?: Pick<Config, "projectPath" | "defaultMod">,
 ): void {
   server.registerTool(
     "wb_shape",
@@ -1121,7 +1126,13 @@ export function registerWbShape(
     async (args: Raw) => {
       // Drop keys the caller left undefined so the strict per-action schema sees only real ones.
       const input = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
-      const res = await runShape(client, input, { projectPath: config?.projectPath || undefined });
+      // The .shp path is relative to the project addon (src/utils/addon-root.ts), resolved per call.
+      const addon = resolveAddonRoot(config ?? {});
+      const res = await runShape(
+        client,
+        input,
+        addon.ok ? { projectPath: addon.root } : { projectRefusal: addon.message },
+      );
       return {
         content: [{ type: "text" as const, text: JSON.stringify(res, null, 2) }],
         isError: !res.ok,

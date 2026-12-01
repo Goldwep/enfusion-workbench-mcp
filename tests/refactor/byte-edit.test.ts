@@ -23,7 +23,7 @@ import {
   recoverFromJournal,
   readTextStrict,
   planFileEdit,
-} from "../../src/refactor/byte-edit.ts";
+} from "../../src/refactor/byte-edit.js";
 
 // ── Span helpers (pure — no FS) ──────────────────────────────────────────────
 
@@ -359,7 +359,12 @@ describe("checkGitState", () => {
       },
     }));
     try {
-      const mod = await import("../../src/refactor/byte-edit.ts?nogit");
+      // The ?nogit query gives a fresh module instance under the mock; tsc cannot resolve a
+      // specifier with a query, so the result is cast to the module's own type.
+      const mod = (await import(
+        // @ts-expect-error TS2307: a query-suffixed specifier has no declaration file
+        "../../src/refactor/byte-edit.ts?nogit"
+      )) as typeof import("../../src/refactor/byte-edit.js");
       const f = join(dir, "test.txt");
       writeFileSync(f, "x");
       const state = mod.checkGitState(f);

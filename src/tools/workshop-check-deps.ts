@@ -19,8 +19,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { extname, resolve } from "node:path";
 import type { Config } from "../config.js";
+import { readTextFileBounded } from "../utils/safe-read.js";
 import { ProjectIndex } from "../project-index/project-index.js";
 import {
   checkWorkbenchVisibleDeps,
@@ -88,6 +89,14 @@ export function registerWorkshopCheckDeps(
     async ({ gproj_path }) => {
       try {
         const fullPath = resolve(gproj_path);
+        if (extname(fullPath).toLowerCase() !== ".gproj") {
+          return {
+            content: [
+              { type: "text" as const, text: `gproj_path must name a .gproj file; got: ${fullPath}` },
+            ],
+            isError: true,
+          };
+        }
         if (!existsSync(fullPath)) {
           return {
             content: [
@@ -96,6 +105,8 @@ export function registerWorkshopCheckDeps(
             isError: true,
           };
         }
+        // Size-bounded read first (A270): the dependency check below reads the file whole.
+        readTextFileBounded(fullPath);
         const check = checkWorkbenchVisibleDeps(fullPath, config);
         const indexRows = new Map<string, { file_path: string | null; source: string | null }>();
         for (const f of check.findings) {

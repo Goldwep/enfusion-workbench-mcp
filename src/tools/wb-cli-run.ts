@@ -865,7 +865,7 @@ export function registerWbCliRun(
           .string()
           .optional()
           .describe(
-            "navmeshGenerate / forceSaveAll / navmeshBake: engine resource path (worlds/My.ent) or absolute; no '-' lead, no '..'",
+            "navmeshGenerate / forceSaveAll / navmeshBake: engine resource path (worlds/My.ent) or absolute inside the project folder; no '-' lead, no '..'",
           ),
         save_dir: z
           .string()
@@ -998,6 +998,15 @@ export function registerWbCliRun(
               resourceTarget,
               "PATH_NOT_FOUND",
               `Target not found: ${resourceTarget}`,
+            );
+          }
+          // An absolute target must be a file of this project (the run opens -gproj).
+          if (isAbsolute(raw) && !isWithin(resourceTarget, dirname(gprojFull))) {
+            return refuse(
+              verb,
+              resourceTarget,
+              "NOT_IN_PROJECT",
+              `Target '${resourceTarget}' is not inside the project folder (${dirname(gprojFull)})`,
             );
           }
         }

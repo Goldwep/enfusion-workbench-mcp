@@ -277,7 +277,7 @@ describe("error codes and response shape", () => {
       target: "open:WorldEditor",
       code: "MODAL_OPEN",
       message: "Save As dialog",
-      next: "A modal dialog is open; nothing was sent; ask the owner.",
+      next: "A modal dialog is blocking Workbench; a call sent while it is open is reset with no answer. Ask the owner to close it.",
       warnings: [],
     });
   });

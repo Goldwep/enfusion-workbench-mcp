@@ -23,9 +23,17 @@ const BINARY_EXT = new Set([
 /** Larger files are not scanned for references. */
 const MAX_TEXT_BYTES = 16 * 1024 * 1024;
 
-/** A `.bak` sidecar (also `.bak.<n>`), or an atomic-commit `.tmp.<id>` stage file. */
+/**
+ * A backup sidecar (`.bak`, utils/backup.ts's numbered `.bak2`, `.bak3`, ..., byte-edit's
+ * `.bak.<uuid>`), an atomic-commit `.tmp.<id>` stage file, or a writeFileAtomic
+ * `.tmp-<pid>-<hex>` temp file.
+ */
 export function isBackupSidecar(name: string): boolean {
-  return /\.bak(\.[^.]+)?$/i.test(name) || /\.tmp\.[^.]+$/i.test(name);
+  return (
+    /\.bak\d*(\.[^.]+)?$/i.test(name) ||
+    /\.tmp\.[^.]+$/i.test(name) ||
+    /\.tmp-\d+-[0-9a-f]+$/i.test(name)
+  );
 }
 
 /** Every file under `root` that may be a text resource (no symlinks, dot or build folders, sidecars, binaries). */
@@ -60,7 +68,8 @@ export function readTextFile(abs: string): string | null {
     if (statSync(abs).size > MAX_TEXT_BYTES) return null;
     const bytes = readFileSync(abs);
     if (bytes.includes(0)) return null;
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    // ignoreBOM keeps a leading U+FEFF in the text, so a rewrite built from it keeps the BOM (A076).
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     return null;
   }

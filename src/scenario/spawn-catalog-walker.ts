@@ -24,9 +24,13 @@
  * `category` always = parent dir.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { parse, type EnfusionNode } from "../formats/enfusion-text.js";
+import { readTextFileBounded } from "../utils/safe-read.js";
+import { walkExtensions } from "../utils/walk-extensions.js";
+
+const CONF_EXTENSIONS: ReadonlySet<string> = new Set([".conf"]);
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -170,35 +174,34 @@ function extractPrefabRefs(registry: EnfusionNode): string[] {
 }
 
 /**
- * Walk a directory tree and return all `.conf` files (relative to `root`).
- * Opportunistic — unreadable subtrees are skipped.
+ * Walk a directory tree and return all `.conf` files (absolute paths).
+ * Opportunistic — unreadable subtrees are skipped. Uses the shared walker so
+ * `node_modules` / `.git` / `dist` are skipped and the file count is capped.
  */
 function findConfFiles(root: string): string[] {
-  const out: string[] = [];
+  return walkExtensions(root, CONF_EXTENSIONS).map((rel) => join(root, rel));
+}
 
-  function walk(abs: string): void {
-    let entries: { name: string; isDir: boolean }[];
+/** True when `dir` or one of its direct sub-directories holds a `.gproj`. */
+function holdsGproj(dir: string): boolean {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const e of entries) {
+    if (e.isFile() && e.name.toLowerCase().endsWith(".gproj")) return true;
+  }
+  for (const e of entries) {
+    if (!e.isDirectory()) continue;
     try {
-      entries = readdirSync(abs, { withFileTypes: true }).map((d) => ({
-        name: d.name,
-        isDir: d.isDirectory(),
-      }));
+      if (readdirSync(join(dir, e.name)).some((n) => n.toLowerCase().endsWith(".gproj"))) return true;
     } catch {
-      // unreadable dir — skip silently (opportunistic discovery)
-      return;
-    }
-    for (const e of entries) {
-      const full = join(abs, e.name);
-      if (e.isDir) {
-        walk(full);
-      } else if (e.name.toLowerCase().endsWith(".conf")) {
-        out.push(full);
-      }
+      // unreadable sub-directory — skip
     }
   }
-
-  walk(root);
-  return out;
+  return false;
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
@@ -248,6 +251,10 @@ export function parseRegistryFile(
  *
  * The walker prefers `Configs/Editor/PlaceableEntities/` when it exists (the
  * canonical BI sub-directory) and falls back to the full project tree otherwise.
+ * The fallback needs a `.gproj` in `projectRoot` or one of its direct
+ * sub-directories (an addon, or a folder of addons); any other directory is
+ * refused. The walk skips `node_modules`/`.git`/`dist`, caps the file count,
+ * and skips any .conf over 8 MiB.
  */
 export function buildSpawnCatalog(projectRoot: string): SpawnCatalog {
   if (!existsSync(projectRoot)) {
@@ -259,7 +266,17 @@ export function buildSpawnCatalog(projectRoot: string): SpawnCatalog {
   }
 
   const canonicalDir = join(projectRoot, CANONICAL_SUBDIR);
-  const scanRoot = existsSync(canonicalDir) ? canonicalDir : projectRoot;
+  const hasCanonical = existsSync(canonicalDir);
+  // The full-tree fallback only runs on a project (or a folder of projects):
+  // walking an arbitrary directory such as a drive root would read every
+  // .conf on it.
+  if (!hasCanonical && !holdsGproj(projectRoot)) {
+    throw new Error(
+      `Not a project root: ${projectRoot} has no ${CANONICAL_SUBDIR}/ directory and no .gproj ` +
+        `in it or its direct sub-directories. Point project_path at an addon folder.`,
+    );
+  }
+  const scanRoot = hasCanonical ? canonicalDir : projectRoot;
   const files = findConfFiles(scanRoot);
 
   const groupMap = new Map<string, FactionGroup>();
@@ -268,9 +285,9 @@ export function buildSpawnCatalog(projectRoot: string): SpawnCatalog {
   for (const abs of files) {
     let content: string;
     try {
-      content = readFileSync(abs, "utf-8");
+      content = readTextFileBounded(abs);
     } catch {
-      // unreadable file — skip
+      // unreadable or oversize (> 8 MiB) file — skip
       continue;
     }
     const rel = relative(projectRoot, abs).split(sep).join("/");

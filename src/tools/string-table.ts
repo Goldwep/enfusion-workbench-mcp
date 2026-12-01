@@ -55,6 +55,7 @@ import {
 } from "../manifest/vocabulary.js";
 import { PakVirtualFS } from "../pak/vfs.js";
 import { assertInsideRoot, pinnedProjectRoot } from "../utils/path-guard.js";
+import { readMetaGuid } from "../project-index/meta-guid.js";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -725,6 +726,23 @@ interface Source {
 
 const stripGuid = (ref: string): string => ref.replace(/^\{[0-9A-Fa-f]{16}\}/, "");
 
+/**
+ * A244: a `{GUID}path` names one resource; the path alone may reach a different project file.
+ * When the project file's .meta carries another GUID, a write is refused (config-edit.ts checkRefGuid).
+ */
+function checkRefGuid(raw: string, file: string, rel: string): void {
+  const asked = /^\{([0-9A-Fa-f]{16})\}/.exec(raw.trim().replace(/^path:/, ""))?.[1].toUpperCase();
+  if (!asked) return;
+  const have = readMetaGuid(`${file}.meta`);
+  if (have && have !== asked) {
+    refuse(
+      "INVALID_ARGUMENT",
+      `path names {${asked}} but the project file ${rel} is {${have}} (its .meta); nothing was written. ` +
+        "Pass the project file's own GUID, or the path without a GUID to edit that file.",
+    );
+  }
+}
+
 function vfsOf(config: Config): PakVirtualFS | null {
   try {
     return config.gamePath ? PakVirtualFS.get(config.gamePath) : null;
@@ -1283,6 +1301,7 @@ function loadSt(path: string, root: string): Loaded {
       `no file at ${rel}: upsert and remove edit an existing table (create makes a new one)`,
     );
   }
+  checkRefGuid(path, file, rel);
   const buf = readFileSync(file);
   const doc = parseCstBytes(buf);
   if (doc.encoding !== "utf8")
@@ -1367,6 +1386,20 @@ function dryOrWrite(opts: {
   );
 }
 
+/**
+ * Refuses a text that would not parse cleanly: loadSt refuses such a file, so writing it would
+ * lock the table out of every later edit. A text holding a backslash right before a quote with
+ * an odd number of quotes on the line is the known case (the lexer pairs `\\` and closes early).
+ */
+function refuseUnparsed(doc: CstDocument, what: string): void {
+  if (doc.diagnostics.length === 0) return;
+  const d = doc.diagnostics[0];
+  refuse(
+    "INVALID_ARGUMENT",
+    `${what} would not parse cleanly (${d.message} at line ${d.line}; the usual cause is a text with a backslash right before a quote). Nothing written.`,
+  );
+}
+
 function snapshot(it: Item): Record<string, string> {
   const o: Record<string, string> = {};
   for (const f of it.fields) if (!f.block) o[f.key] = f.text;
@@ -1378,6 +1411,7 @@ function actionCreate(root: string | undefined, a: StringTableArgs): ActionOk {
     refuse("NOT_IN_PROJECT", "create needs a project path (ENFUSION_PROJECT_PATH or projectPath)");
   const { file, rel } = projectFile(need(a.path, "path", "create"), root);
   needExt(rel, ".st", "path");
+  if (existsSync(file)) checkRefGuid(a.path ?? "", file, rel);
   const cls = a.itemClass ?? DEFAULT_ITEM_CLASS;
   if (!IDENT.test(cls)) refuse("INVALID_ARGUMENT", `itemClass is not a class name: ${cls}`);
   const warnings: string[] = [OD5_WARNING, UNPROVEN_WARNING];
@@ -1389,7 +1423,9 @@ function actionCreate(root: string | undefined, a: StringTableArgs): ActionOk {
   // File > New table, which starts `StringTable {` / ` ItemClassName "CustomStringTableItem"`, did.
   const text = `StringTable {${eol} ItemClassName "${cls}"${eol} Items {${eol}${body.map((b) => b + eol).join("")} }${eol}}`;
   // Read it back before anything is written: the announced items are the ones the parser finds.
-  const check = readSt(parseCstBytes(Buffer.from(text, "utf8")));
+  const checkDoc = parseCstBytes(Buffer.from(text, "utf8"));
+  refuseUnparsed(checkDoc, "the table to write");
+  const check = readSt(checkDoc);
   if (check.list.length !== planned.length || check.list.some((it, i) => it.id !== planned[i].id)) {
     refuse(
       "INVALID_ARGUMENT",
@@ -1448,7 +1484,14 @@ function actionUpsert(root: string | undefined, a: StringTableArgs): ActionOk {
   const updated: string[] = [];
   const unchanged: string[] = [];
   const newItems: string[] = [];
-  const itemClass = a.itemClass ?? table.list[table.list.length - 1]?.cls ?? DEFAULT_ITEM_CLASS;
+  // An empty table takes its items' class from the root's ItemClassName (create writes it).
+  const declared = readFields(doc, table.root).fields.find(
+    (f) => f.key === "ItemClassName" && !f.block && !f.irregular,
+  )?.text;
+  const itemClass =
+    a.itemClass ??
+    table.list[table.list.length - 1]?.cls ??
+    (declared !== undefined && IDENT.test(declared) ? declared : DEFAULT_ITEM_CLASS);
   if (!IDENT.test(itemClass))
     refuse("INVALID_ARGUMENT", `itemClass is not a class name: ${itemClass}`);
   const itemIndent = table.list.length
@@ -1571,7 +1614,9 @@ function actionUpsert(root: string | undefined, a: StringTableArgs): ActionOk {
     }
   }
   const newText = applySplices(text, splices);
-  const after = readSt(parseCstBytes(Buffer.from(newText, "utf8")));
+  const afterDoc = parseCstBytes(Buffer.from(newText, "utf8"));
+  refuseUnparsed(afterDoc, "the edited table");
+  const after = readSt(afterDoc);
   if (!sameModel(modelOf(after), expected)) {
     refuse("INVALID_ARGUMENT", "the edited table does not read back as announced; nothing written");
   }

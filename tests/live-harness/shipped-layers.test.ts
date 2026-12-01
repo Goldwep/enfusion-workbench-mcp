@@ -232,7 +232,9 @@ describe("engine calls per action (spec section 2.4)", () => {
 
     it("an entity elsewhere under a held entity is refused; withContents without confirm is a dry run", () => {
       const foreign = at("EMCP_WB_LayersUtil.ForeignDescendant(api, held)");
-      const dry = at("if (heldCount > 0 && !req.confirm)");
+      // The dry-run gate covers any content, entities or child items, not entities only: a folder
+      // holding only child layers must not be deleted without confirm (audit A293/A020).
+      const dry = at("if ((heldCount > 0 || childTotal > 0) && !req.confirm)");
       const begin = at("api.BeginEntityAction(");
       expect(foreign).toBeGreaterThan(at("!req.withContents"));
       expect(dry).toBeGreaterThan(foreign);

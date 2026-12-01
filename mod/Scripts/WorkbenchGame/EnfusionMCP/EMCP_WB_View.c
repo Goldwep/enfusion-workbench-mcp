@@ -808,8 +808,14 @@ class EMCP_WB_View : NetApiHandler
 			if (radius > 0)
 				centre = (boundsMin + boundsMax) * 0.5;
 		}
+		// An explicit 0 cannot place the camera before the centre, so it frames too; the answer says so.
+		string replaced = "";
 		if (distance == 0)
+		{
 			distance = EMCP_WB_ViewUtil.FramingDistance(radius);
+			if (req.distance != "")
+				replaced = "; the requested distance 0 was replaced by the framing distance";
+		}
 
 		vector camPos = vector.Zero;
 		vector camDir = vector.Zero;
@@ -828,7 +834,7 @@ class EMCP_WB_View : NetApiHandler
 		vector afterAngles = vector.Zero;
 		EMCP_WB_ViewUtil.CameraOf(world, afterPos, afterDir, afterAngles);
 		resp.after = EMCP_WB_Common.VectorToString(afterPos);
-		Answer(resp, "ok", "", "camera at " + resp.after + " looking at " + resp.id + " (" + EMCP_WB_Common.VectorToString(centre) + ", radius " + radius.ToString() + " m) from distance " + distance.ToString() + " m", "");
+		Answer(resp, "ok", "", "camera at " + resp.after + " looking at " + resp.id + " (" + EMCP_WB_Common.VectorToString(centre) + ", radius " + radius.ToString() + " m) from distance " + distance.ToString() + " m" + replaced, "");
 	}
 
 	//------------------------------------------------------------------------------------------------

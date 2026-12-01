@@ -21,7 +21,10 @@ import { findCFiles } from "./script-overrides.js";
 interface RpcHit {
   className: string;
   methodName: string;
+  /** Return type for a method, declared type for a field. */
   returnType: string;
+  /** `[RplProp]`/`[Attribute]` decorate fields, `[RplRpc]` decorates methods (audit A089). */
+  kind: "method" | "field";
   attributes: string[];
   relPath: string;
   line: number;
@@ -67,10 +70,25 @@ export function findRpcHandlers(
           className: cls.name,
           methodName: m.name,
           returnType: m.returnType,
+          kind: "method",
           attributes: matched.map((a) => (a.args ? `${a.name}(${a.args})` : a.name)),
           relPath: relative(projectRoot, abs).split("\\").join("/"),
           line: m.range.start.line,
           modifiers: m.modifiers,
+        });
+      }
+      for (const f of cls.fields) {
+        const matched = f.attributes.filter((a) => names.includes(a.name));
+        if (matched.length === 0) continue;
+        hits.push({
+          className: cls.name,
+          methodName: f.name,
+          returnType: f.type,
+          kind: "field",
+          attributes: matched.map((a) => (a.args ? `${a.name}(${a.args})` : a.name)),
+          relPath: relative(projectRoot, abs).split("\\").join("/"),
+          line: f.range.start.line,
+          modifiers: f.modifiers,
         });
       }
     }
@@ -95,7 +113,7 @@ export function formatRpcReport(input: {
   lines.push(`## ${attributeName} handlers in ${projectRoot}`);
   lines.push("");
   lines.push(
-    `Scanned ${filesScanned} .c file${filesScanned !== 1 ? "s" : ""}. Found ${hits.length} \`[${attributeName}]\`-decorated method${hits.length !== 1 ? "s" : ""}.`,
+    `Scanned ${filesScanned} .c file${filesScanned !== 1 ? "s" : ""}. Found ${hits.length} \`[${attributeName}]\`-decorated method${hits.length !== 1 ? "s" : ""} or field${hits.length !== 1 ? "s" : ""}.`,
   );
   lines.push("");
   const issueLines = formatParseIssues(parseIssues);
@@ -112,7 +130,11 @@ export function formatRpcReport(input: {
     const attrs = h.attributes.map((a) => `[${a}]`).join(" ");
     lines.push(`- **${h.className}.${h.methodName}** — ${h.relPath}:${h.line}`);
     lines.push(`    ${attrs}`);
-    lines.push(`    ${modifiers}${h.returnType} ${h.methodName}(...)`);
+    lines.push(
+      h.kind === "field"
+        ? `    ${modifiers}${h.returnType} ${h.methodName};`
+        : `    ${modifiers}${h.returnType} ${h.methodName}(...)`,
+    );
     lines.push("");
   }
   if (issueLines.length > 0) {
@@ -128,8 +150,8 @@ export function registerScriptFindRpcHandlers(server: McpServer): void {
     "script_find_rpc_handlers",
     {
       description:
-        "Locate every method decorated with an `[RPC(...)]` attribute (or another custom attribute name) across a project's `.c` files. " +
-        "Surfaces class context, method signature, and the attribute arguments (channel/reliability/etc). " +
+        "Locate every method or field decorated with an `[RPC(...)]` attribute (or another custom attribute name) across a project's `.c` files. " +
+        "Surfaces class context, method signature or field type, and the attribute arguments (channel/reliability/etc). " +
         "Use to audit network-code entry points or to find every `[RplProp]`/`[Replicated]` field by passing the attribute name explicitly.",
       inputSchema: {
         project_root: z

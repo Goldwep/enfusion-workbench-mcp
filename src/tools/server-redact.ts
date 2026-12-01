@@ -4,10 +4,12 @@
  * Server JSON carries secrets that must never leak into MCP tool output
  * (which goes into LLM conversation transcripts, gist sharing, debug dumps):
  *
- *   - `passwordAdmin`     — admin console password
+ *   - `game.passwordAdmin` — admin console password (root `passwordAdmin` before 0.9.8.73)
  *   - `rcon.password`     — RCON password
  *   - `game.password`     — join password (still sensitive)
  *   - `persistence.databases[*].options.headers.*` — backend API keys
+ *   - `persistence.databases[*].options.*` string/object values — may be credentials
+ *   - the password in `persistence.location` / `databases[*].uri` userinfo
  *
  * Strategy: model the raw shape (`ServerConfig`) and a redacted shape
  * (`RedactedServerConfig`) where every secret field is literally typed as
@@ -105,6 +107,12 @@ export interface GameBlock {
   gameProperties: GameProperties;
   mods: ModEntry[];
   supportedGameClientTypes?: string[];
+  /** Admin console password (v0.9.8.73+ location) — highly sensitive. */
+  passwordAdmin?: string;
+  /** Privileged SteamID list (v0.9.8.73+ location) — not secret but PII. */
+  admins?: string[];
+  /** Allow PC + console players (v0.9.8.73+ location). */
+  crossPlatform?: boolean;
 }
 
 export interface OperatingBlock {
@@ -136,11 +144,15 @@ export interface ServerConfig {
   publicPort?: number;
   a2s: A2SBlock;
   rcon?: RconBlock;
-  /** Admin console password — highly sensitive. */
+  /**
+   * @deprecated pre-0.9.8.73 location; current servers read `game.passwordAdmin`.
+   * Kept so a legacy file is still redacted. Highly sensitive.
+   */
   passwordAdmin?: string;
-  /** Privileged SteamID list — not secret but PII. */
+  /** @deprecated pre-0.9.8.73 location; current servers read `game.admins`. PII. */
   admins?: string[];
   game: GameBlock;
+  /** @deprecated pre-0.9.8.73 location; current servers read `game.crossPlatform`. */
   crossPlatform?: boolean;
   operating?: OperatingBlock;
   persistence?: PersistenceBlock;
@@ -154,9 +166,11 @@ export interface RedactedRconBlock extends Omit<RconBlock, "password"> {
   password: RedactedToken;
 }
 
-export interface RedactedGameBlock extends Omit<GameBlock, "password"> {
+export interface RedactedGameBlock extends Omit<GameBlock, "password" | "passwordAdmin"> {
   /** "<redacted>" when present; "" stays "" — empty isn't a secret. */
   password: RedactedToken | "";
+  /** "<redacted>" when present; "" stays "". */
+  passwordAdmin?: RedactedToken | "";
 }
 
 export interface RedactedPersistenceDatabase extends Omit<PersistenceDatabase, "options"> {
@@ -191,6 +205,10 @@ export interface RedactedServerConfig
  * hidden."
  */
 export function redactServerConfig(raw: ServerConfig): RedactedServerConfig {
+  // The input is unvalidated JSON.parse output cast to ServerConfig.
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("server.json is not a JSON object at its root");
+  }
   // Built explicitly (no spread) because the redacted types use literal-string
   // unions (`"<redacted>" | ""`) which a `...raw` spread would widen to `string`
   // — defeating the type-level guarantee. Verbose but checkable.
@@ -211,6 +229,7 @@ export function redactServerConfig(raw: ServerConfig): RedactedServerConfig {
   if (raw.rcon) {
     redacted.rcon = redactRcon(raw.rcon);
   }
+  // Deprecated root location (pre-0.9.8.73), still redacted for legacy files.
   if (raw.passwordAdmin !== undefined) {
     redacted.passwordAdmin = REDACTED;
   }
@@ -221,17 +240,26 @@ export function redactServerConfig(raw: ServerConfig): RedactedServerConfig {
   return redacted;
 }
 
-function redactGame(raw: GameBlock): RedactedGameBlock {
-  return {
+function redactGame(game: GameBlock): RedactedGameBlock {
+  // A server.json without a game object yields an empty game block, so the
+  // callers' own "no game.scenarioId" / "no game.mods[]" messages are reached.
+  const present = game !== null && typeof game === "object" && !Array.isArray(game);
+  const raw = (present ? game : {}) as Partial<GameBlock>;
+  const out = {
     name: raw.name,
-    password: raw.password === "" ? "" : REDACTED,
+    password: !present ? undefined : raw.password === "" ? "" : REDACTED,
     scenarioId: raw.scenarioId,
     maxPlayers: raw.maxPlayers,
     visible: raw.visible,
     gameProperties: raw.gameProperties,
     mods: raw.mods,
     supportedGameClientTypes: raw.supportedGameClientTypes,
-  };
+  } as RedactedGameBlock;
+  // A101: v0.9.8.73+ admin fields live under `game`; added only when present.
+  if (raw.passwordAdmin !== undefined) out.passwordAdmin = raw.passwordAdmin === "" ? "" : REDACTED;
+  if (raw.admins !== undefined) out.admins = raw.admins;
+  if (raw.crossPlatform !== undefined) out.crossPlatform = raw.crossPlatform;
+  return out;
 }
 
 function redactRcon(raw: RconBlock): RedactedRconBlock {
@@ -249,7 +277,7 @@ function redactRcon(raw: RconBlock): RedactedRconBlock {
 function redactPersistence(raw: PersistenceBlock): RedactedPersistenceBlock {
   const out: RedactedPersistenceBlock = {
     driver: raw.driver,
-    location: raw.location,
+    location: redactUriPassword(raw.location),
   };
   if (raw.databases) {
     out.databases = raw.databases.map((d) => redactPersistenceDb(d));
@@ -261,7 +289,7 @@ function redactPersistenceDb(d: PersistenceDatabase): RedactedPersistenceDatabas
   const out: RedactedPersistenceDatabase = {
     type: d.type,
     name: d.name,
-    uri: d.uri,
+    uri: redactUriPassword(d.uri),
   };
   if (d.options) {
     const opts: RedactedPersistenceDatabase["options"] = {};
@@ -272,14 +300,29 @@ function redactPersistenceDb(d: PersistenceDatabase): RedactedPersistenceDatabas
           headers[headerKey] = REDACTED;
         }
         opts.headers = headers;
-      } else {
-        // Non-secret option values pass through.
+      } else if (v === null || typeof v === "number" || typeof v === "boolean") {
+        // Numbers, booleans and null (timeouts, flags) cannot carry a secret.
         (opts as Record<string, unknown>)[k] = v;
+      } else {
+        // An unknown string or nested value may be a credential.
+        (opts as Record<string, unknown>)[k] = REDACTED;
       }
     }
     out.options = opts;
   }
   return out;
+}
+
+/**
+ * Replace the password in a URI's userinfo (`scheme://user:pass@host`) with
+ * the redacted token. A user name alone is kept.
+ */
+function redactUriPassword(uri: string | undefined): string | undefined {
+  if (typeof uri !== "string") return uri;
+  return uri.replace(
+    /^([a-z][a-z0-9+.-]*:\/\/[^:@/?#]*):[^@]*@/i,
+    `$1:${REDACTED}@`,
+  );
 }
 
 /**

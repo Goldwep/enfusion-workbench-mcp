@@ -553,7 +553,7 @@ interface OpenWorld {
   throwaway: boolean;
 }
 
-const FS_PREFIX = /^\$[A-Za-z0-9_]*:/;
+const FS_PREFIX = /^\$([^:\\/]+):/;
 
 /** The open world as a world file of the project, or a Refusal (NO_WORLD, NOT_IN_PROJECT, WRONG_MODE). */
 function projectWorld(

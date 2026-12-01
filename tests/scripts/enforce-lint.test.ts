@@ -32,15 +32,15 @@ describe("per-action contract check", () => {
 
   it("fails a branch that never reads a required key, by action and line", () => {
     const text = EC_TEXT.replace('if (req.path == "")', "if (false)").replace(
-      /OpenInOwningModule\(req\.path\)/,
-      'OpenInOwningModule("x")',
+      /CleanRelative\(req\.path,/,
+      'CleanRelative("x",',
     );
     const text2 = text.replace(/\+ req\.path/g, '+ "x"');
     const f = fails("mod/x.c", text2);
     expect(f).toHaveLength(1);
     expect(f[0].subject).toBe("openResource");
     expect(f[0].message).toMatch(/requires key "path", but its branch never reads it/);
-    expect(f[0].line).toBe(151);
+    expect(f[0].line).toBe(159);
   });
 
   it("fails a request key read outside the action's allowed keys", () => {
@@ -50,7 +50,7 @@ describe("per-action contract check", () => {
     );
     const f = fails("mod/x.c", text);
     expect(f).toHaveLength(1);
-    expect(f[0]).toMatchObject({ subject: "stop", line: 97 });
+    expect(f[0]).toMatchObject({ subject: "stop", line: 105 });
     expect(f[0].message).toMatch(/reads request key "debugMode"/);
   });
 

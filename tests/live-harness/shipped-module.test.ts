@@ -96,7 +96,7 @@ describe("engine calls are proven ones", () => {
     [
       "EMCP_WB_OpenResource.OpenIn(owner, clean)",
       "editor",
-      "EMCP_WB_OpenResource.OpenInOwningModule(req.path)",
+      "EMCP_WB_OpenResource.OpenInOwningModule(clean)",
     ],
     // EditorControl's own 1.x Save() call (the live proof) is retired in review round 1 (F11,
     // DEC-099); its save branch now refuses and points at this module's save.

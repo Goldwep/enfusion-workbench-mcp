@@ -370,7 +370,10 @@ export class PakVirtualFS {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/** Normalize a virtual path: trim slashes, convert backslashes, lowercase. */
+/**
+ * Normalize a virtual path: convert backslashes, trim slashes, collapse
+ * repeated slashes. Case is kept, so lookups are exact-case (A086).
+ */
 function normalizePath(p: string): string {
   return p
     .replace(/\\/g, "/")

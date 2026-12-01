@@ -142,9 +142,34 @@ const LAYOUT_CONFIGS: Record<LayoutType, LayoutTypeConfig> = {
   },
 };
 
+/** A property key is written raw into the file, so it must be one identifier. */
+const PROPERTY_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * A slot in the vanilla shape `Slot FrameWidgetSlot "{GUID}" { ... }`
+ * (src/formats/enfusion-cst.ts, src/tools/layout-edit.ts). The offset
+ * "left top right bottom" goes into the vanilla FrameWidgetSlot keys
+ * OffsetLeft / OffsetTop / OffsetRight / OffsetBottom.
+ */
+function buildSlotNode(anchor: string | undefined, offset: string | undefined): EnfusionNode {
+  const slotNode = createNode("Slot", { id: `{${generateGuid()}}` });
+  slotNode.className = "FrameWidgetSlot";
+  if (anchor) {
+    slotNode.properties.push({ key: "Anchor", value: anchor });
+  }
+  if (offset) {
+    const parts = offset.trim().split(/\s+/);
+    if (parts.length !== 4 || parts.some((p) => !Number.isFinite(Number(p)))) {
+      throw new Error(`offset must be four numbers "left top right bottom", got "${offset}"`);
+    }
+    const keys = ["OffsetLeft", "OffsetTop", "OffsetRight", "OffsetBottom"];
+    parts.forEach((p, i) => slotNode.properties.push({ key: keys[i], value: p }));
+  }
+  return slotNode;
+}
+
 function buildWidgetNode(widget: WidgetDef): EnfusionNode {
   const guid = generateGuid();
-  const slotGuid = generateGuid();
 
   const node = createNode(widget.type, {
     id: `{${guid}}`,
@@ -155,23 +180,17 @@ function buildWidgetNode(widget: WidgetDef): EnfusionNode {
 
   // Slot (anchor + offset)
   if (widget.anchor || widget.offset) {
-    const slotNode = createNode("Slot", {
-      id: `FrameWidgetSlot {${slotGuid}}`,
-    });
-
-    if (widget.anchor) {
-      slotNode.properties.push({ key: "Anchor", value: widget.anchor });
-    }
-    if (widget.offset) {
-      slotNode.properties.push({ key: "Offset", value: widget.offset });
-    }
-
-    node.children.push(slotNode);
+    node.children.push(buildSlotNode(widget.anchor, widget.offset));
   }
 
   // Additional properties
   if (widget.properties) {
     for (const [key, value] of Object.entries(widget.properties)) {
+      if (!PROPERTY_KEY_RE.test(key)) {
+        throw new Error(
+          `widget "${widget.name}": property key "${key}" is not an identifier (letters, digits, underscore)`,
+        );
+      }
       node.properties.push({ key, value });
     }
   }
@@ -195,7 +214,6 @@ export function generateLayout(opts: LayoutOptions): string {
   const config = LAYOUT_CONFIGS[opts.layoutType];
   const rootType = opts.rootWidgetType || config.rootWidgetType;
   const rootGuid = generateGuid();
-  const slotGuid = generateGuid();
 
   const root = createNode(rootType, {
     id: `{${rootGuid}}`,
@@ -204,18 +222,9 @@ export function generateLayout(opts: LayoutOptions): string {
   root.properties.push({ key: "Name", value: `${opts.name}Root` });
 
   // Root slot
-  const rootSlot = createNode("Slot", {
-    id: `FrameWidgetSlot {${slotGuid}}`,
-  });
-  rootSlot.properties.push({
-    key: "Anchor",
-    value: opts.anchor || config.defaultAnchor,
-  });
-  rootSlot.properties.push({
-    key: "Offset",
-    value: opts.offset || config.defaultOffset,
-  });
-  root.children.push(rootSlot);
+  root.children.push(
+    buildSlotNode(opts.anchor || config.defaultAnchor, opts.offset || config.defaultOffset),
+  );
 
   // Combine default widgets with user-specified widgets
   const allWidgets: WidgetDef[] = [...config.defaultWidgets, ...(opts.widgets ?? [])];

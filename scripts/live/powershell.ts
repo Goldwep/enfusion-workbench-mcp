@@ -34,6 +34,15 @@ export function powershellArgs(script: string): string[] {
   return ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded];
 }
 
+/**
+ * Prepended by `runPowerShell` to every script, the same line as
+ * `src/gui/uia.ts` UTF8_OUTPUT_PRELUDE: without it PowerShell writes stdout in
+ * the OEM code page while Node decodes UTF-8, so non-ASCII window titles and
+ * names come back corrupted (audit A203). UTF-8 without a BOM.
+ */
+export const UTF8_OUTPUT_PRELUDE =
+  "try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}";
+
 /** Run `script` once. `env` entries are added to the child's environment. */
 export function runPowerShell(
   script: string,
@@ -50,7 +59,7 @@ export function runPowerShell(
   return new Promise((resolvePromise) => {
     execFile(
       powershellExe(),
-      powershellArgs(script),
+      powershellArgs(`${UTF8_OUTPUT_PRELUDE}\n${script}`),
       {
         timeout: opts.timeoutMs ?? 30_000,
         windowsHide: true,

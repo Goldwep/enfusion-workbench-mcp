@@ -763,6 +763,9 @@ class EMCP_WB_Layers : NetApiHandler
 		for (int r = first; r < stop; r++)
 			resp.rows.Insert(all.Get(r));
 		resp.subScenes = subCount;
+		// A requested sub-scene answers its own active layer; the all-sub-scenes read answers the current one's.
+		if (requested != -1)
+			current = firstSub;
 		resp.activeLayer = api.GetActiveSubsceneLayer(current);
 		resp.total = total;
 		resp.nextCursor = EMCP_WB_LayersUtil.NextCursor(stop, total);
@@ -947,7 +950,7 @@ class EMCP_WB_Layers : NetApiHandler
 			Refuse(resp, INVALID_ARGUMENT, "entity " + foreign + " lies on another layer under an entity in '" + path + "' and would be deleted with it; nothing was deleted", "unparent it or move it to this layer first (wb_entity unparent, wb_entity setLayer)");
 			return;
 		}
-		if (heldCount > 0 && !req.confirm)
+		if ((heldCount > 0 || childTotal > 0) && !req.confirm)
 		{
 			resp.dryRun = true;
 			Answer(resp, "ok", "", "dry run: " + holds + ", which would be deleted with it; nothing was changed; pass confirm true to delete", "");

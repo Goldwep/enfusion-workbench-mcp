@@ -8,10 +8,10 @@
  * Rules shipped:
  *   - trailing_whitespace  — lines with trailing spaces/tabs
  *   - indent_mixed         — file mixes tab and space indentation
- *   - if_paren_spacing     — `if (`/`while (`/`for (` should not have
- *                            a space between keyword and `(`
- *   - missing_super_modded — `modded class Foo` methods that don't
- *                            invoke `super.<methodName>(...)` at all
+ *   - if_paren_spacing     — `if(`/`while(`/`for(` should have a space
+ *                            between keyword and `(` (BI style `if (`)
+ *   - missing_super_modded — `override` methods of a `modded class Foo`
+ *                            that don't invoke `super.<methodName>(...)` at all
  *   - rpc_missing_channel  — `[RplRpc]` (or `[RPC]`) with empty args (no channel/
  *                            reliability specified)
  *
@@ -22,9 +22,12 @@
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve, basename } from "node:path";
 import { z } from "zod";
+import { loadConfig, type Config } from "../config.js";
+import { assertInsideAnyRoot } from "../utils/path-guard.js";
+import { readTextFileBounded } from "../utils/safe-read.js";
 import { parseScript, formatParseDiagnostics, isFatalParse } from "../script-parser/index.js";
 import type { ScriptAst } from "../script-parser/ast.js";
 
@@ -84,18 +87,57 @@ function ruleIndentMixed(source: string): LintFinding[] {
   return [];
 }
 
+/**
+ * Replace the contents of comments and string literals with spaces, keeping
+ * newlines, so a text rule never matches inside them and line numbers hold
+ * (audit A090/A091).
+ */
+export function blankCommentsAndStrings(source: string): string {
+  let out = "";
+  let i = 0;
+  const n = source.length;
+  const blank = (s: string): string => s.replace(/[^\r\n]/g, " ");
+  while (i < n) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (c === "/" && next === "/") {
+      let j = i;
+      while (j < n && source[j] !== "\n" && source[j] !== "\r") j++;
+      out += blank(source.slice(i, j));
+      i = j;
+    } else if (c === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const j = end === -1 ? n : end + 2;
+      out += blank(source.slice(i, j));
+      i = j;
+    } else if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < n && source[j] !== c && source[j] !== "\n") {
+        j += source[j] === "\\" ? 2 : 1;
+      }
+      j = Math.min(j + 1, n);
+      out += c + blank(source.slice(i + 1, j - 1)) + (j - 1 > i ? source[j - 1] : "");
+      i = j;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
 function ruleIfParenSpacing(source: string): LintFinding[] {
   const out: LintFinding[] = [];
-  const lines = source.split(/\r?\n/);
+  const lines = blankCommentsAndStrings(source).split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    // Match `if (` / `while (` / `for (` / `switch (` with a space between
-    // keyword and paren. Tolerant of leading whitespace.
-    if (/\b(?:if|while|for|switch)\s+\(/.test(lines[i])) {
+    // BI scripts write `if (` with a space (vanilla and the BI wiki use it
+    // overwhelmingly); flag the keyword glued to its paren (audit A090).
+    if (/\b(?:if|while|for|foreach|switch)\(/.test(lines[i])) {
       out.push({
         rule: "if_paren_spacing",
         severity: "info",
         line: i + 1,
-        message: "Control-flow keyword has a space before `(` — BI style is `if(...)` not `if (...)`.",
+        message: "Control-flow keyword has no space before `(` — BI style is `if (...)` not `if(...)`.",
       });
     }
   }
@@ -108,8 +150,11 @@ function ruleMissingSuperModded(ast: ScriptAst): LintFinding[] {
     if (cls.kind !== "modded_class") continue;
     for (const m of cls.methods) {
       if (!m.bodyText) continue; // proto methods don't have a body
+      // Only an override has a base implementation to chain to; a new helper,
+      // a static, a constructor or a destructor does not (audit A091).
+      if (!m.modifiers.includes("override") || m.modifiers.includes("static")) continue;
       const expected = `super.${m.name}`;
-      if (!m.bodyText.includes(expected)) {
+      if (!blankCommentsAndStrings(m.bodyText).includes(expected)) {
         out.push({
           rule: "missing_super_modded",
           severity: "warning",
@@ -234,7 +279,14 @@ export function formatLintReport(report: LintReport): string {
 
 // ── Registration ─────────────────────────────────────────────────────────────
 
-export function registerScriptLint(server: McpServer): void {
+export function registerScriptLint(server: McpServer, config?: Config): void {
+  // A read-only tool: the script may sit under the project, workshop, Tools core, game or
+  // extracted roots, never elsewhere on disk (A148). Resolved lazily, as script_format does.
+  let cfg: Config | undefined = config;
+  const roots = (): (string | undefined)[] => {
+    if (!cfg) cfg = loadConfig();
+    return [cfg.projectPath, cfg.workshopPath, cfg.corePath, cfg.gamePath, cfg.extractedPath];
+  };
   server.registerTool(
     "script_lint",
     {
@@ -276,13 +328,14 @@ export function registerScriptLint(server: McpServer): void {
           };
         }
         const fullPath = resolve(script_path);
+        assertInsideAnyRoot(fullPath, roots(), "script_path");
         if (!existsSync(fullPath)) {
           return {
             content: [{ type: "text" as const, text: `Script file not found: ${fullPath}` }],
             isError: true,
           };
         }
-        const source = readFileSync(fullPath, "utf-8");
+        const source = readTextFileBounded(fullPath);
         const report = lintScript(source, fullPath, rules);
         return {
           content: [{ type: "text" as const, text: formatLintReport(report) }],

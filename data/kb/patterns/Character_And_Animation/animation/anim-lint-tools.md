@@ -28,15 +28,22 @@ Walks the project's `.anm` animation clip files and reports any that no AGF, ASI
 
 ## weapon_pose_lint
 
-A string-level check of a character `.agr` (Animation Graph Runtime) file against the expected `GlobalTags { "WEAPON" "ADS" "STANCE" ... }` block.
+A string-level check of the `GlobalTags { ... }` block of an `.agr` (Animation Graph Runtime) file against a set of expected tags.
 
-**Severity**
+**What GlobalTags are**
 
-- A missing expected tag is an error.
-- A tag in the file that is not in the expected set is a warning.
-- The result is ok when it holds zero errors.
+GlobalTags identify the graph type; they are not a list of weapon poses every character graph must carry. A correct character graph can have no `GlobalTags` block at all (vanilla `player_main.agr` has none). Take the tags to require from a reference `.agr` of the same kind.
 
-**Default expected tags:** `WEAPON`, `ADS`, `STANCE`, `CROUCH`, `PRONE`, `RELOAD`.
+**Without `expected_tags` (the default set)**
+
+- An `.agr` with no `GlobalTags` block passes: status OK, no findings, `missingTags` empty.
+- A block that is present is compared with the built-in placeholder set `WEAPON`, `ADS`, `STANCE`, `CROUCH`, `PRONE`, `RELOAD`. Real graphs do not use these names, so treat findings from this comparison as a hint, not a failure of the graph.
+
+**With `expected_tags`**
+
+- Every listed tag is required. A missing block fails with one error per listed tag.
+- A missing expected tag is an error; a tag in the file that is not in the list is a warning.
+- The result is ok when it holds zero errors. Comparison is case-sensitive.
 
 **Why regex-only**
 

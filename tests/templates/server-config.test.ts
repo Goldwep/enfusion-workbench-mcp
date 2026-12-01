@@ -70,9 +70,21 @@ describe("generateServerConfig (v0.9.8.73+ schema)", () => {
 
   it("emits passwordAdmin only when non-empty", () => {
     const empty = JSON.parse(generateServerConfig({ name: "Test", passwordAdmin: "" }));
+    expect(empty.game.passwordAdmin).toBeUndefined();
     expect(empty.passwordAdmin).toBeUndefined();
     const set = JSON.parse(generateServerConfig({ name: "Test", passwordAdmin: "hunter2" }));
-    expect(set.passwordAdmin).toBe("hunter2");
+    expect(set.game.passwordAdmin).toBe("hunter2");
+    expect(set.passwordAdmin).toBeUndefined();
+  });
+
+  it("emits admins and crossPlatform under game (v0.9.8.73+), not at the root", () => {
+    const result = JSON.parse(
+      generateServerConfig({ name: "Test", admins: ["76561198000000000"], crossPlatform: true }),
+    );
+    expect(result.game.admins).toEqual(["76561198000000000"]);
+    expect(result.game.crossPlatform).toBe(true);
+    expect(result).not.toHaveProperty("admins");
+    expect(result).not.toHaveProperty("crossPlatform");
   });
 
   it("emits rcon block when password set", () => {
@@ -93,7 +105,9 @@ describe("redactServerConfig", () => {
   it("redacts passwordAdmin", () => {
     const raw = buildServerConfig({ name: "Test", passwordAdmin: "hunter2" });
     const red = redactServerConfig(raw);
-    expect(red.passwordAdmin).toBe(REDACTED);
+    // Read through a record so this compiles before and after GameBlock gains the field.
+    expect((red.game as unknown as Record<string, unknown>).passwordAdmin).toBe(REDACTED);
+    expect(JSON.stringify(red)).not.toContain("hunter2");
   });
 
   it("redacts rcon password", () => {

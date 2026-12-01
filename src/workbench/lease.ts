@@ -9,11 +9,13 @@
  *
  * Rules, as the plan states them:
  *   - Created exclusively; a second holder is refused.
- *   - Stale when the heartbeat is older than LEASE_STALE_MS (15 minutes) AND
- *     the recorded `wb_pid` is no longer running (or was never recorded). A
- *     stale lease may be taken over.
- *   - Heartbeat expired but the recorded process still running means the
- *     holding session ended mid-sitting. That lease is reported as "orphaned"
+ *   - Stale when the holding session has ended (heartbeat older than
+ *     LEASE_STALE_MS, 15 minutes, or the holder is a `registered:<pid>-<nonce>`
+ *     server whose process no longer exists) AND the recorded `wb_pid` is no
+ *     longer a running Workbench (or was never recorded). A stale lease may be
+ *     taken over.
+ *   - Holding session ended but the recorded Workbench still running means the
+ *     session ended mid-sitting. That lease is reported as "orphaned"
  *     and is never taken automatically; the owner decides what happens next.
  *   - A corrupt lease file is reported, never silently replaced.
  *
@@ -29,6 +31,7 @@
 import {
   closeSync,
   existsSync,
+  linkSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -41,7 +44,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { isProcessAlive } from "../server-mgmt/launch.js";
+import { isProcessAlive, processImageName } from "../server-mgmt/launch.js";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -71,11 +74,17 @@ export interface WorkbenchLease {
   project: string | null;
 }
 
+/**
+ * Why a lease stopped being "held": its heartbeat expired, or its heartbeat
+ * is still fresh but the registered server process that holds it has exited.
+ */
+export type LeaseEndCause = "heartbeat_expired" | "holder_exited";
+
 export type LeaseCheck =
   | { state: "free" }
   | { state: "held"; lease: WorkbenchLease; path: string }
-  | { state: "stale"; lease: WorkbenchLease; path: string }
-  | { state: "orphaned"; lease: WorkbenchLease; path: string }
+  | { state: "stale"; lease: WorkbenchLease; path: string; cause?: LeaseEndCause }
+  | { state: "orphaned"; lease: WorkbenchLease; path: string; cause?: LeaseEndCause }
   | { state: "corrupt"; path: string; reason: string };
 
 export interface LeaseDeps {
@@ -83,6 +92,12 @@ export interface LeaseDeps {
   now?: () => number;
   /** Process liveness probe, injectable for tests. */
   isAlive?: (pid: number) => boolean;
+  /**
+   * Image name of a live pid (null when unreadable), injectable for tests.
+   * Defaults to the tasklist probe on win32 when `isAlive` is not injected;
+   * an injected `isAlive` without `imageName` skips the image check.
+   */
+  imageName?: (pid: number) => string | null;
 }
 
 export interface AcquireLeaseOptions {
@@ -180,11 +195,49 @@ export function checkLease(path: string, deps: LeaseDeps = {}): LeaseCheck {
   const now = (deps.now ?? Date.now)();
   const heartbeat = Date.parse(lease.heartbeat_at);
   const expired = Number.isNaN(heartbeat) || now - heartbeat > LEASE_STALE_MS;
-  if (!expired) return { state: "held", lease, path };
+  // A registered server killed without running its exit handler (an MCP
+  // client restart on Windows) leaves its lease behind; its holder pid is in
+  // the session id, so a dead holder ends the lease without waiting out the
+  // heartbeat.
+  if (!expired && !holderGone(lease.session, deps)) return { state: "held", lease, path };
+  const cause: LeaseEndCause = expired ? "heartbeat_expired" : "holder_exited";
 
-  const alive = deps.isAlive ?? isProcessAlive;
-  const pidRunning = lease.wb_pid !== null && alive(lease.wb_pid);
-  return pidRunning ? { state: "orphaned", lease, path } : { state: "stale", lease, path };
+  return workbenchRunning(lease.wb_pid, deps)
+    ? { state: "orphaned", lease, path, cause }
+    : { state: "stale", lease, path, cause };
+}
+
+/** Image names Workbench runs under start with this (case-insensitive). */
+const WORKBENCH_IMAGE_PREFIX = "armareforgerworkbench";
+
+/**
+ * True when the recorded Workbench pid is alive and, where the image can be
+ * checked, still a Workbench: PIDs are recycled, and an unrelated process
+ * reusing the pid must not keep the lease orphaned. An unreadable image
+ * (tasklist failed) counts as running, the conservative direction.
+ */
+function workbenchRunning(pid: number | null, deps: LeaseDeps): boolean {
+  if (pid === null) return false;
+  if (!(deps.isAlive ?? isProcessAlive)(pid)) return false;
+  const imageName =
+    deps.imageName ??
+    (deps.isAlive === undefined && process.platform === "win32" ? processImageName : undefined);
+  if (!imageName) return true;
+  const image = imageName(pid);
+  return image === null || image.toLowerCase().startsWith(WORKBENCH_IMAGE_PREFIX);
+}
+
+/**
+ * True when `session` names a registered server (`registered:<pid>-<nonce>`,
+ * the LEASE_SESSION shape) whose process no longer exists. Other session
+ * shapes, and this process's own pid, are never judged gone.
+ */
+function holderGone(session: string, deps: LeaseDeps): boolean {
+  const m = /^registered:(\d+)-[0-9a-f]+$/.exec(session);
+  if (!m) return false;
+  const pid = Number(m[1]);
+  if (pid === process.pid) return false;
+  return !(deps.isAlive ?? isProcessAlive)(pid);
 }
 
 /** One-line description of a lease for error messages and reports. */
@@ -210,7 +263,7 @@ export function leaseBlocker(check: LeaseCheck, session: string): string | null 
     case "orphaned":
       if (check.lease.session === session) return null;
       return (
-        `${describeLease(check.lease)} — orphaned: the heartbeat expired but the recorded ` +
+        `${describeLease(check.lease)} — orphaned: the holding session ended (heartbeat expired or its server process exited) but the recorded ` +
         "Workbench process is still running, so the lease is not taken automatically"
       );
     default:
@@ -274,8 +327,31 @@ function withLock<T>(path: string, fn: () => T): T {
   }
 }
 
+/**
+ * Create the lease file only if none exists. The JSON is written to a
+ * per-process temporary file first and published with a hard link, which
+ * fails EEXIST atomically, so no reader ever sees an empty or half-written
+ * lease file (an empty one reads as LEASE_CORRUPT). Filesystems without hard
+ * links fall back to an exclusive create followed by the write.
+ */
 function createExclusive(path: string, lease: WorkbenchLease): boolean {
   mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.${process.pid}.create.tmp`;
+  writeFileSync(tmp, JSON.stringify(lease, null, 2) + "\n", "utf-8");
+  try {
+    linkSync(tmp, path);
+    return true;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "EEXIST") return false;
+    if (code !== "EPERM" && code !== "ENOTSUP" && code !== "ENOSYS" && code !== "EXDEV") throw e;
+  } finally {
+    try {
+      unlinkSync(tmp);
+    } catch {
+      /* already gone */
+    }
+  }
   let fd: number;
   try {
     fd = openSync(path, "wx");
@@ -352,7 +428,7 @@ export function acquireLease(
         );
       case "orphaned":
         throw new LeaseError(
-          `Workbench lease ${path} belongs to a session whose heartbeat expired, but its Workbench ` +
+          `Workbench lease ${path} belongs to a session that ended (heartbeat expired or its server process exited), but its Workbench ` +
             `(pid ${check.lease.wb_pid}) is still running: ${describeLease(check.lease)}. ` +
             "Not taking it automatically. The owner must decide whether that Workbench can be closed.",
           "LEASE_ORPHANED",
@@ -434,8 +510,7 @@ export function releaseLease(
   return withLock(path, () => {
     if (!existsSync(path)) return false;
     const lease = readOwned(path, session);
-    const alive = opts.isAlive ?? isProcessAlive;
-    if (!opts.force && lease.wb_pid !== null && alive(lease.wb_pid)) {
+    if (!opts.force && workbenchRunning(lease.wb_pid, opts)) {
       throw new LeaseError(
         `Workbench (pid ${lease.wb_pid}) recorded in the lease is still running; the lease is kept ` +
           "until that Workbench has exited or the owner gives a go to drop it.",

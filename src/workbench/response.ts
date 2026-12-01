@@ -13,7 +13,8 @@
  *
  * Two handler conventions are folded in beyond `status: "error"`:
  *  - `status: "not_implemented"` (Terrain L7 placeholders) — nothing happened.
- *  - `result: false` on an otherwise-ok payload (Clipboard, ExecuteAction):
+ *  - `result: false` (on the wire 0, since Enforce writes bools as 1/0) on an
+ *    otherwise-ok payload (Clipboard, ExecuteAction):
  *    the engine call returned false, so the action did NOT take effect. Pass
  *    `{ ignoreResultFlag: true }` for actions where a false `result` is a
  *    legitimate answer rather than a failure (Clipboard `hasCopied`).
@@ -36,8 +37,16 @@ export function isHandlerError(result: unknown, options: HandlerErrorOptions = {
   if (typeof result !== "object" || result === null) return false;
   const r = result as Record<string, unknown>;
   if (r.status === "error" || r.status === "not_implemented") return true;
-  if (!options.ignoreResultFlag && r.result === false) return true;
+  if (!options.ignoreResultFlag && isFalseFlag(r.result)) return true;
   return false;
+}
+
+/**
+ * Enforce's JsonApiStruct writes a bool as 1/0, so a handler's `result: false`
+ * arrives as 0 on the wire (audit A011). Accept every false form.
+ */
+function isFalseFlag(v: unknown): boolean {
+  return v === false || v === 0 || v === "0" || v === "false";
 }
 
 /**

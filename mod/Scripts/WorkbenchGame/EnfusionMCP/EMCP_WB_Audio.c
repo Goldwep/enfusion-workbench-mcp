@@ -318,7 +318,13 @@ class EMCP_WB_AudioUtil
 			return null;
 		}
 		WorldEditorAPI api = worldEditor.GetApi();
-		if (!api || !api.IsGameMode())
+		string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
+		if (noWorld != "")
+		{
+			Refuse(resp, "NO_WORLD", noWorld + " (GetModule may have opened the World Editor)", NEXT_WORLD);
+			return null;
+		}
+		if (!api.IsGameMode())
 		{
 			Refuse(resp, "WRONG_MODE", "the World Editor is not in play mode: the AudioSystem does not run in edit mode (probe P-W5-06 killed, W5 run 1; GetModule may have opened the World Editor)", NEXT_PLAY);
 			return null;
