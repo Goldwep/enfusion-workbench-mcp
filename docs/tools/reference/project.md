@@ -33,4 +33,4 @@ Ledger rows whose `mcp` links name `mcp:action/project.<action>`. A row that lin
 | --- | --- | --- | --- |
 | `browse` | 1 | T3 1 | `mcp:action/project.browse` |
 | `read` | 1 | T3 1 | `mcp:action/project.read` |
-| `write` | 1 | T3 1 | `mcp:action/project.write` |
+| `write` | 1 | T5 1 | `mcp:action/project.write` |

@@ -3,19 +3,19 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { toJsonl } from "../../src/census/canon.js";
 import { loadLedger } from "../../src/census/ledger-io.js";
-import { find } from "../../src/census/query-engine.js";
-import { ROW_FIELD_ORDER, type Row } from "../../src/census/schemas.js";
-import { KINDS, MODULES } from "../../src/census/vocab.js";
-import { run as runExists } from "../../scripts/census/exists.js";
 import {
   SETTINGS_ROOT_SECTION,
   callLine,
+  find,
   rowIdFromPath,
-  run as runQuery,
   settingsArgs,
   toolCall,
   withCallLine,
-} from "../../scripts/census/query.js";
+} from "../../src/census/query-engine.js";
+import { ROW_FIELD_ORDER, type Row } from "../../src/census/schemas.js";
+import { KINDS, MODULES } from "../../src/census/vocab.js";
+import { run as runExists } from "../../scripts/census/exists.js";
+import { run as runQuery } from "../../scripts/census/query.js";
 import { ROOT_SECTION } from "../../scripts/census/enumerators/e06-settings-store.js";
 import type { DiagEntry } from "../../src/census/diag-catalog.js";
 import {
@@ -586,6 +586,57 @@ describe("query.ts howto: diag and setting rows answer with the concrete call", 
     const s = runIn(fx, runQuery, ["describe", "setting:String Editor/legacyOptionsLoaded"]);
     expect(s.stdout).toContain("use: wb_settings get");
     expect(s.stdout).toContain('"section":"String Editor","key":"legacyOptionsLoaded"');
+  });
+
+  it("describe prints the tool, action and blocker for a setting row of kind option, no Call line", () => {
+    const fx = makeCensus();
+    writeLedger(fx, [
+      fakeRow(1, { id: "setting:Options", dim: "setting", kind: "option" } as Partial<Row>),
+    ]);
+    const r = runIn(fx, runQuery, ["describe", "setting:Options"]);
+    expect(r.stdout).toContain("use: wb_settings options (not drivable yet: wb_settings options is GATED");
+    expect(r.stdout).not.toContain("Call:");
+  });
+
+  it("describe prints the blocker for a diag range entry, no Call line", () => {
+    const fx = makeCensus();
+    writeLedger(fx, [
+      fakeRow(1, {
+        id: "diag:Render/Rain",
+        dim: "diag",
+        kind: "diag-option",
+        module: "Shared",
+      } as Partial<Row>),
+    ]);
+    writeFileSync(
+      join(fx.root, "diag-catalog.json"),
+      JSON.stringify({
+        $diag_catalog: 1,
+        build: "1.0.0.1",
+        generator: "test",
+        sources: { index_inputs_sha256: "", scripts_scanned: 0, register_calls: 0, register_calls_other: 0 },
+        counts: { script: 1, script_guarded: 0, engine: 0, registered: 1, unknown: 0 },
+        entries: [
+          {
+            enumName: "DEBUGUI_RAIN",
+            enum: "SCR_DebugMenuID",
+            id: 50,
+            kind: "range",
+            path: "Render/Rain",
+            label: "Rain",
+            values: "",
+            shortcut: "",
+            guard: "",
+            declared: "x.c:1",
+            registered: "x.c:2",
+            registrations: 1,
+          },
+        ],
+      }),
+    );
+    const r = runIn(fx, runQuery, ["describe", "diag:Render/Rain"]);
+    expect(r.stdout).toContain("use: wb_diag get (not drivable yet: wb_diag refuses range ids");
+    expect(r.stdout).not.toContain("Call:");
   });
 
   it("leaves a still-ambiguous key to howto's candidate list", () => {

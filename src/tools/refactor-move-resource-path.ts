@@ -60,6 +60,8 @@ import {
 } from "../refactor/byte-edit.js";
 import { backUp } from "../utils/backup.js";
 import { readTextFile, walkTextCandidates } from "../refactor/text-walk.js";
+import { lexesComments, replaceOutsideComments } from "../refactor/cst-splice.js";
+import { parseCst } from "../formats/enfusion-cst.js";
 import { loadConfig, type Config } from "../config.js";
 import { assertInsideAnyRoot, assertInsideRoot } from "../utils/path-guard.js";
 import { writeFileAtomic } from "../utils/atomic-write.js";
@@ -70,17 +72,23 @@ import { writeFileAtomic } from "../utils/atomic-write.js";
  * Build the regex that matches `{GUID}<oldPath>` references. The path
  * portion is matched literally (escaped); the closing quote (or other
  * delimiter) is left to the caller — we match just the inside of the
- * braced-GUID + path body. Case-insensitive on the GUID hex, case-
- * sensitive on the path (Enfusion paths are case-sensitive).
+ * braced-GUID + path body. Case-insensitive on the GUID hex and on the path:
+ * the GUID names the resource, and shipped game files hold references whose
+ * path differs from the packed file only in letter case. Such a reference is
+ * to the moved resource, and a case-sensitive match would leave it on the
+ * old path.
  */
 export function buildRefPattern(guid: string, oldPath: string): RegExp {
   const escaped = oldPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`\\{${guid}\\}${escaped}`, "gi");
+  // Trailing boundary (W4): a longer path that starts with oldPath (Base.etx,
+  // Base.et/sub) is a different resource and must not match.
+  return new RegExp(`\\{${guid}\\}${escaped}(?![A-Za-z0-9_./\\\\-])`, "gi");
 }
 
 /**
  * Rewrite the sidecar's top-level `Name "{GUID}<oldPath>"` line to the new
- * path, keeping whatever GUID the meta already carries. Returns null when the
+ * path, keeping whatever GUID the meta already carries. The path is compared
+ * without letter case, as in buildRefPattern. Returns null when the
  * meta has no Name line for `oldPath` (the caller then moves it unchanged and
  * says so). Format as Workbench writes it next to addon resources (the game
  * paks ship no `.meta` files; the GUID and path here are illustrative):
@@ -88,12 +96,45 @@ export function buildRefPattern(guid: string, oldPath: string): RegExp {
  *    Name "{5A2220DD0C16958B}Prefabs/MP/Spawning/SpawnPoint_US.et"
  *    Configurations { ... }
  *   }
+ * The Name line is found through the lossless CST (src/formats/enfusion-cst.ts): the first `Name`
+ * property of a top-level object whose one value is the string `"{GUID}<oldPath>"`, so a Name in a
+ * comment is never taken; only the path inside that string token is spliced, every other byte kept.
  */
 export function rewriteMetaName(content: string, oldPath: string, newPath: string): string | null {
   const escaped = oldPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`(^[ \\t]*Name[ \\t]+"\\{[0-9A-Fa-f]{16}\\})${escaped}(")`, "m");
-  if (!pattern.test(content)) return null;
-  return content.replace(pattern, (_m, head: string, tail: string) => `${head}${newPath}${tail}`);
+  const exact = new RegExp(`^"\\{[0-9A-Fa-f]{16}\\}${escaped}"$`, "i");
+  for (const top of parseCst(content).root.children) {
+    if (top.kind !== "object") continue;
+    for (const e of top.children) {
+      if (e.kind !== "scalar" || e.key !== "Name" || e.values.length !== 1) continue;
+      const t = e.values[0]!;
+      if (t.kind !== "string" || !exact.test(t.text)) continue;
+      const at = t.start + 1 + 18; // past `"{` + 16 hex + `}`
+      return content.slice(0, at) + newPath + content.slice(at + oldPath.length);
+    }
+  }
+  return null;
+}
+
+/**
+ * Rewrites every `{GUID}<oldPath>` reference in `content` to `{GUID}<newPath>`, through the lossless
+ * tokenizer (src/refactor/cst-splice.ts): a reference inside a comment token is left as it is and
+ * every byte outside a match is kept. `skipComments` false (a format without `//` comments,
+ * `lexesComments`) splices over the whole text.
+ */
+export function rewriteRefs(
+  content: string,
+  guid: string,
+  oldPath: string,
+  newPath: string,
+  skipComments = true,
+): { newContent: string; matches: number } {
+  return replaceOutsideComments(
+    content,
+    buildRefPattern(guid, oldPath),
+    () => `{${guid}}${newPath}`,
+    skipComments,
+  );
 }
 
 interface PerFilePlan {
@@ -228,11 +269,7 @@ export function buildPlan(
     const key = absPath.toLowerCase();
     if (planned.has(key)) return;
     planned.add(key);
-    let matches = 0;
-    const newContent = content.replace(buildRefPattern(guid, oldPath), () => {
-      matches += 1;
-      return `{${guid}}${newPath}`;
-    });
+    const { newContent, matches } = rewriteRefs(content, guid, oldPath, newPath, lexesComments(absPath));
     if (matches > 0) {
       plan.refEdits.push({
         absPath,
@@ -346,7 +383,7 @@ function editableRoots(db: Database.Database, projectRoot: string): string[] {
 
 export function formatPlan(plan: MovePlan, mode: "dry-run" | "committed"): string {
   const lines: string[] = [];
-  lines.push(`## refactor_move_resource_path`);
+  lines.push("## refactor_move_resource_path");
   lines.push("");
   lines.push(`- Old: ${plan.oldRelPath}`);
   lines.push(`- New: ${plan.newRelPath}`);

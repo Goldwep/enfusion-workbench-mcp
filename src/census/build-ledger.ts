@@ -49,7 +49,21 @@ import {
   type RefCheck,
 } from "./hygiene.js";
 import { deriveId, idPrefix, normalizeLabel } from "./ids.js";
-import { listObservationFiles, shardFileName, type CensusPaths } from "./ledger-io.js";
+import {
+  evaluatePointers,
+  readMechanisms,
+  readPointerFiles,
+  recordedImage,
+  schemaIndex,
+  type PointerEvaluation,
+} from "./pointers.js";
+import {
+  listObservationFiles,
+  shardFileName,
+  shardPartFileName,
+  splitShardText,
+  type CensusPaths,
+} from "./ledger-io.js";
 import {
   ROW_FIELD_ORDER,
   liveResultSchema,
@@ -107,8 +121,10 @@ export interface AcceptedObservation {
 export interface BuildResult {
   build: { tag: string; branch: string; ui_language: string };
   rows: Row[];
-  /** Exact text of each shard file. */
+  /** Exact text of each shard (all parts joined). */
   shardTexts: Record<Shard, string>;
+  /** The files a build writes per shard: one base file, or numbered parts when over the size cap. */
+  shardFiles: Record<Shard, { file: string; text: string; rows: number }[]>;
   /** Exact text of `ledger.meta.json`. */
   metaText: string;
   meta: Record<string, unknown>;
@@ -127,6 +143,11 @@ export interface BuildResult {
     rows: number;
     sha256: string;
   }[];
+  /**
+   * The code pointers and mechanism rules of the build (PROOF-RULES.md), or null when there
+   * is no pointer file and no mechanisms.json. G11 reports its issues.
+   */
+  pointers: PointerEvaluation | null;
 }
 
 export interface BuildOptions {
@@ -436,6 +457,69 @@ function firstDefined<T>(
   return undefined;
 }
 
+/** The escapes `escapeSegment` and `escapeSpaces` (ids.ts) write, undone for display. */
+const SEGMENT_ESCAPES: Readonly<Record<string, string>> = {
+  "%2F": "/",
+  "%23": "#",
+  "%20": " ",
+  "%25": "%",
+};
+
+/**
+ * Fields a measured observation carries that a synthesised `what` for an
+ * unlabelled row may be built from (DEC-125 item 1), taken from that
+ * enumerator's own newest non-provisional observation of the row and from
+ * nothing else: the settings-store (E06) section, key and value type, and the
+ * executable read's (E05) object name and class.
+ */
+interface StructuralFacts {
+  setting?: { section: string; key: string; signature?: string };
+  exe?: { object_name?: string; class_name?: string };
+}
+
+/**
+ * The synthesised `what` of an unlabelled E06 setting row (DEC-125 item 1,
+ * amending DEC-056 ruling 6): its kind, key and value type, module and
+ * registry section, all as the E06 observation states them. It describes the
+ * stored key, not its behaviour. Undefined for any other row.
+ */
+function settingWhat(row: Row, facts: StructuralFacts | undefined): string | undefined {
+  const s = facts?.setting;
+  if (row.dim !== "setting" || s === undefined) return undefined;
+  const sig = s.signature === undefined ? "" : ` (${s.signature})`;
+  return `${row.kind.replace(/-/g, " ")} '${s.key}'${sig} in ${row.module}, registry section '${s.section}'`;
+}
+
+/**
+ * The name a synthesised `what` gives an unlabelled row (DEC-115 item 2, extending
+ * DEC-056 ruling 6; widened by DEC-125 item 1): the id's key path, quoted, and a
+ * type, for a non-setting row with a live (L-series) source, or with a measured
+ * executable (E05) observation that carries an object name or class. A live row's
+ * type is its locator's controlType; a row no live walker observed takes the E05
+ * class instead. Undefined for any other unlabelled row, and for every setting row
+ * (`settingWhat` names those). The key path is everything after
+ * `ui:<module>/<kind>/` (the last segment for any other id form), with each
+ * segment's escapes undone and segments joined by " / ", so two rows that share a
+ * last segment under different paths read differently.
+ */
+function unlabelledName(row: Row, facts: StructuralFacts | undefined): string | undefined {
+  if (row.dim === "setting") return undefined;
+  const live = row.sources.some((s) => isLiveEnumerator(s.enumerator));
+  const exe = facts?.exe;
+  if (!live && exe === undefined) return undefined;
+  const prefix = `${row.dim}:${row.module}/${row.kind}/`;
+  const raw = row.id.startsWith(prefix)
+    ? row.id.slice(prefix.length)
+    : row.id.slice(row.id.lastIndexOf("/") + 1);
+  const segment = raw
+    .split("/")
+    .map((s) => s.replace(/%(?:2F|23|20|25)/gi, (m) => SEGMENT_ESCAPES[m.toUpperCase()]))
+    .join(" / ");
+  const type = live ? row.locator?.controlType : exe?.class_name;
+  if (segment === "") return type === undefined ? undefined : `with no label (${type})`;
+  return `'${segment}' (no label${type === undefined ? "" : `; ${type}`})`;
+}
+
 /**
  * Builds the ledger in memory. Never throws for data problems in
  * observations or state: they are returned as rejections and problems, and
@@ -580,6 +664,7 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
   // Pass 1: everything except tier.
   const draft: Row[] = [];
   const sourceChecks = new Map<string, RefCheck[]>();
+  const structuralFacts = new Map<string, StructuralFacts>();
   const ids = [...groups.keys()].sort(compareCodeUnits);
   for (const id of ids) {
     // Measured observations sort before provisional ones (the recon import),
@@ -604,6 +689,22 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
     const currentObs = newestPerEnumerator(obsList);
     const first = currentObs[0];
     const deciding = first.provisional ? currentObs : currentObs.filter((a) => !a.provisional);
+    // Structural facts for a synthesised `what` (DEC-125 item 1), each from its
+    // own enumerator's observation only.
+    const factsOfRow: StructuralFacts = {};
+    const e06 = currentObs.find((a) => a.enumerator === "E06" && !a.provisional);
+    if (e06?.obs.dim === "setting" && e06.obs.key.key !== undefined) {
+      factsOfRow.setting = {
+        section: e06.obs.key.section ?? "",
+        key: e06.obs.key.key,
+        signature: e06.obs.signature,
+      };
+    }
+    const e05 = currentObs.find((a) => a.enumerator === "E05" && !a.provisional);
+    if (e05 && (e05.obs.object_name !== undefined || e05.obs.class_name !== undefined)) {
+      factsOfRow.exe = { object_name: e05.obs.object_name, class_name: e05.obs.class_name };
+    }
+    if (factsOfRow.setting || factsOfRow.exe) structuralFacts.set(id, factsOfRow);
     // Module `none` is "this source does not say", not a claim: the executable
     // cannot name a switch's module, the shipped docs can. The first stated
     // module decides; only two different stated modules conflict.
@@ -756,6 +857,13 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
           pathMap.set(p.path, { path: p.path, status: "candidate", reason: p.reason });
       }
     }
+    // No observation proposes a path: the policy's candidates for the kind.
+    // This is decided before the state verdicts are laid on, so a verdict on
+    // one default (for example execute-action refuted) keeps the others.
+    if (pathMap.size === 0) {
+      for (const p of defaultPaths(policy, kind))
+        pathMap.set(p.path, { path: p.path, status: "candidate", reason: p.reason });
+    }
     for (const p of o?.paths ?? []) {
       pathMap.set(p.path, {
         path: p.path,
@@ -763,11 +871,6 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
         evidence: p.evidence,
         reason: p.reason ?? pathMap.get(p.path)?.reason,
       });
-    }
-    // No source proposes a path: the policy's candidates for the kind.
-    if (pathMap.size === 0) {
-      for (const p of defaultPaths(policy, kind))
-        pathMap.set(p.path, { path: p.path, status: "candidate", reason: p.reason });
     }
     const rowPaths = [...pathMap.values()].sort(
       (x, y) => PATH_KINDS.indexOf(x.path) - PATH_KINDS.indexOf(y.path),
@@ -866,21 +969,84 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
   // described takes a sentence from its kind, label and parent, and T1
   // accepts it. A written description replaces it when a wave reaches the
   // row. Provisional (E01-only) rows are left alone: G6 owns their exit.
+  // An unlabelled row a live walker observed (DEC-115 item 2), or a measured
+  // executable (E05) row with an object name or class (DEC-125 item 1), is named
+  // by its id's key path and a type instead. An unlabelled E06 setting row takes a
+  // sentence from its registry section, key and value type (DEC-125 item 1,
+  // amending ruling 6); no other setting row gets one.
   const labelOf = new Map(draft.map((r) => [r.id, r.label]));
   for (const row of draft) {
     if (row.what !== undefined) {
       row.what_source = "observed";
       continue;
     }
-    if (row.provisional || row.label === undefined) continue;
+    if (row.provisional) continue;
+    const facts = structuralFacts.get(row.id);
+    if (row.label === undefined) {
+      const setting = settingWhat(row, facts);
+      if (setting !== undefined) {
+        row.what = setting;
+        row.what_source = "synthesised";
+        continue;
+      }
+    }
+    const name = row.label !== undefined ? `'${row.label}'` : unlabelledName(row, facts);
+    if (name === undefined) continue;
     const parentLabel = row.parent ? labelOf.get(row.parent) : undefined;
     const where = row.parent ? ` under ${parentLabel ?? row.parent}` : "";
-    row.what = `${row.kind.replace(/-/g, " ")} '${row.label}' in ${row.module}${where}`;
+    row.what = `${row.kind.replace(/-/g, " ")} ${name} in ${row.module}${where}`;
     row.what_source = "synthesised";
   }
 
-  // Pass 2: tiers.
   const mcpActions = new Set(draft.filter((r) => r.kind === "mcp-action").map((r) => r.id));
+
+  // Code pointers (PROOF-RULES.md): what they prove per row, applied before the tiers.
+  // With no pointer file and no mechanisms.json nothing here runs and the ledger is unchanged.
+  const pointerIntake = readPointerFiles(paths, buildTag);
+  const mechanismIntake = readMechanisms(paths);
+  let pointers: PointerEvaluation | null = null;
+  if (
+    pointerIntake.files.length > 0 ||
+    pointerIntake.otherBuilds.length > 0 ||
+    pointerIntake.issues.length > 0 ||
+    mechanismIntake.sha256 !== null
+  ) {
+    const l08 = intake.accepted.filter((a) => a.enumerator === "L08" && a.build === buildTag);
+    const gui = (policy as { gui?: { rows_enabled?: unknown[] } }).gui?.rows_enabled ?? [];
+    pointers = evaluatePointers(pointerIntake, mechanismIntake, {
+      build: buildTag,
+      repo: paths.repo,
+      rows: draft,
+      terminal: new Set(policy.dispositions.terminal),
+      mcpActions,
+      liveResults,
+      weakOracle: policy.weak_oracle,
+      evidence: (id) => {
+        const e = checkEvidence(paths, id);
+        return { ok: e.ok, message: e.message, record: e.record as Record<string, unknown> };
+      },
+      l08:
+        l08.length > 0
+          ? schemaIndex(l08.map((a) => ({ class: a.obs.key.class, key: a.obs.key.key })))
+          : null,
+      image: recordedImage(paths, buildTag),
+      guiRowsEnabled: new Set(
+        gui.map((g) => (typeof g === "string" ? g : String((g as { id?: unknown }).id))),
+      ),
+    });
+    const byId = new Map(draft.map((r) => [r.id, r]));
+    for (const [id, f] of pointers.facts) {
+      const row = byId.get(id);
+      if (!row) continue;
+      if (f.modal && row.modal !== "blocks") row.modal = "opens";
+      if (f.path) {
+        const p = row.paths.find((x) => x.path === row.chosen_path);
+        if (p && p.status === "candidate") p.status = "pointer";
+      }
+    }
+  }
+
+  // Pass 2: tiers.
   const textCache = new Map<string, string | null>();
   for (const row of draft) {
     const checks = sourceChecks.get(row.id) ?? [];
@@ -895,6 +1061,7 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
       mcpActionExists: (a) => mcpActions.has(a),
       liveResults,
       weakOracle: policy.weak_oracle,
+      pointers: pointers?.facts.get(row.id),
     });
     row.tier = t.tier;
     row.tier_evidence = t.tier_evidence;
@@ -924,15 +1091,34 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
   const shardRows: Record<Shard, Row[]> = { core: [], attribute: [], schema: [], diag: [] };
   for (const r of draft) shardRows[r.shard].push(r);
   const shardTexts = {} as Record<Shard, string>;
-  for (const s of SHARDS) shardTexts[s] = toJsonl(shardRows[s], ROW_FIELD_ORDER);
+  const shardFiles = {} as Record<Shard, { file: string; text: string; rows: number }[]>;
+  for (const s of SHARDS) {
+    shardTexts[s] = toJsonl(shardRows[s], ROW_FIELD_ORDER);
+    const parts = splitShardText(shardTexts[s]);
+    shardFiles[s] = parts.map((text, i) => ({
+      file: parts.length === 1 ? shardFileName(s) : shardPartFileName(s, i + 1),
+      text,
+      rows: text === "" ? 0 : text.split("\n").length - 1,
+    }));
+  }
 
   const enumeratorsDone = [
     ...new Set(intake.files.filter((f) => f.build === buildTag).map((f) => f.enumerator)),
   ].sort(compareCodeUnits);
   const carried = [...carriedSet].sort(compareCodeUnits);
   const enumeratorsCarried = carried.map((k) => k.slice(0, k.indexOf("@")));
+  // A one-time import (E01) with a file at any build is not pending at a later
+  // one: it observes no build, so a re-run would only re-stamp its rows.
+  const ranAtAnyBuild = new Set(intake.files.map((f) => f.enumerator));
+  const oneTime = Object.entries(universes.enumerators)
+    .filter(([e, d]) => d.one_time && !enumeratorsDone.includes(e) && ranAtAnyBuild.has(e))
+    .map(([e]) => e)
+    .sort(compareCodeUnits);
   const pending = Object.keys(universes.enumerators)
-    .filter((e) => !enumeratorsDone.includes(e) && !enumeratorsCarried.includes(e))
+    .filter(
+      (e) =>
+        !enumeratorsDone.includes(e) && !enumeratorsCarried.includes(e) && !oneTime.includes(e),
+    )
     .sort(compareCodeUnits);
   const liveFiles = existsSync(paths.liveResults)
     ? readdirSync(paths.liveResults)
@@ -960,6 +1146,15 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
       file: shardFileName(s),
       rows: shardRows[s].length,
       sha256: sha256(shardTexts[s]),
+      ...(shardFiles[s].length > 1
+        ? {
+            files: shardFiles[s].map((p) => ({
+              file: p.file,
+              rows: p.rows,
+              sha256: sha256(p.text),
+            })),
+          }
+        : {}),
     })),
     inputs: {
       observations: intake.files.map((f) => ({
@@ -987,10 +1182,12 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
       provisional: draft.filter((r) => r.provisional).length,
       aggregate: draft.filter((r) => r.aggregate).length,
     },
-    enumerators:
-      carried.length > 0
-        ? { done: enumeratorsDone, carried: enumeratorsCarried, pending }
-        : { done: enumeratorsDone, pending },
+    enumerators: {
+      done: enumeratorsDone,
+      ...(carried.length > 0 ? { carried: enumeratorsCarried } : {}),
+      ...(oneTime.length > 0 ? { one_time: oneTime } : {}),
+      pending,
+    },
     ...(carryOver.length > 0
       ? {
           carry_over: carryOver.map((c) => ({
@@ -1013,6 +1210,7 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
           })),
         }
       : {}),
+    ...(pointers ? { pointers: pointerMeta(pointers, draft) } : {}),
     unverified_refs: intake.unverifiedRefs,
     rejected,
     problems: dedupedProblems,
@@ -1024,6 +1222,7 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
     build: { tag: buildTag, branch: current.branch, ui_language: current.ui_language },
     rows: draft,
     shardTexts,
+    shardFiles,
     metaText: formatJson(meta),
     meta,
     rejected,
@@ -1031,5 +1230,52 @@ export function buildLedger(paths: CensusPaths, options: BuildOptions = {}): Bui
     observations: intake.accepted,
     carried,
     observationFiles: intake.files,
+    pointers,
+  };
+}
+
+/**
+ * The pointer summary of `ledger.meta.json`: files read, counts, rule status, the rows each
+ * rung was lifted for by the row's own pointer and those lifted to T5 by a rule, and the
+ * pooled draws behind the rule-proven rows (for the 95% upper error bound, PROOF-RULES.md 4.3).
+ */
+function pointerMeta(ev: PointerEvaluation, rows: readonly Row[]): Record<string, unknown> {
+  const own: Record<string, string[]> = { T1: [], T2: [], T4: [] };
+  const byRule: Record<string, string[]> = { pointer: [], mechanism: [] };
+  const used = new Set<string>();
+  for (const r of rows) {
+    for (const e of r.tier_evidence) {
+      if (!e.proof) continue;
+      if (e.tier === "T5") {
+        byRule[e.proof].push(r.id);
+        used.add(e.ref.split(" ")[1]);
+      } else own[e.tier]?.push(r.id);
+    }
+  }
+  let n = 0;
+  let failures = 0;
+  for (const m of ev.mechanisms) {
+    if (!m.ok || !used.has(m.id)) continue;
+    n += m.n ?? 0;
+    failures += m.failures ?? 0;
+  }
+  return {
+    files: ev.files.map((f) => ({
+      file: f.file,
+      source: f.source,
+      records: f.records,
+      sha256: f.sha256,
+    })),
+    other_builds: ev.otherBuilds,
+    mechanisms_sha256: ev.mechanismsSha256,
+    records: ev.records,
+    valid: ev.valid,
+    leads: ev.leads,
+    on_closed_rows: ev.onClosed,
+    issues: ev.issues.length,
+    mechanisms: ev.mechanisms,
+    lifted_by_own_pointer: own,
+    lifted_to_t5_by_rule: byRule,
+    pooled: { n, failures },
   };
 }

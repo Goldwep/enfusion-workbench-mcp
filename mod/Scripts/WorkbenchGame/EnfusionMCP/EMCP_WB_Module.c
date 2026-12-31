@@ -42,7 +42,7 @@
  * form "CODE: text | next: step" (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Module.json.
  */
 
-class EMCP_WB_ModuleRequest : JsonApiStruct
+class EMCP_WB_ModuleRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	// every action but list: one of the present module names
@@ -72,7 +72,7 @@ class EMCP_WB_ModuleRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ModuleResponse : JsonApiStruct
+class EMCP_WB_ModuleResponse : EMCP_WB_TracedResponse
 {
 	// ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -182,7 +182,11 @@ class EMCP_WB_ModuleUtil
 
 	//------------------------------------------------------------------------------------------------
 	//! The present modules in name order (EMCP_WB_Guard.ModuleType). NavmeshGeneratorMain only when
-	//! its type resolves: build 1.9.0.37 has no such class (W5 OD-5, DEC-068).
+	//! its type resolves: build 1.9.0.37 has no such class (W5 OD-5, DEC-068). DialogueEditor is NOT
+	//! listed although ModuleType maps it: its presence is unsettled (U8) and it is reachable through
+	//! open and info only (EMCP_WB_Guard.ModuleTypeForInfo; ModuleTypeForRead refuses it for action,
+	//! save, wb_diag, wb_plugin and the container reads), so list, wb_info and the L10 walker keep
+	//! answering the 9 present modules.
 	static void ModuleNames(notnull array<string> outNames)
 	{
 		outNames.Clear();
@@ -221,6 +225,11 @@ class EMCP_WB_ModuleUtil
 			if (name == NAVMESH)
 				absent = " (its class does not exist in this build)";
 			Refuse(resp, "INVALID_ARGUMENT", "moduleName must be one of the present modules; got '" + name + "'" + absent, "pass a module name from wb_module list");
+			return;
+		}
+		if (name == "DialogueEditor")
+		{
+			Refuse(resp, NOT_SUPPORTED, "the Dialogue Editor is reached through open and info only: its presence is unsettled (U8)", "use open or info for DialogueEditor");
 			return;
 		}
 		Refuse(resp, NOT_SUPPORTED, "the Particle Editor is never read (its module read crashed the Workbench, DEC-042)", "use open or front for ParticleEditor");
@@ -509,12 +518,14 @@ class EMCP_WB_Module : NetApiHandler
 	static void InfoModule(EMCP_WB_ModuleRequest req, EMCP_WB_ModuleResponse resp)
 	{
 		resp.moduleName = req.moduleName;
-		typename moduleType = EMCP_WB_Guard.ModuleTypeForRead(req.moduleName);
+		typename moduleType = EMCP_WB_Guard.ModuleTypeForInfo(req.moduleName);
 		if (!moduleType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.InfoModule#c4852369|then");
 			EMCP_WB_ModuleUtil.RefuseModule(resp, req.moduleName, true);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.InfoModule#c4852369|else");
 
 		resp.mayHaveOpened = true;
 		WBModuleDef wbModule = Workbench.GetModule(moduleType);
@@ -524,15 +535,18 @@ class EMCP_WB_Module : NetApiHandler
 			EMCP_WB_ModuleUtil.NoteOpened(req.moduleName);
 		if (!wbModule)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.InfoModule#8921e9f8|then");
 			resp.status = "ok";
 			resp.message = req.moduleName + " is not open";
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.InfoModule#8921e9f8|else");
 
 		int count = wbModule.GetNumContainers();
 		resp.containerCount = count;
 		for (int c = 0; c < count && c < EMCP_WB_ModuleUtil.MAX_CONTAINERS; c++)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.InfoModule#0ba3873e|then");
 			BaseContainer cont = wbModule.GetContainer(c);
 			string className = "";
 			if (cont)
@@ -544,9 +558,11 @@ class EMCP_WB_Module : NetApiHandler
 			docNote = "; docPath stays empty: " + EMCP_WB_ModuleUtil.NoDocumentWhy(req.moduleName);
 		if (count > 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.InfoModule#c3dcebab|then");
 			string readGate = EMCP_WB_ModuleUtil.DocReadGate(req.moduleName);
 			if (readGate == "")
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Module.InfoModule#34fd009e|then");
 				BaseContainer firstDoc = wbModule.GetContainer(0);
 				resp.docPath = EMCP_WB_Guard.ScrubHome(EMCP_WB_ModuleUtil.DocPath(firstDoc));
 			}
@@ -566,13 +582,16 @@ class EMCP_WB_Module : NetApiHandler
 		typename moduleType = EMCP_WB_Guard.ModuleTypeForOpen(req.moduleName);
 		if (!moduleType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.OpenOne#c4852369|then");
 			EMCP_WB_ModuleUtil.RefuseModule(resp, req.moduleName, false);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.OpenOne#c4852369|else");
 
-		typename readType = EMCP_WB_Guard.ModuleTypeForRead(req.moduleName);
+		typename readType = EMCP_WB_Guard.ModuleTypeForInfo(req.moduleName);
 		if (!readType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.OpenOne#ae9648b4|then");
 			bool particleOpened = Workbench.OpenModule(moduleType);
 			resp.called = true;
 			resp.result = particleOpened;
@@ -581,12 +600,14 @@ class EMCP_WB_Module : NetApiHandler
 			resp.message = "OpenModule returned " + particleOpened.ToString() + " (not read back: the Particle Editor is never read)";
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.OpenOne#ae9648b4|else");
 
 		// GetModule opens a closed module (DEC-053), so a non-null answer does not say it was open before.
 		resp.mayHaveOpened = true;
 		WBModuleDef wbModule = Workbench.GetModule(readType);
 		if (wbModule)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.OpenOne#346492da|then");
 			EMCP_WB_ModuleUtil.NoteOpened(req.moduleName);
 			resp.isOpen = true;
 			resp.result = true;
@@ -594,6 +615,7 @@ class EMCP_WB_Module : NetApiHandler
 			resp.message = req.moduleName + " is open: GetModule returned it (GetModule opens a closed module, so whether it was open before is not known); OpenModule not called";
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.OpenOne#346492da|else");
 
 		bool openResult = Workbench.OpenModule(moduleType);
 		wbModule = Workbench.GetModule(readType);
@@ -651,40 +673,74 @@ class EMCP_WB_Module : NetApiHandler
 		typename moduleType = EMCP_WB_Guard.ModuleType(req.moduleName);
 		if (!moduleType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#c4852369|then");
 			EMCP_WB_ModuleUtil.RefuseModule(resp, req.moduleName, false);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#c4852369|else");
 		string clean = "";
 		string why = "";
 		if (!EMCP_WB_Guard.CleanRelative(req.path, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#f39d954e|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, "INVALID_ARGUMENT", why, "pass a relative resource path, no drive, prefix, '.' or '..'");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#f39d954e|else");
 		resp.path = clean;
 
 		string owner = EMCP_WB_OpenResource.OwnerOf(clean);
 		if (owner == EMCP_WB_OpenResource.PARTICLE_EDITOR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#08645101|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_ModuleUtil.NOT_SUPPORTED, "a particle effect (.ptc) is never opened: reading the Particle Editor module crashed the Workbench (DEC-042)", "the owner opens it by hand");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#08645101|else");
 		if (owner != req.moduleName)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#c49f737a|then");
 			string kind = "the module that owns its file type";
 			if (req.moduleName == EMCP_WB_OpenResource.WORLD_EDITOR)
 				kind = "the World Editor opens only a world (.ent) or a prefab (.et)";
 			EMCP_WB_ModuleUtil.Refuse(resp, "INVALID_ARGUMENT", req.moduleName + " cannot open " + clean + ": " + kind + "; nothing was opened", "wb_module setResource module " + owner + " (or wb_resources open)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#c49f737a|else");
 
 		resp.mayHaveOpened = true;
 		if (owner == EMCP_WB_OpenResource.WORLD_EDITOR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#e4e1a458|then");
 			WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 			if (!worldEditor)
 			{
 				EMCP_WB_ModuleUtil.Refuse(resp, "MODULE_NOT_OPEN", "the World Editor is not open: GetModule returned null", "wb_module open WorldEditor");
+				return;
+			}
+		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#e4e1a458|else");
+		}
+		// A .st opening over a Localization Editor table with handler edits not saved, or one opened
+		// by hand, would raise the engine's save prompt (A022); apply the wb_localization open rule.
+		// The table that is already open is not sent to the engine again, as in OpenTable.
+		if (owner == "LocalizationEditor")
+		{
+			if (EMCP_WB_Localization.IsOpenTable(clean))
+			{
+				resp.result = true;
+				resp.openedIn = owner;
+				resp.status = "ok";
+				resp.message = clean + " is already the open table; nothing was switched";
+				return;
+			}
+			string locWhy = "";
+			string locNext = "";
+			if (!EMCP_WB_Localization.CanReplaceDocument(clean, locWhy, locNext))
+			{
+				EMCP_WB_ModuleUtil.Refuse(resp, "MODAL_HAZARD", locWhy, locNext);
 				return;
 			}
 		}
@@ -694,6 +750,7 @@ class EMCP_WB_Module : NetApiHandler
 		// the default editor of its type, which OwnerOf names (W4 spec 2.3).
 		if (!EMCP_WB_ModuleUtil.RelativeOpenProven(owner))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#c88b1e89|then");
 			bool routed = Workbench.OpenResource(clean);
 			resp.called = true;
 			resp.result = routed;
@@ -708,6 +765,7 @@ class EMCP_WB_Module : NetApiHandler
 			resp.message = "Workbench.OpenResource returned true: opened in the default editor of the type (" + owner + "), not read back; SetOpenedResource with a project-relative path waits for its W4 probe";
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SetResource#c88b1e89|else");
 
 		// Only the owning module is asked (a .bt the Behavior Editor refuses goes to the Resource
 		// Manager, which hands it on: 1.9.0.37); EMCP_WB_OpenResource.OpenIn.
@@ -734,9 +792,15 @@ class EMCP_WB_Module : NetApiHandler
 	static void SaveOne(EMCP_WB_ModuleRequest req, EMCP_WB_ModuleResponse resp)
 	{
 		if (EMCP_WB_ModuleUtil.IsW4Editor(req.moduleName))
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveOne#91a4ecd8|then");
 			SaveDocument(req, resp);
+		}
 		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveOne#91a4ecd8|else");
 			SaveWorld(req, resp);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -753,66 +817,88 @@ class EMCP_WB_Module : NetApiHandler
 		// P-W4-10 killed: the editor names no open document, so there is no path to guard (no engine call).
 		if (EMCP_WB_ModuleUtil.DocReadGate(req.moduleName) != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#a454efc9|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, "NO_DOCUMENT", "save in " + EMCP_WB_ModuleUtil.NoDocumentWhy(req.moduleName) + "; nothing was sent to the editor", "save in the editor by hand");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#a454efc9|else");
 		string gate = EMCP_WB_ModuleUtil.SaveGate(req.moduleName);
 		if (gate != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#b801cbdd|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_ModuleUtil.GATED, gate + "; nothing was sent to the editor", EMCP_WB_ModuleUtil.GATED_NEXT);
 			return;
 		}
-		if (!EMCP_WB_Guard.IsProjectFound())
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#b801cbdd|else");
+		string saveDocDir = "";
+		string saveDocWhy = "";
+		if (!EMCP_WB_Guard.ProjectDir(saveDocDir, saveDocWhy))
 		{
-			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "save needs the handlers installed in the open project", "install the handlers in the project you have open");
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#809c31b6|then");
+			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "save needs the handlers installed in the open project: " + saveDocWhy, EMCP_WB_Guard.ProjectNextStep(saveDocWhy));
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#809c31b6|else");
 		typename moduleType = EMCP_WB_Guard.ModuleTypeForRead(req.moduleName);
 		if (!moduleType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#c4852369|then");
 			EMCP_WB_ModuleUtil.RefuseModule(resp, req.moduleName, true);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#c4852369|else");
 
 		resp.mayHaveOpened = true;
 		WBModuleDef wbModule = Workbench.GetModule(moduleType);
 		if (!wbModule)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#8921e9f8|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, "MODULE_NOT_OPEN", req.moduleName + " is not open: GetModule returned null", "wb_module open " + req.moduleName);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#8921e9f8|else");
 		int count = wbModule.GetNumContainers();
 		if (count < 1)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#912a8f6d|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, "NO_DOCUMENT", req.moduleName + " holds no open document (GetNumContainers is 0)", "wb_module setResource module " + req.moduleName);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#912a8f6d|else");
 		if (count != 1)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#768765a0|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, "UNPROVEN", req.moduleName + " holds " + count.ToString() + " containers; which one WBModuleDef.Save writes is unproven, so only a single open document is saved; nothing was written", "close the other documents, or save in the editor by hand");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#768765a0|else");
 		BaseContainer doc = wbModule.GetContainer(0);
 		if (!doc)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#4818c604|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, "NO_DOCUMENT", "GetContainer(0) of " + req.moduleName + " returned null", "wb_module setResource module " + req.moduleName);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#4818c604|else");
 		string openedPath = EMCP_WB_ModuleUtil.DocPath(doc);
 		string clean = "";
 		string why = "";
 		if (openedPath == "" || !EMCP_WB_Guard.CleanRelative(openedPath, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#1694738f|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "the open document's name (GetResourceName) gives no project-relative path; nothing was written", "open a file of the project you have open");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#1694738f|else");
 		resp.docPath = clean;
 		string absolute = "";
 		if (!EMCP_WB_Guard.TargetExistsInProject(clean, absolute, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#fd31d019|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "TargetExistsInProject: " + why + "; nothing was written", "open a file of the project you have open");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveDocument#fd31d019|else");
 
 		if (!req.confirm)
 		{
@@ -853,17 +939,24 @@ class EMCP_WB_Module : NetApiHandler
 		string projectId = EMCP_WB_Guard.ProjectId();
 		if (projectId == "")
 		{
-			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "save needs the handlers installed in the open project", "install the handlers in the project you have open");
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveWorld#1f1e3f45|then");
+			string saveWorldDir = "";
+			string saveWorldWhy = "";
+			EMCP_WB_Guard.ProjectDir(saveWorldDir, saveWorldWhy);
+			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "save needs the handlers installed in the open project: " + saveWorldWhy, EMCP_WB_Guard.ProjectNextStep(saveWorldWhy));
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveWorld#1f1e3f45|else");
 
 		resp.mayHaveOpened = true;
 		WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 		if (!worldEditor)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveWorld#3d79f999|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, "MODULE_NOT_OPEN", "the World Editor is not open: GetModule returned null", "wb_module open WorldEditor");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveWorld#3d79f999|else");
 
 		string worldPath = "";
 		WorldEditorAPI api = worldEditor.GetApi();
@@ -895,15 +988,19 @@ class EMCP_WB_Module : NetApiHandler
 		}
 		if (resp.worldPathForm != "project")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveWorld#4b4a2727|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "the open world is not a world of the open project (" + resp.worldPathForm + ")", "open a world of the project you have open");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveWorld#4b4a2727|else");
 		string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
 		if (noWorld != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveWorld#2df1625e|then");
 			EMCP_WB_ModuleUtil.Refuse(resp, "NO_WORLD", noWorld, "open a world (wb_module setResource)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Module.SaveWorld#2df1625e|else");
 
 		bool saved = worldEditor.Save();
 		resp.called = true;

@@ -102,6 +102,7 @@ export function registerFindBrokenRefs(
         "Find references pointing at GUIDs not in the resources table. " +
         "Catches both real bugs (asset/inheritance refs to deleted resources) and missing-dependency cases " +
         "(deps to projects you don't have indexed). " +
+        "Refs read from .meta sidecars and .xob bytes (a mesh's materials) are not reported: most name base-game files the index does not hold. " +
         "Run before publishing to catch the most common ship-blocker. Paginate via `cursor`.",
       inputSchema: {
         source: z

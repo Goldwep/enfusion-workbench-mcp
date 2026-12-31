@@ -55,7 +55,7 @@ describe("A095 scenario_inspect reads the linked world's layers", () => {
     mkdirSync(join(root, "Worlds", "MyWorld_Layers"), { recursive: true });
     writeFileSync(
       join(root, "Missions", "Header.conf"),
-      `SCR_MissionHeaderCampaign {\n World "{1234567890ABCDEF}Worlds/MyWorld.ent"\n m_sName "X"\n}\n`,
+      "SCR_MissionHeaderCampaign {\n World \"{1234567890ABCDEF}Worlds/MyWorld.ent\"\n m_sName \"X\"\n}\n",
     );
     writeFileSync(join(root, "Worlds", "MyWorld.ent"), "SubScene {\n}\n");
     writeFileSync(join(root, "Worlds", "MyWorld_Layers", "default.layer"), DEFAULT_LAYER);
@@ -107,7 +107,7 @@ describe("A095 scenario_inspect reads the linked world's layers", () => {
   });
 
   it("says the counts are header-only when no layers are found", () => {
-    const s = extractScenarioSummary(parse(`SCR_MissionHeader {\n}\n`));
+    const s = extractScenarioSummary(parse("SCR_MissionHeader {\n}\n"));
     const out = formatScenarioSummary(s, "Empty.conf");
     expect(out).toContain("counts above come from the mission header only");
     expect(out).toContain("**Game mode**: SCR_MissionHeader");

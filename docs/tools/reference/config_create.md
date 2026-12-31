@@ -37,4 +37,4 @@ Ledger rows whose `mcp` links name `mcp:action/config_create.<action>`. A row th
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T2 2 | `file:.conf`, `mcp:action/config_create.run` |
+| `run` | 2 | T3 1, T5 1 | `file:.conf`, `mcp:action/config_create.run` |

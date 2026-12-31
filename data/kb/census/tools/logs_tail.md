@@ -2,7 +2,7 @@
 
 Show the last N lines of a log channel from a session.
 
-Row: mcp:tool/logs_tail. Tier T0/T5.
+Row: mcp:tool/logs_tail. Tier T2/T5.
 
 ## Actions (1)
 

@@ -13,6 +13,7 @@ import { compareCodeUnits } from "./canon.js";
 import type { EnumeratorDef, Universe, UniversesFile } from "./census-config.js";
 import type { BuildResult } from "./build-ledger.js";
 import type { StateOverlay } from "./state.js";
+import { awaitsOwnerSignoff } from "./vocab.js";
 
 export type UniverseStatus = "closed" | "open" | "single-source" | "pending";
 
@@ -38,6 +39,11 @@ export interface UniverseReport {
    * source lacks.
    */
   uncorroborated: { id: string; seenBy: string[] }[];
+  /**
+   * Rows that would be uncorroborated but are accepted on one source by a named rule of the
+   * universe (`single_source_rules`), with the count per rule. Empty when the universe has none.
+   */
+  accepted: { rule: string; enumerator: string; basis: string; count: number }[];
   /** Declared enumerators that have no observation of this universe yet. */
   awaits: string[];
   count?: { enumerator: string; observed: number; expected: string; ok: boolean; source: string };
@@ -132,17 +138,32 @@ export function reconcile(
     // needs a disposition or an explanation recorded for this universe.
     const uncorroborated: { id: string; seenBy: string[] }[] = [];
     const open = new Set<string>();
+    const rules = u.single_source_rules ?? [];
+    const accepted = rules.map((x) => ({
+      rule: x.rule,
+      enumerator: x.enumerator,
+      basis: x.basis,
+      count: 0,
+    }));
     if (anyIndependentPair) {
       const union = new Set<string>();
       for (const n of names) for (const id of sets.get(n) as Set<string>) union.add(id);
       for (const id of [...union].sort(compareCodeUnits)) {
         const seenBy = names.filter((n) => (sets.get(n) as Set<string>).has(id));
         if (seenBy.some((a, i) => seenBy.slice(i + 1).some((b) => indep(a, b)))) continue;
-        if (rowsById.get(id)?.disposition) continue;
+        // An unsigned owner-signoff disposition closes nothing (R3); G2 reports it.
+        const row = rowsById.get(id);
+        if (row?.disposition && !awaitsOwnerSignoff(row)) continue;
         const explained = (overlays.get(id)?.reconcile_explained ?? []).some(
           (x) => x.universe === u.id && !seenBy.includes(x.enumerator),
         );
         if (explained) continue;
+        // A named single-source rule (DEC-123 item 20): the first rule whose enumerator saw the row.
+        const byRule = accepted.find((x) => seenBy.includes(x.enumerator));
+        if (byRule) {
+          byRule.count++;
+          continue;
+        }
         uncorroborated.push({ id, seenBy });
         open.add(id);
       }
@@ -176,6 +197,7 @@ export function reconcile(
       sources,
       pairs,
       uncorroborated,
+      accepted,
       awaits,
     };
     if (u.expected && sets.has(u.expected.enumerator)) {

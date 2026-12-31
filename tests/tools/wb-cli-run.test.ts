@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { z } from "zod";
@@ -28,13 +28,14 @@ import { runWorkbench } from "../../src/workbench/cli-runner.js";
 import {
   DEFAULT_CLI_TIMEOUT_S,
   GATED_PLUGINS,
+  GATED_VERBS,
   NAVMESH_BAKE_TIMEOUT_S,
+  NAVMESH_BAKE_UNPROVEN,
   assertNoForceSettings,
   checkBakeSaveDir,
   checkPluginPaths,
   isWithin,
   readProjectId,
-  navmeshGeneratorPresence,
   PREPARE_ONLY_VERBS,
   RUN_VERBS,
   WB_CLI_RUN_DESCRIPTION,
@@ -49,6 +50,7 @@ import {
   W7_PLUGIN_GATES,
   isThrowawayWorld,
   pluginGate,
+  PLUGIN_PATH_RULES,
   type CliPolicy,
 } from "../../src/tools/wb-cli-run.js";
 
@@ -121,9 +123,24 @@ function policyOf(entries: string[]): CliPolicy {
   };
 }
 
+/** A mocked run that exits 0 after writing a navmesh and one tile under `dir`. */
+function bakeWrites(dir: string): void {
+  let runs = 0;
+  mockedRun.mockImplementation(async () => {
+    mkdirSync(join(dir, ".NavData", "Soldiers"), { recursive: true });
+    // One byte longer each run: two mocked runs can share one mtime.
+    writeFileSync(join(dir, "Soldiers.nmn"), "nmn" + "x".repeat(++runs));
+    writeFileSync(join(dir, ".NavData", "Soldiers", "0_0.ntile"), "tile");
+    return baseResult();
+  });
+}
+
 const ALL_VERBS = RUN_VERBS.map((v) => `verb:${v}`);
 
-function captureTool(policy: CliPolicy = policyOf([...ALL_VERBS, "plugin:AddonBuildInfoTool"])): {
+function captureTool(
+  policy: CliPolicy = policyOf([...ALL_VERBS, "plugin:AddonBuildInfoTool"]),
+  extra: { shortPath?: (path: string) => string | null } = {},
+): {
   schema: z.ZodObject<z.ZodRawShape>;
   call: Handler;
 } {
@@ -133,7 +150,11 @@ function captureTool(policy: CliPolicy = policyOf([...ALL_VERBS, "plugin:AddonBu
       captured = { def, handler };
     },
   } as unknown as McpServer;
-  registerWbCliRun(server, config, { policy: () => policy, artifactsDir: () => artifacts });
+  registerWbCliRun(server, config, {
+    policy: () => policy,
+    artifactsDir: () => artifacts,
+    ...extra,
+  });
   if (!captured) throw new Error("tool not registered");
   const { def, handler } = captured as { def: { inputSchema: z.ZodRawShape }; handler: Handler };
   const schema = z.object(def.inputSchema);
@@ -194,8 +215,8 @@ describe("wb_cli_run: argv", () => {
     expect(planFor("openProject", { gproj })).toContain("-exitAfterInit");
   });
 
-  it("navmeshGenerate and forceSaveAll keep the resource target as its own entry", () => {
-    expect(planFor("navmeshGenerate", { gproj, target: "worlds/MyWorld.ent" })).toEqual([
+  it("navmeshBake builds the NavmeshGeneratorMain form (W3) and forceSaveAll keeps the target as its own entry", () => {
+    const expected = [
       "-gproj",
       gproj,
       "-scriptAuthorizeAll",
@@ -203,7 +224,13 @@ describe("wb_cli_run: argv", () => {
       "-run",
       "-autogenerate",
       "worlds/MyWorld.ent",
-    ]);
+      "-saveDir",
+      "C:/out",
+    ];
+    expect(
+      planFor("navmeshBake", { gproj, target: "worlds/MyWorld.ent", saveDir: "C:/out" }),
+    ).toEqual(expected);
+    expect(() => planFor("navmeshBake", { gproj, target: "w.ent" })).toThrow(/save_dir/);
     expect(planFor("forceSaveAll", { gproj, target: "w.ent" })).toContain("-forceSaveAll");
   });
 
@@ -287,7 +314,7 @@ describe("wb_cli_run: the allow-list (policy.json cli_run.allow_list)", () => {
   it("a verb the list does not hold is refused while a listed one runs", async () => {
     mockedRun.mockResolvedValue(baseResult());
     const { call } = captureTool(policyOf(["verb:openProject"]));
-    expect(bodyOf(await call({ verb: "navmeshGenerate", gproj, target: "w.ent" })).code).toBe(
+    expect(bodyOf(await call({ verb: "forceSaveAll", gproj, target: "w.ent" })).code).toBe(
       "NOT_ALLOWLISTED",
     );
     const ok = await call({ verb: "openProject", gproj });
@@ -315,13 +342,14 @@ describe("wb_cli_run: the allow-list (policy.json cli_run.allow_list)", () => {
 });
 
 describe("wb_cli_run: handler", () => {
-  it("navmeshGenerate accepts an engine-relative path that does not exist on disk", async () => {
-    mockedRun.mockResolvedValue(baseResult());
+  it("navmeshBake accepts an engine-relative path that does not exist on disk", async () => {
+    bakeWrites(join(artifacts, "out"));
     const { call } = captureTool();
     const res = await call({
-      verb: "navmeshGenerate",
+      verb: "navmeshBake",
       gproj,
       target: "worlds/MyWorld/MyWorld.ent",
+      save_dir: join(artifacts, "out"),
     });
     expect(res.isError).toBeUndefined();
     const opts = mockedRun.mock.calls[0][0];
@@ -350,7 +378,7 @@ describe("wb_cli_run: handler", () => {
 
   it("rejects '..' and flag-shaped targets before spawning", async () => {
     const { call } = captureTool();
-    expect((await call({ verb: "navmeshGenerate", gproj, target: "../x.ent" })).isError).toBe(true);
+    expect((await call({ verb: "navmeshBake", gproj, target: "../x.ent" })).isError).toBe(true);
     expect((await call({ verb: "openProject", gproj: "-wbModule=x" })).isError).toBe(true);
     expect(mockedRun).not.toHaveBeenCalled();
   });
@@ -388,33 +416,22 @@ describe("wb_cli_run: handler", () => {
   it("non-zero exit is isError with the stderr tail", async () => {
     mockedRun.mockResolvedValue(baseResult({ exitCode: 5, stderr: "navmesh: OOM\n" }));
     const { call } = captureTool();
-    const res = await call({ verb: "navmeshGenerate", gproj, target: "worlds/w.ent" });
+    const res = await call({
+      verb: "navmeshBake",
+      gproj,
+      target: "worlds/w.ent",
+      save_dir: join(artifacts, "out"),
+    });
     expect(res.isError).toBe(true);
     expect(bodyOf(res).message).toContain("exit code 5");
     expect(JSON.stringify(bodyOf(res).readback)).toContain("navmesh: OOM");
   });
 
-  it("navmeshGenerate refuses, and launches nothing, when the install's CLI page has no navmesh generator", async () => {
-    const html = join(root, "Workbench", "docs", "EnfusionScriptAPI", "html");
-    mkdirSync(html, { recursive: true });
-    const page = join(html, "Page_CLI.html");
-    try {
-      writeFileSync(page, "<h2>WorldEditor</h2>");
-      expect(navmeshGeneratorPresence(root)).toBe("absent");
-      mockedRun.mockClear();
-      const { call } = captureTool();
-      const res = await call({ verb: "navmeshGenerate", gproj, target: "worlds/w.ent" });
-      expect(res.isError).toBe(true);
-      expect(bodyOf(res).code).toBe("MODULE_NOT_SUPPORTED");
-      expect(bodyOf(res).message).toContain("not available on this Workbench");
-      expect(mockedRun).not.toHaveBeenCalled();
-
-      writeFileSync(page, "<h2>NavmeshGeneratorMain</h2> -autogenerate");
-      expect(navmeshGeneratorPresence(root)).toBe("present");
-    } finally {
-      rmSync(join(root, "Workbench"), { recursive: true, force: true });
-    }
-    expect(navmeshGeneratorPresence(root)).toBe("unknown");
+  it("navmeshBake is the only navmesh verb: navmeshGenerate is outside the enum (W3)", () => {
+    const { schema } = captureTool();
+    expect(RUN_VERBS.filter((v) => /navmesh/i.test(v))).toEqual(["navmeshBake"]);
+    expect(schema.safeParse({ verb: "navmeshBake", gproj }).success).toBe(true);
+    expect(schema.safeParse({ verb: "navmeshGenerate", gproj }).success).toBe(false);
   });
 
   it("default timeout fits an MCP client window and is overridable", async () => {
@@ -424,7 +441,7 @@ describe("wb_cli_run: handler", () => {
     expect(schema.parse({ verb: "openProject", gproj: "x" }).timeout_seconds).toBe(
       DEFAULT_CLI_TIMEOUT_S,
     );
-    await call({ verb: "navmeshGenerate", gproj, target: "worlds/w.ent", timeout_seconds: 900 });
+    await call({ verb: "forceSaveAll", gproj, target: "worlds/w.ent", timeout_seconds: 900 });
     expect(mockedRun.mock.calls[0][0].timeoutMs).toBe(900_000);
   });
 
@@ -468,6 +485,105 @@ describe("wb_cli_run: plugin argument keys (review B-1)", () => {
       });
       expect(bodyOf(res).code, JSON.stringify(value)).toBe("INVALID_ARGUMENT");
     }
+    expect(mockedRun).not.toHaveBeenCalled();
+  });
+
+  it("a spaced project path in a -key=<path> argument goes out as its 8.3 short form, and the result says so", async () => {
+    mockedRun.mockReset();
+    mockedRun.mockResolvedValue(baseResult());
+    const spacedDir = join(root, "Space Proj");
+    mkdirSync(spacedDir, { recursive: true });
+    const spacedGproj = join(spacedDir, "addon.gproj");
+    writeFileSync(spacedGproj, 'GameProject {\n ID "MyMod"\n GUID "0123456789ABCDEF"\n}\n');
+    const short = join(root, "SPACEP~1");
+    const asked: string[] = [];
+    const { call } = captureTool(undefined, {
+      shortPath: (p) => {
+        asked.push(p);
+        return p === spacedDir ? short : null;
+      },
+    });
+    const res = await call({
+      verb: "plugin",
+      gproj: spacedGproj,
+      plugin: {
+        name: "AddonBuildInfoTool",
+        args: { addonPath: spacedDir, ciInfoDst: join(artifacts, "ci.json") },
+      },
+    });
+    expect(res.isError).toBeUndefined();
+    // The path rule saw the long form (the project itself); only the space-holding value was mapped.
+    expect(asked).toEqual([spacedDir]);
+    const argv = mockedRun.mock.calls[0][0].args;
+    expect(argv).toContain(`-addonPath=${short}`);
+    expect(argv.some((a: string) => /^-addonPath=.*\s/.test(a))).toBe(false);
+    expect(argv).toContain(`-ciInfoDst=${join(artifacts, "ci.json")}`);
+    const warnings = bodyOf(res).warnings as string[];
+    expect(warnings.join(" ")).toMatch(/addonPath.*8\.3 short form.*SPACEP~1/);
+    expect(warnings.join(" ")).toContain(spacedDir);
+  });
+
+  it("a spaced project path with no short form is still refused, naming the missing short form; nothing is spawned", async () => {
+    mockedRun.mockReset();
+    const spacedDir = join(root, "Space Proj");
+    mkdirSync(spacedDir, { recursive: true });
+    const spacedGproj = join(spacedDir, "addon.gproj");
+    writeFileSync(spacedGproj, 'GameProject {\n ID "MyMod"\n GUID "0123456789ABCDEF"\n}\n');
+    const { call } = captureTool(undefined, { shortPath: () => null });
+    const res = await call({
+      verb: "plugin",
+      gproj: spacedGproj,
+      plugin: {
+        name: "AddonBuildInfoTool",
+        args: { addonPath: spacedDir, ciInfoDst: join(artifacts, "ci.json") },
+      },
+    });
+    expect(res.isError).toBe(true);
+    expect(bodyOf(res).code).toBe("INVALID_ARGUMENT");
+    expect(bodyOf(res).message).toMatch(/white space.*no 8\.3 short form/);
+    expect(mockedRun).not.toHaveBeenCalled();
+  });
+
+  it("an unspaced project path is passed unchanged and never asks for a short form", async () => {
+    mockedRun.mockReset();
+    mockedRun.mockResolvedValue(baseResult());
+    let asked = 0;
+    const { call } = captureTool(undefined, {
+      shortPath: () => {
+        asked++;
+        return null;
+      },
+    });
+    const res = await call({
+      verb: "plugin",
+      gproj,
+      plugin: {
+        name: "AddonBuildInfoTool",
+        args: { addonPath: root, ciInfoDst: join(artifacts, "ci.json") },
+      },
+    });
+    expect(res.isError).toBeUndefined();
+    expect(asked).toBe(0);
+    expect(mockedRun.mock.calls[0][0].args).toContain(`-addonPath=${root}`);
+    expect(bodyOf(res).warnings).toEqual([]);
+  });
+
+  it("a value that is not an absolute path is never mapped, even when a short form is offered", async () => {
+    mockedRun.mockReset();
+    let asked = 0;
+    const { call } = captureTool(undefined, {
+      shortPath: () => {
+        asked++;
+        return join(root, "SHORT~1");
+      },
+    });
+    const res = await call({
+      verb: "plugin",
+      gproj,
+      plugin: { name: "AddonBuildInfoTool", args: { addonPath: "x -clearSettings" } },
+    });
+    expect(asked).toBe(0);
+    expect(bodyOf(res).code).toBe("INVALID_ARGUMENT");
     expect(mockedRun).not.toHaveBeenCalled();
   });
 
@@ -521,19 +637,25 @@ describe("wb_cli_run: navmeshBake (W5 OD-2, probe-only)", () => {
     save_dir: join(artifacts, "out"),
   };
 
-  it("answers GATED naming P-W5-01 and its policy entry while verb:navmeshBake is not listed", async () => {
+  it("answers GATED naming the open completed bake, not a decision id or the resolved probe, and its policy entry while verb:navmeshBake is not listed", async () => {
     const { call } = captureTool(policyOf(["verb:openProject", "plugin:AddonBuildInfoTool"]));
     const res = await call(bake);
     const body = bodyOf(res);
     expect(res.isError).toBe(true);
     expect(body.code).toBe("GATED");
-    expect(body.message).toContain("P-W5-01");
-    expect(body.message).toContain("verb:navmeshBake");
+    for (const text of [String(body.message), String(body.next)]) {
+      expect(text).toContain(
+        "a completed bake on a world with a NavmeshWorld entity has been seen",
+      );
+      expect(text).not.toMatch(/\bD\d+\b/);
+      expect(text).toContain("verb:navmeshBake");
+      expect(text).not.toContain("P-W5-01");
+    }
     expect(mockedRun).not.toHaveBeenCalled();
   });
 
-  it("with the entry listed: -wbModule=WorldEditor -autogenerate <world> -saveDir <dir>, under the fixed 600 s watchdog", async () => {
-    mockedRun.mockResolvedValue(baseResult());
+  it("with the entry listed: -wbModule=NavmeshGeneratorMain -run -autogenerate <world> -saveDir <dir>, under the fixed 600 s watchdog", async () => {
+    bakeWrites(join(artifacts, "out"));
     const { call } = captureTool();
     const res = await call({ ...bake, timeout_seconds: 30 });
     expect(res.isError).toBeUndefined();
@@ -542,7 +664,8 @@ describe("wb_cli_run: navmeshBake (W5 OD-2, probe-only)", () => {
       "-gproj",
       gproj,
       "-scriptAuthorizeAll",
-      "-wbModule=WorldEditor",
+      "-wbModule=NavmeshGeneratorMain",
+      "-run",
       "-autogenerate",
       "worlds/w.ent",
       "-saveDir",
@@ -563,21 +686,71 @@ describe("wb_cli_run: navmeshBake (W5 OD-2, probe-only)", () => {
     expect(body.message).toContain("process tree killed");
   });
 
-  it("is not stopped by the missing NavmeshGeneratorMain page, while navmeshGenerate still refuses MODULE_NOT_SUPPORTED", async () => {
-    const html = join(root, "Workbench", "docs", "EnfusionScriptAPI", "html");
-    mkdirSync(html, { recursive: true });
-    try {
-      writeFileSync(join(html, "Page_CLI.html"), "<h2>WorldEditor</h2>");
-      mockedRun.mockResolvedValue(baseResult());
-      const { call } = captureTool();
-      const gen = await call({ verb: "navmeshGenerate", gproj, target: "worlds/w.ent" });
-      expect(bodyOf(gen).code).toBe("MODULE_NOT_SUPPORTED");
-      expect(mockedRun).not.toHaveBeenCalled();
-      expect((await call(bake)).isError).toBeUndefined();
-      expect(mockedRun).toHaveBeenCalledTimes(1);
-    } finally {
-      rmSync(join(root, "Workbench"), { recursive: true, force: true });
+  it("creates a missing save_dir before the run; a refused call creates nothing", async () => {
+    const dir = join(artifacts, "fresh", "navmesh");
+    const refused = captureTool(policyOf([]));
+    await refused.call({ ...bake, save_dir: dir });
+    expect(existsSync(dir)).toBe(false);
+    let seen = false;
+    mockedRun.mockImplementation(async () => {
+      seen = existsSync(dir);
+      return baseResult();
+    });
+    await captureTool().call({ ...bake, save_dir: dir });
+    expect(seen).toBe(true);
+    // A file in the way is refused, nothing spawned.
+    mockedRun.mockClear();
+    const file = join(artifacts, "taken");
+    writeFileSync(file, "");
+    const body = bodyOf(await captureTool().call({ ...bake, save_dir: file }));
+    expect(body.code).toBe("INVALID_ARGUMENT");
+    expect(body.message).toContain("cannot create save_dir");
+    expect(mockedRun).not.toHaveBeenCalled();
+  });
+
+  it("exit code 0 without a new .nmn in save_dir is RUN_FAILED: stale navmesh, tiles alone, empty files and other files do not count", async () => {
+    const dir = join(artifacts, "stale");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "Old.nmn"), "old");
+    const { call } = captureTool();
+    mockedRun.mockResolvedValue(baseResult());
+    const none = bodyOf(await call({ ...bake, save_dir: dir }));
+    expect(none).toMatchObject({ ok: false, code: "RUN_FAILED" });
+    expect(none.message).toContain("no output produced");
+    expect(none.message).toContain("0 .nmn and 0 .ntile");
+    mockedRun.mockImplementation(async () => {
+      writeFileSync(join(dir, "0_0.ntile"), "tile");
+      writeFileSync(join(dir, "log.txt"), "x");
+      return baseResult();
+    });
+    const tiles = bodyOf(await call({ ...bake, save_dir: dir }));
+    expect(tiles.code).toBe("RUN_FAILED");
+    expect(tiles.message).toContain("0 .nmn and 1 .ntile");
+    // Zero-byte outputs, a new one and an old one cut to nothing, are no navmesh.
+    mockedRun.mockImplementation(async () => {
+      for (const f of ["New.nmn", "Old.nmn", "1_0.ntile"]) writeFileSync(join(dir, f), "");
+      return baseResult();
+    });
+    const empty = bodyOf(await call({ ...bake, save_dir: dir }));
+    expect(empty).toMatchObject({ ok: false, code: "RUN_FAILED" });
+    expect(empty.message).toContain("0 .nmn and 0 .ntile");
+  });
+
+  it("a run that wrote a .nmn is ok, with the unproven warning and the file counts", async () => {
+    const dir = join(artifacts, "out");
+    bakeWrites(dir);
+    const { call } = captureTool();
+    // Twice: the second run overwrites the first run's files, which counts as written.
+    for (let i = 0; i < 2; i++) {
+      const body = bodyOf(await call(bake));
+      expect(body.ok).toBe(true);
+      expect(body.warnings).toContain(NAVMESH_BAKE_UNPROVEN);
+      expect(JSON.stringify(body.warnings)).toContain("1 .nmn");
     }
+    expect(NAVMESH_BAKE_UNPROVEN).toContain("has not been proven on a live build");
+    // Another verb carries no bake warning.
+    mockedRun.mockResolvedValue(baseResult());
+    expect(bodyOf(await call({ verb: "openProject", gproj })).warnings).toEqual([]);
   });
 
   it("save_dir is required, absolute and inside the project or under the artifacts folder", async () => {
@@ -591,7 +764,7 @@ describe("wb_cli_run: navmeshBake (W5 OD-2, probe-only)", () => {
     expect(await codeOf(join(tmpdir(), "not-the-project-or-artifacts"))).toBe("NOT_IN_PROJECT");
     expect(await codeOf("-forceSettings")).toBe("INVALID_ARGUMENT");
     expect(mockedRun).not.toHaveBeenCalled();
-    mockedRun.mockResolvedValue(baseResult());
+    bakeWrites(join(root, "navmesh"));
     expect(await call({ ...bake, save_dir: join(root, "navmesh") }).then((r) => r.isError)).toBe(
       undefined,
     );
@@ -622,6 +795,33 @@ describe("wb_cli_run: W6 plugin candidates are GATED until listed (P-W6-08)", ()
     expect(
       bodyOf(await call({ verb: "plugin", gproj, plugin: { name: "BuildShoreMap" } })).code,
     ).toBe("NOT_ALLOWLISTED");
+    expect(mockedRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("the repo's policy.json for the W6 candidates (runbook G-14)", () => {
+  const repo = loadCliPolicy();
+  it("lists each candidate's plugin_args as spec 2.5 and the ledger rows name them", () => {
+    for (const name of GATED_PLUGINS) {
+      expect([...(repo.pluginArgs.get(name) ?? new Set(["<absent>"]))].sort(), name).toEqual(
+        [...W6_ARGS[name]].sort(),
+      );
+    }
+  });
+  it("every key a path rule requires is an allowed key (else no listed run could pass)", () => {
+    for (const name of GATED_PLUGINS) {
+      for (const rule of PLUGIN_PATH_RULES[name] ?? []) {
+        if (rule.required) expect(repo.pluginArgs.get(name)?.has(rule.key), name).toBe(true);
+      }
+    }
+  });
+  it("lists none of them on allow_list: each still answers GATED until P-W6-08", async () => {
+    for (const name of GATED_PLUGINS) expect(repo.plugins.has(name), name).toBe(false);
+    const { call } = captureTool(repo);
+    for (const name of GATED_PLUGINS) {
+      const body = bodyOf(await call({ verb: "plugin", gproj, plugin: { name } }));
+      expect(body.code, name).toBe("GATED");
+    }
     expect(mockedRun).not.toHaveBeenCalled();
   });
 });
@@ -905,7 +1105,7 @@ describe("wb_cli_run: W7 terrain-variant plugin (P-W7-15, DEC-075 OD-9, OD-5)", 
     const { call } = captureTool(policyOf([]));
     const bake = bodyOf(await call({ verb: "navmeshBake", gproj, target: "worlds/w.ent" }));
     expect(bake.code).toBe("GATED");
-    expect(bake.message).toContain("P-W5-01");
+    expect(bake.message).toContain(GATED_VERBS.navmeshBake.open);
     expect(CONFIRM_PLUGINS.has("ResavePlugin") && CONFIRM_PLUGINS.has("ResaveMetaPlugin")).toBe(
       true,
     );

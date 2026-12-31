@@ -13,9 +13,22 @@
  *                  document); then the socket is closed;
  *   second-client  a first socket that sends initialize and is held; a second socket that sends
  *                  initialize; a short wait; both closed.
+ *   extended       initialize; initialized; didOpen of the in-memory NAV_TEXT (version 1, one
+ *                  planted error) under its own sandbox URI that does not exist on disk; diagnostics
+ *                  as in session (the "before" count); textDocument/signatureHelp,
+ *                  textDocument/definition, textDocument/typeDefinition and
+ *                  textDocument/implementation at fixed positions of NAV_TEXT; textDocument/didChange
+ *                  to version 2 (full text, the planted error removed) then diagnostics again (the
+ *                  "after" count: pull, or a new publishDiagnostics for the URI within 10 s);
+ *                  a control textDocument/hover on the open version 2 text, textDocument/didClose,
+ *                  then the same hover on the closed URI (an error or a null result is "closed"
+ *                  only when the control answered non-null; a null control is "unknown"); then
+ *                  the socket is closed. The report's followUps
+ *                  record both proofs as counts and kinds only.
  *
- * Never sent: didSave, didChange, shutdown, exit (Q8: `exit` may end more than the LSP server;
- * the sockets are closed instead). A server-to-client request is answered with a null result (no
+ * Never sent: didSave, shutdown, exit (Q8: `exit` may end more than the LSP server; the sockets
+ * are closed instead). didChange and didClose are sent only for a URI this client opened in
+ * memory (inMemoryRefusal); nothing is ever saved, so the disk is never touched. A server-to-client request is answered with a null result (no
  * file is ever read or written for it). No answer to initialize within --timeout-ms is
  * `result: "no-answer"`, not a throw. The output records per message the method, answered or
  * not, the time, and the shape of the result (keys and array lengths only): no source text and
@@ -27,8 +40,8 @@
  * (--id); without --really, or with --dry-run, the message plan is printed and nothing connects.
  *
  * Usage:
- *   npx tsx scripts/live/lsp-probe.ts --port <n> --net-port <n> --plan session|second-client
- *       [--sandbox <dir>] [--hover-uri <file uri>] [--timeout-ms 30000] [--out <json>]
+ *   npx tsx scripts/live/lsp-probe.ts --port <n> --net-port <n> --plan session|second-client|extended
+ *       [--sandbox <dir>] [--hover-uri <file uri> (session only)] [--timeout-ms 30000] [--out <json>]
  *       [--id <lane id> [--lease-path p] [--marker-path p] --really] [--dry-run]
  *
  * Exit code: 0 ran (whatever the server answered, including no-answer) or dry run, 1 refused or
@@ -51,7 +64,6 @@ export const SECOND_CLIENT_HOLD_MS = 2_000;
 /** Methods this client never sends (Q8). */
 export const FORBIDDEN_METHODS: ReadonlySet<string> = new Set([
   "textDocument/didSave",
-  "textDocument/didChange",
   "textDocument/willSave",
   "textDocument/willSaveWaitUntil",
   "workspace/applyEdit",
@@ -60,7 +72,28 @@ export const FORBIDDEN_METHODS: ReadonlySet<string> = new Set([
   "exit",
 ]);
 
-export type LspPlan = "session" | "second-client";
+export const LSP_PLANS = ["session", "second-client", "extended"] as const;
+export type LspPlan = (typeof LSP_PLANS)[number];
+
+/** Notifications sent only for a URI this client opened in memory (never a file on disk). */
+export const IN_MEMORY_ONLY_METHODS: ReadonlySet<string> = new Set([
+  "textDocument/didChange",
+  "textDocument/didClose",
+]);
+
+/** Why a message may not be sent given the URIs opened in memory, or null. */
+export function inMemoryRefusal(
+  method: string,
+  params: unknown,
+  openUris: ReadonlySet<string>,
+): string | null {
+  if (FORBIDDEN_METHODS.has(method)) return `refused: ${method} is never sent by this client`;
+  if (!IN_MEMORY_ONLY_METHODS.has(method)) return null;
+  const uri = (params as { textDocument?: { uri?: unknown } } | null)?.textDocument?.uri;
+  return typeof uri === "string" && openUris.has(uri)
+    ? null
+    : `refused: ${method} only for a URI this client opened in memory`;
+}
 
 /** The in-memory document: one planted error (an undeclared type), never written to disk. */
 export const PROBE_TEXT = [
@@ -79,6 +112,62 @@ export const PROBE_POSITION = { line: 4, character: 4 };
 
 export function probeUri(sandboxDir: string): string {
   return pathToFileURL(join(sandboxDir, "Scripts", "__lsp_probe__.c")).href;
+}
+
+/** The extended plan's in-memory document (version 1): a base method, an override, a call. */
+export const NAV_TEXT = [
+  "class EMCP2_LspProbeBase",
+  "{",
+  "\tvoid Callee(int a, float b) {}",
+  "}",
+  "class EMCP2_LspProbeNav : EMCP2_LspProbeBase",
+  "{",
+  "\toverride void Callee(int a, float b) {}",
+  "\tvoid Probe()",
+  "\t{",
+  "\t\tEMCP2_LspProbeBase other = new EMCP2_LspProbeBase();",
+  "\t\tother.Callee(1, 2.0);",
+  "\t\tEMCP2_UndeclaredType planted;",
+  "\t}",
+  "}",
+  "",
+].join("\n");
+
+/** Version 2, sent by didChange: the planted error removed, nothing else changed. */
+export const NAV_TEXT_CHANGED = NAV_TEXT.replace("EMCP2_UndeclaredType planted;", "int planted;");
+
+/** The position of `needle` on `line` of `text`, plus `offset` characters (UTF-16, as LSP). */
+export function positionOf(
+  text: string,
+  line: number,
+  needle: string,
+  offset = 0,
+): { line: number; character: number } {
+  const at = (text.split("\n")[line] ?? "").indexOf(needle);
+  if (at === -1) throw new Error(`positionOf: ${needle} is not on line ${line}`);
+  return { line, character: at + offset };
+}
+
+/** The extended plan's request positions inside NAV_TEXT. */
+export const NAV_POSITIONS = {
+  /** Inside the call's argument list, on the second argument. */
+  signatureHelp: positionOf(NAV_TEXT, 10, "2.0"),
+  /** On the called method name. */
+  definition: positionOf(NAV_TEXT, 10, "Callee", 1),
+  /** On the variable of the base class type. */
+  typeDefinition: positionOf(NAV_TEXT, 10, "other", 1),
+  /** On the base method's name (the override is its implementation). */
+  implementation: positionOf(NAV_TEXT, 2, "Callee", 1),
+  /**
+   * The close control: the called method name in the version 2 text (a symbol an open server
+   * answers). Hovered once before didClose and once after; only a non-null control lets a
+   * null or error after the close count as "closed".
+   */
+  closeControl: positionOf(NAV_TEXT_CHANGED, 10, "Callee", 1),
+} as const;
+
+export function navUri(sandboxDir: string): string {
+  return pathToFileURL(join(sandboxDir, "Scripts", "__lsp_probe_nav__.c")).href;
 }
 
 export interface LspOptions {
@@ -106,11 +195,14 @@ export function lspOptionsRefusal(o: LspOptions): string | null {
   if (o.port === o.netPort) {
     return "refused: --port equals --net-port (one NET call at a time; never a second NET connection)";
   }
-  if (o.plan !== "session" && o.plan !== "second-client") {
-    return "--plan must be session or second-client";
+  if (!(LSP_PLANS as readonly string[]).includes(o.plan)) {
+    return `--plan must be ${LSP_PLANS.join(", ")}`;
   }
   if (o.timeoutMs !== undefined && (!Number.isInteger(o.timeoutMs) || o.timeoutMs <= 0)) {
     return "--timeout-ms must be a positive integer";
+  }
+  if (o.hoverUri !== undefined && o.plan !== "session") {
+    return "--hover-uri applies to the session plan only";
   }
   if (o.hoverUri !== undefined) {
     // Hover and completion on a URI never opened make the server read it from disk: only a
@@ -138,6 +230,24 @@ export function lspOptionsRefusal(o: LspOptions): string | null {
 
 /** The ordered messages of a plan, for --dry-run and the tests. */
 export function messagePlan(plan: LspPlan): string[] {
+  if (plan === "extended") {
+    return [
+      "-> initialize",
+      "-> initialized",
+      "-> textDocument/didOpen (in memory, never on disk; version 1)",
+      "-> textDocument/diagnostic (else wait 10 s for publishDiagnostics)",
+      "-> textDocument/signatureHelp",
+      "-> textDocument/definition",
+      "-> textDocument/typeDefinition",
+      "-> textDocument/implementation",
+      "-> textDocument/didChange (in memory; version 2, planted error removed)",
+      "-> textDocument/diagnostic (else wait 10 s for a new publishDiagnostics)",
+      "-> textDocument/hover (control, on the open version 2 text)",
+      "-> textDocument/didClose (in memory)",
+      "-> textDocument/hover (same position, on the closed URI)",
+      "close socket",
+    ];
+  }
   return plan === "session"
     ? [
         "-> initialize",
@@ -220,6 +330,10 @@ class LspClient {
   readonly notifications: Record<string, number> = {};
   readonly serverRequests: Record<string, number> = {};
   private diagWaiters: Array<() => void> = [];
+  /** Per URI: how many publishDiagnostics arrived and the diagnostic count of the last one. */
+  private readonly pushes = new Map<string, { seq: number; count: number | null }>();
+  /** URIs opened in memory by didOpen and not yet closed. */
+  private readonly openUris = new Set<string>();
   closedByServer = false;
 
   constructor(
@@ -271,6 +385,12 @@ class LspClient {
         const method = String(m.method);
         this.notifications[method] = (this.notifications[method] ?? 0) + 1;
         if (method === "textDocument/publishDiagnostics") {
+          const p = (m.params ?? {}) as { uri?: unknown; diagnostics?: unknown };
+          if (typeof p.uri === "string") {
+            const seq = (this.pushes.get(p.uri)?.seq ?? 0) + 1;
+            const count = Array.isArray(p.diagnostics) ? p.diagnostics.length : null;
+            this.pushes.set(p.uri, { seq, count });
+          }
           for (const w of this.diagWaiters.splice(0)) w();
         }
       } else if (typeof m.id === "number" && this.pending.has(m.id)) {
@@ -284,14 +404,18 @@ class LspClient {
 
   private write(msg: Record<string, unknown>): void {
     const method = typeof msg.method === "string" ? msg.method : null;
-    if (method && FORBIDDEN_METHODS.has(method)) {
-      throw new Error(`refused: ${method} is never sent by this client`);
-    }
+    const why = method ? inMemoryRefusal(method, msg.params, this.openUris) : null;
+    if (why) throw new Error(why);
     this.socket?.write(frame(msg));
   }
 
   notify(method: string, params: unknown): void {
     this.write({ jsonrpc: "2.0", method, params });
+    const uri = (params as { textDocument?: { uri?: unknown } } | null)?.textDocument?.uri;
+    if (typeof uri === "string") {
+      if (method === "textDocument/didOpen") this.openUris.add(uri);
+      else if (method === "textDocument/didClose") this.openUris.delete(uri);
+    }
     this.records.push({
       client: this.name,
       method,
@@ -342,6 +466,26 @@ class LspClient {
     });
   }
 
+  /** The publishDiagnostics state for `uri` (seq 0 when none arrived). */
+  pushFor(uri: string): { seq: number; count: number | null } {
+    return this.pushes.get(uri) ?? { seq: 0, count: null };
+  }
+
+  /** Resolve true once a publishDiagnostics for `uri` beyond `afterSeq` arrived, false after `ms`. */
+  waitPushAfter(uri: string, afterSeq: number, ms: number): Promise<boolean> {
+    if (this.pushFor(uri).seq > afterSeq) return Promise.resolve(true);
+    return new Promise((res) => {
+      const t = setTimeout(() => res(false), ms);
+      const check = (): void => {
+        if (this.pushFor(uri).seq > afterSeq) {
+          clearTimeout(t);
+          res(true);
+        } else this.diagWaiters.push(check);
+      };
+      this.diagWaiters.push(check);
+    });
+  }
+
   close(): void {
     const s = this.socket;
     this.socket = null;
@@ -359,6 +503,10 @@ function initializeParams(): Record<string, unknown> {
         synchronization: {},
         hover: { contentFormat: ["plaintext"] },
         completion: {},
+        signatureHelp: {},
+        definition: {},
+        typeDefinition: {},
+        implementation: {},
         diagnostic: {},
         publishDiagnostics: {},
       },
@@ -376,7 +524,77 @@ export interface LspReport {
   notifications: Record<string, Record<string, number>>;
   serverRequests: Record<string, Record<string, number>>;
   diagnostics: "pull" | "push" | "none" | null;
+  /** extended plan only: whether didChange and didClose took effect (counts and kinds only). */
+  followUps?: ExtendedFollowUps;
   elapsed_ms: number;
+}
+
+export interface ExtendedFollowUps {
+  change: {
+    /** How the "after" count was read. */
+    via: "pull" | "push" | "none";
+    before: number | null;
+    after: number | null;
+    effect: ChangeEffect;
+  };
+  close: {
+    /** The control hover before didClose: only "non-null" makes the close provable. */
+    control: CloseControl;
+    answered: boolean;
+    errorCode?: unknown;
+    resultNull?: boolean;
+    effect: CloseEffect;
+  };
+}
+
+export type ChangeEffect = "changed" | "unchanged" | "unknown";
+export type CloseEffect = "closed" | "still-open" | "unknown";
+export type CloseControl = "non-null" | "null" | "error" | "no-answer";
+
+/** The kind of the control hover's answer. */
+export function closeControlKind(answer: Record<string, unknown> | null): CloseControl {
+  if (!answer) return "no-answer";
+  if (answer.error) return "error";
+  return answer.result === null || answer.result === undefined ? "null" : "non-null";
+}
+
+/** The diagnostic count of a textDocument/diagnostic answer (full report items, or an array). */
+export function pullDiagnosticCount(answer: Record<string, unknown> | null): number | null {
+  if (!answer || answer.error) return null;
+  const r = answer.result as { items?: unknown } | unknown[] | null | undefined;
+  if (Array.isArray(r)) return r.length;
+  if (r && typeof r === "object" && Array.isArray(r.items)) return r.items.length;
+  return null;
+}
+
+/** didChange took effect when the diagnostic count moved (the change removes the planted error). */
+export function changeEffect(before: number | null, after: number | null): ChangeEffect {
+  if (before === null || after === null) return "unknown";
+  return before !== after ? "changed" : "unchanged";
+}
+
+/**
+ * didClose took effect when the same hover answered non-null before the close (the control)
+ * and errors or answers null after it. A control that did not answer non-null proves nothing:
+ * a null or error after the close is then "unknown", never "closed".
+ */
+export function closeEffect(
+  control: Record<string, unknown> | null,
+  answer: Record<string, unknown> | null,
+): ExtendedFollowUps["close"] {
+  const c = closeControlKind(control);
+  if (!answer) return { control: c, answered: false, effect: "unknown" };
+  if (answer.error) {
+    return {
+      control: c,
+      answered: true,
+      errorCode: (answer.error as { code?: unknown }).code ?? null,
+      effect: c === "non-null" ? "closed" : "unknown",
+    };
+  }
+  const resultNull = answer.result === null || answer.result === undefined;
+  const effect: CloseEffect = !resultNull ? "still-open" : c === "non-null" ? "closed" : "unknown";
+  return { control: c, answered: true, resultNull, effect };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -387,7 +605,7 @@ export async function runLspPlan(o: LspOptions): Promise<LspReport> {
   const host = o.host ?? LSP_HOST;
   const timeoutMs = o.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const scale = o.waitScale ?? 1;
-  const uri = probeUri(o.sandboxDir);
+  const uri = o.plan === "extended" ? navUri(o.sandboxDir) : probeUri(o.sandboxDir);
   if (existsSync(new URL(uri))) {
     throw new Error(
       "refused: the probe URI exists on disk; the in-memory document must not shadow a file",
@@ -400,6 +618,7 @@ export async function runLspPlan(o: LspOptions): Promise<LspReport> {
     result: LspReport["result"],
     diagnostics: LspReport["diagnostics"],
     detail?: string,
+    followUps?: ExtendedFollowUps,
   ): LspReport => {
     for (const c of clients) c.close();
     return {
@@ -411,6 +630,7 @@ export async function runLspPlan(o: LspOptions): Promise<LspReport> {
       notifications: Object.fromEntries(clients.map((c) => [c.name, { ...c.notifications }])),
       serverRequests: Object.fromEntries(clients.map((c) => [c.name, { ...c.serverRequests }])),
       diagnostics,
+      ...(followUps ? { followUps } : {}),
       elapsed_ms: Date.now() - t0,
     };
   };
@@ -432,6 +652,7 @@ export async function runLspPlan(o: LspOptions): Promise<LspReport> {
   }
 
   a.notify("initialized", {});
+  if (o.plan === "extended") return report(...(await runExtended(a, uri, timeoutMs, scale)));
   a.notify("textDocument/didOpen", {
     textDocument: { uri, languageId: "enforce", version: 1, text: PROBE_TEXT },
   });
@@ -451,6 +672,71 @@ export async function runLspPlan(o: LspOptions): Promise<LspReport> {
     timeoutMs,
   );
   return report("ok", diagnostics);
+}
+
+/**
+ * The extended plan after initialized: didOpen, diagnostics (before), the four navigation
+ * requests, didChange plus diagnostics (after), a control hover, didClose, the same hover again.
+ */
+async function runExtended(
+  a: LspClient,
+  uri: string,
+  timeoutMs: number,
+  scale: number,
+): Promise<[LspReport["result"], LspReport["diagnostics"], string | undefined, ExtendedFollowUps]> {
+  const doc = { uri };
+  a.notify("textDocument/didOpen", {
+    textDocument: { uri, languageId: "enforce", version: 1, text: NAV_TEXT },
+  });
+  // Diagnostics before the change: pull, else the first publish for the URI.
+  let diagnostics: LspReport["diagnostics"] = "none";
+  let before: number | null = null;
+  const pull1 = await a.request("textDocument/diagnostic", { textDocument: doc }, timeoutMs);
+  const pullWorks = !!pull1 && !pull1.error;
+  if (pullWorks) {
+    diagnostics = "pull";
+    before = pullDiagnosticCount(pull1);
+  } else if (await a.waitPushAfter(uri, 0, DIAGNOSTIC_WAIT_MS * scale)) {
+    diagnostics = "push";
+    before = a.pushFor(uri).count;
+  }
+  for (const method of [
+    "textDocument/signatureHelp",
+    "textDocument/definition",
+    "textDocument/typeDefinition",
+    "textDocument/implementation",
+  ] as const) {
+    const key = method.slice("textDocument/".length) as keyof typeof NAV_POSITIONS;
+    await a.request(method, { textDocument: doc, position: NAV_POSITIONS[key] }, timeoutMs);
+  }
+  // didChange (full text, version 2), then the same diagnostics route again.
+  const seqBefore = a.pushFor(uri).seq;
+  a.notify("textDocument/didChange", {
+    textDocument: { uri, version: 2 },
+    contentChanges: [{ text: NAV_TEXT_CHANGED }],
+  });
+  let via: ExtendedFollowUps["change"]["via"] = "none";
+  let after: number | null = null;
+  if (pullWorks) {
+    const pull2 = await a.request("textDocument/diagnostic", { textDocument: doc }, timeoutMs);
+    after = pullDiagnosticCount(pull2);
+    if (after !== null) via = "pull";
+  }
+  if (via === "none" && (await a.waitPushAfter(uri, seqBefore, DIAGNOSTIC_WAIT_MS * scale))) {
+    via = "push";
+    after = a.pushFor(uri).count;
+  }
+  // A control hover on the open version 2 text, didClose, then the same hover on the closed
+  // URI: an error or a null result proves the close only when the control answered non-null.
+  const hoverParams = { textDocument: doc, position: NAV_POSITIONS.closeControl };
+  const control = await a.request("textDocument/hover", hoverParams, timeoutMs);
+  a.notify("textDocument/didClose", { textDocument: doc });
+  const hover = await a.request("textDocument/hover", hoverParams, timeoutMs);
+  const followUps: ExtendedFollowUps = {
+    change: { via, before, after, effect: changeEffect(before, after) },
+    close: closeEffect(control, hover),
+  };
+  return ["ok", diagnostics, undefined, followUps];
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────
@@ -519,7 +805,8 @@ export async function main(argv: string[]): Promise<number> {
   console.log(
     `LSP plan ${opts.plan} on ${LSP_HOST}:${opts.port}: ${messagePlan(opts.plan).join("; ")}`,
   );
-  console.log(`probe URI (in memory, never written): ${show(probeUri(sandboxDir))}`);
+  const shownUri = opts.plan === "extended" ? navUri(sandboxDir) : probeUri(sandboxDir);
+  console.log(`probe URI (in memory, never written): ${show(shownUri)}`);
   if (!args.flags.has("really") || args.flags.has("dry-run")) {
     console.log("dry run (pass --really to connect)");
     return 0;
@@ -552,7 +839,16 @@ export async function main(argv: string[]): Promise<number> {
     return 1;
   }
   writeFileSync(out, show(JSON.stringify(rep, null, 1)) + "\n", { encoding: "utf-8", flag: "wx" });
-  console.log(show(JSON.stringify({ result: rep.result, diagnostics: rep.diagnostics, out })));
+  console.log(
+    show(
+      JSON.stringify({
+        result: rep.result,
+        diagnostics: rep.diagnostics,
+        ...(rep.followUps ? { followUps: rep.followUps } : {}),
+        out,
+      }),
+    ),
+  );
   return 0;
 }
 

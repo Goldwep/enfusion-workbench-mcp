@@ -35,10 +35,12 @@ Row: mcp:tool/audio. Tier T2/T2.
 | validate | mutating | mcp action 'audio.validate' in none under audio |
 | variables | mutating | mcp action 'audio.variables' in none under audio |
 
-## Rows linked to this tool (28)
+## Rows linked to this tool (30)
 
 - file:.acp (addNode drive, addSample drive, addVariable drive, catalog read, connect drive, create drive, disconnect drive, events read, graph read, group drive, inspect read, mixer read, node read, nodes read, refs read, removeNode drive, removeSample drive, removeVariable drive, renameEvent drive, samples read, set drive, setSample drive, validate read, variables read)
+- file:.afm (mixer read)
 - file:.sig (setSimValue drive, signal read, validate read)
+- file:.snd (refs read)
 - mcp:action/audio.addNode (addNode drive)
 - mcp:action/audio.addSample (addSample drive)
 - mcp:action/audio.addVariable (addVariable drive)

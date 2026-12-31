@@ -9,8 +9,9 @@
  * (`runWorkbench`: the refused-switch check, no shell, the whole tree killed on a timeout or an
  * early signal) with its argv built by src/tools/wb-cli-run.ts `planFor` and checked against
  * policy.json `cli_run.allow_list` (`loadCliPolicy`), so the battery also proves wb_cli_run's argv.
- * The one form `wb_cli_run` does not list (`-buildData`, DEC-047 L7 "one more form to try") goes
- * through the same runner with `validateArgs` and the battery's own curated flag list.
+ * The one form `wb_cli_run` does not list, c-04b's proven `-wbModule=ResourceManager -builddata
+ * <platform> <existing outDir> [addon ID]` (lower case, EV-F4-CLI-001), goes through the same runner
+ * with `validateArgs` and the battery's own curated flag list.
  *
  * Publish and pack verbs never: every argv is checked for them before the plan is emitted.
  *
@@ -27,12 +28,17 @@
  *                       DEC-047 L7; the module switch is required, cli-battery-1.9.md).
  *   c-03-addon-build-info plugin:AddonBuildInfoTool -wbModule=ResourceManager -plugin= with -addonPath=<sandbox> and
  *                       -ciInfoDst=<run>/addon.ci-info.json, one token each (DEC-037).
- *   c-04-build-data     -gproj <p> -wbModule=ResourceManager -buildData=<run>/buildData (the folder in
- *                       ONE token), idle timeout 300 s, the harness ends the process.
+ *   c-04b-build-data-positional  -gproj <p> -forceSettings <ini> -wbModule=ResourceManager -builddata PC
+ *                       <run>/buildDataPositional EMCP2_sandbox: the switch in lower case (module
+ *                       arguments match case-sensitively), positional values, the output folder made
+ *                       first and outside the addon tree, cwd the game folder (EV-F4-CLI-001: exit 0 by
+ *                       itself in 8.5 s, 51 files). Idle timeout 300 s; passes when the process exits 0
+ *                       by itself and the folder holds files.
  *
  * Usage:
  *   npx --no tsx tests/live/cli.live.ts [--out <plan.json>] [--outline <file>]
  *   npx --no tsx tests/live/cli.live.ts --really --id <lane id> --sandbox <dir>
+ *       --force-settings <ini> --build <tag>
  *       [--run-dir <dir>] [--from <step> | --only <step>] [--evidence-dir <dir>]
  *
  * Exit: 0 done (or dry run passed), 1 refused or plan check failed, 2 usage, 3 stopped.
@@ -47,13 +53,15 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { loadConfig } from "../../src/config.js";
 import { loadCliPolicy, planFor, type CliPolicy } from "../../src/tools/wb-cli-run.js";
 import { ValidateRunTracker } from "../../src/tools/wb-validate-scripts.js";
 import { buildWorkbenchArgs } from "../../src/workbench/client.js";
 import {
   headlessSpawnBlocker,
+  resolveHeadlessCwd,
+  resolveWorkbenchExe,
   runWorkbench,
   runningWorkbenchPids,
   validateArgs,
@@ -63,6 +71,9 @@ import {
 import { snapshotSessionDirs } from "../../src/workbench/launch-tracker.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
 import {
@@ -94,7 +105,6 @@ export const NEVER_FLAG = "-scriptAuthorizeAll";
  */
 export const NEVER_IN_ARGV = /^-(publish|pack|wbBackendLogin|clearSettings)/i;
 
-export const BUILD_DATA_DIR = "buildData";
 export const CI_INFO_FILE = "addon.ci-info.json";
 export const PLUGIN = "AddonBuildInfoTool";
 
@@ -110,13 +120,21 @@ export const TIMEOUTS = {
   pollMs: 2_000,
 } as const;
 
-/** The flags this battery's own `-buildData` form may carry (cli-runner.ts validateArgs). */
-export const BUILD_DATA_FLAGS = [
+/** c-04b's output folder under the run folder (made before the spawn; outside the addon tree). */
+export const BUILD_DATA_POSITIONAL_DIR = "buildDataPositional";
+/** c-04b's platform and addon ID (the positional values after `-builddata`). */
+export const BUILD_DATA_PLATFORM = "PC";
+export const BUILD_DATA_ADDON = SANDBOX_NAME;
+/**
+ * The flags c-04b may carry. `-builddata` in lower case: module arguments are matched
+ * case-sensitively on 1.9.0.42 (decompile and EV-F4-CLI-001), so `-buildData` is ignored.
+ */
+export const BUILD_DATA_POSITIONAL_FLAGS = [
   "-gproj",
   "-scriptAuthorizeAll",
-  "-wbModule",
-  "-buildData",
   "-forceSettings",
+  "-wbModule",
+  "-builddata",
 ] as const;
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -155,7 +173,12 @@ export interface CliDeps {
   laneHoldsLease: () => boolean;
   cliPolicy: () => CliPolicy;
   /** cli-runner.ts runWorkbench (tests: a fake). */
-  run: (o: Pick<RunOptions, "args" | "timeoutMs" | "pollSignal">) => Promise<RunResult>;
+  run: (o: Pick<RunOptions, "args" | "timeoutMs" | "pollSignal" | "cwd">) => Promise<RunResult>;
+  /**
+   * The game install folder (it holds `addons/`), or null when none is found: c-04b's working
+   * directory, given explicitly (EV-F4-CLI-001 ran with the game folder as cwd).
+   */
+  gameDir: () => string | null;
   /**
    * A fresh completion probe for `-validate` (ValidateRunTracker.check). The tracker's check is
    * async: the probe must hand its promise on (runWorkbench awaits it), never test it for a string.
@@ -236,16 +259,29 @@ export function addonBuildInfoArgv(p: CliPaths): string[] {
   );
 }
 
-/** The DEC-047 L7 "one more form": the output folder in ONE `-buildData=<dir>` token. */
-export function buildDataArgv(p: CliPaths): string[] {
-  return withScratch(
-    [
-      ...buildWorkbenchArgs({ gproj: p.gproj }),
-      "-wbModule=ResourceManager",
-      `-buildData=${join(p.runDir, BUILD_DATA_DIR)}`,
-    ],
-    p,
-  );
+/**
+ * c-04b, the form EV-F4-CLI-001 proved on 1.9.0.42: `-wbModule=ResourceManager -builddata <platform>
+ * <existing outDir> <addon ID>`, values positional, the switch in lower case. The scratch profile
+ * goes before the module arguments, in the order of that run (`buildWorkbenchArgs`), so nothing
+ * follows the positional values.
+ */
+export function buildDataPositionalArgv(p: CliPaths): string[] {
+  const out = join(p.runDir, BUILD_DATA_POSITIONAL_DIR);
+  if (out.startsWith("-")) throw new Error("flag-shaped output folder");
+  return [
+    ...buildWorkbenchArgs({ gproj: p.gproj, forceSettings: p.forceSettings }),
+    "-wbModule=ResourceManager",
+    "-builddata",
+    BUILD_DATA_PLATFORM,
+    out,
+    BUILD_DATA_ADDON,
+  ];
+}
+
+/** Whether `child` lies inside `parent` (or is it). */
+function within(parent: string, child: string): boolean {
+  const rel = relative(resolve(parent), resolve(child));
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
 /** The first argv entry that is a publish, pack or refused verb, or null. */
@@ -419,27 +455,36 @@ export function buildSteps(): StepDef[] {
       },
     }),
     {
-      id: "c-04-build-data",
-      title: "-buildData=<dir> in one token, idle timeout 300 s, ended by the harness",
-      proves: "DEC-047 L7 ('-buildData unresolved, one more form to try'; S-A-4, S-A-8)",
-      argv: buildDataArgv,
+      id: "c-04b-build-data-positional",
+      title:
+        "-builddata <platform> <outDir> <addon> (lower case, positional), cwd the game folder: exits 0 by itself with output",
+      proves:
+        "DEC-047 L7 '-buildData unresolved' (the working headless form of EV-F4-CLI-001 on 1.9.0.42)",
+      argv: buildDataPositionalArgv,
       run: async (ctx) => {
         if (ctx.prior("c-00-preflight")?.status !== "pass") {
           throw new StopBattery("c-00-preflight has not passed in this run folder");
         }
         const pids = ctx.deps.workbenchPids();
         if (pids.length) throw new StopBattery("a Workbench image is running", { pids });
-        const argv = buildDataArgv(ctx.opts.paths);
-        validateArgs(argv, [...BUILD_DATA_FLAGS]);
+        const argv = buildDataPositionalArgv(ctx.opts.paths);
+        validateArgs(argv, [...BUILD_DATA_POSITIONAL_FLAGS]);
         const bad = forbiddenInArgv(argv);
         if (bad) throw new StopBattery(`argv carries ${bad}`);
-        const out = join(ctx.opts.paths.runDir, BUILD_DATA_DIR);
+        const out = join(ctx.opts.paths.runDir, BUILD_DATA_POSITIONAL_DIR);
+        if (within(ctx.opts.paths.sandboxDir, out))
+          throw new StopBattery("the output folder lies inside the addon tree", { out });
+        const cwd = ctx.deps.gameDir();
+        if (!cwd)
+          throw new StopBattery("no game install folder (with addons/) to start the process in");
+        // The form needs an existing output folder.
         ctx.deps.makeDir(out);
         let last = ctx.deps.activityBytes(out);
         let lastChange = ctx.deps.now();
-        recordArgv(ctx, "c-04-build-data", argv);
+        recordArgv(ctx, "c-04b-build-data-positional", argv);
         const r = await ctx.deps.run({
           args: argv,
+          cwd,
           timeoutMs: TIMEOUTS.buildDataCapMs,
           pollSignal: {
             intervalMs: TIMEOUTS.pollMs,
@@ -457,12 +502,14 @@ export function buildSteps(): StepDef[] {
           },
         });
         const files = ctx.deps.listDir(out);
+        const byItself = !r.timedOut && r.earlySignal === null;
         return {
-          status: "observed",
+          status: byItself && r.exitCode === 0 && files.length > 0 ? "pass" : "fail",
           argv,
           evidence: {
             entry:
-              "not on cli_run.allow_list (DEC-047 L7: unresolved); runWorkbench + validateArgs",
+              "not on cli_run.allow_list (DEC-047 L7); runWorkbench + validateArgs, cwd the game folder",
+            cwd,
             ...result(r),
             endedBy:
               r.earlySignal === "idle-timeout"
@@ -717,6 +764,12 @@ export function realDeps(lane: Lane): CliDeps {
     cliPolicy: () => loadCliPolicy(),
     run: (o) =>
       runWorkbench({ workbenchPath: config.workbenchPath, gamePath: config.gamePath, ...o }),
+    gameDir: () => {
+      // resolveHeadlessCwd falls back to the Workbench folder: that is not a game folder.
+      const d = resolveHeadlessCwd(config.workbenchPath, config.gamePath);
+      const workbenchDir = dirname(resolveWorkbenchExe(config.workbenchPath));
+      return resolve(d) !== resolve(workbenchDir) && existsSync(join(d, "addons")) ? d : null;
+    },
     validateCheck: () => {
       const t = new ValidateRunTracker(config.logsPath, snapshotSessionDirs(config.logsPath));
       return validateProbe(t.check);
@@ -852,6 +905,13 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       return EXIT.refused;
     }
   }
+  const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
+  // An evidence record without a build cannot be tied to the Tools build that answered (A277).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
+    return EXIT.usage;
+  }
   const deps = over.deps ?? realDeps(lane);
   if (!over.deps) lane.startHeartbeat();
   try {
@@ -863,9 +923,9 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
         forceSettings,
       },
       artifactsRoot,
-      evidenceDir: o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR,
+      evidenceDir,
       ph: { ...ph, sandbox: sandboxDir },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
     });
     for (const rec of r.records) say(`${rec.step}: ${rec.status}`);
     if (r.message) say(toPlaceholders(`STOPPED: ${r.message}`, ph));

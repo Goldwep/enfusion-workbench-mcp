@@ -2,7 +2,7 @@
 
 Alias of wb_module setResource: opens a project-relative resource in the module that owns its file type (a .ent or .et in the World Editor, a .conf, .emat or .layout in the Resource Manager).
 
-Row: mcp:tool/wb_open_resource. Tier T0/T5.
+Row: mcp:tool/wb_open_resource. Tier T2/T5.
 
 ## Actions (1)
 

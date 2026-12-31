@@ -18,8 +18,60 @@ vi.mock("node:fs", async (importOriginal) => {
 
 import { openProjectIndex } from "../../src/project-index/migrate.js";
 import { ProjectIndex } from "../../src/project-index/project-index.js";
-import { registerRefactorMoveResourcePath } from "../../src/tools/refactor-move-resource-path.js";
+import {
+  buildRefPattern,
+  registerRefactorMoveResourcePath,
+  rewriteMetaName,
+  rewriteRefs,
+} from "../../src/tools/refactor-move-resource-path.js";
 import { captureTool, makeConfig, textOf } from "./_tool-harness.js";
+
+describe("refactor_move_resource_path: reference boundary (W4)", () => {
+  const G = "7E7E0000000000AA";
+  it("matches the exact path and not a longer path that starts with it", () => {
+    for (const ok of [
+      `{${G}}Prefabs/Base.et"`,
+      `{${G}}Prefabs/Base.et\n`,
+      `{${G}}Prefabs/Base.et `,
+      `{${G}}Prefabs/Base.et}`,
+    ])
+      expect(buildRefPattern(G, "Prefabs/Base.et").test(ok), ok).toBe(true);
+    for (const bad of [
+      `{${G}}Prefabs/Base.etx`,
+      `{${G}}Prefabs/Base.et/sub.ent`,
+      `{${G}}Prefabs/Base.et.meta`,
+      `{${G}}Prefabs/Base.et2`,
+      `{${G}}Prefabs/Base.et-bak`,
+    ])
+      expect(buildRefPattern(G, "Prefabs/Base.et").test(bad), bad).toBe(false);
+  });
+
+  it("rewriteRefs moves Base.et and leaves Base.etx and Base.et/sub untouched", () => {
+    const text = [
+      `Ref \"{${G}}Prefabs/Base.et\"`,
+      `Keep \"{${G}}Prefabs/Base.etx\"`,
+      `Keep \"{${G}}Prefabs/Base.et/sub.ent\"`,
+    ].join("\n");
+    const r = rewriteRefs(text, G, "Prefabs/Base.et", "Prefabs/Moved.et");
+    expect(r.matches).toBe(1);
+    expect(r.newContent).toContain(`\"{${G}}Prefabs/Moved.et\"`);
+    expect(r.newContent).toContain(`{${G}}Prefabs/Base.etx`);
+    expect(r.newContent).toContain(`{${G}}Prefabs/Base.et/sub.ent`);
+  });
+
+  it("a reference or sidecar Name that differs only in letter case is the moved resource's own", () => {
+    // Shipped game files hold such references; the GUID says which resource is meant.
+    const r = rewriteRefs(`Ref "{${G}}prefabs/BASE.et"`, G, "Prefabs/Base.et", "Prefabs/Moved.et");
+    expect(r).toEqual({ newContent: `Ref "{${G}}Prefabs/Moved.et"`, matches: 1 });
+    // The same path under another GUID is another resource.
+    const other = 'Ref "{7E7E0000000000AB}prefabs/BASE.et"';
+    expect(rewriteRefs(other, G, "Prefabs/Base.et", "Prefabs/Moved.et").matches).toBe(0);
+    const meta = (p: string): string => `MetaFileClass {\n Name "{${G}}${p}"\n}\n`;
+    expect(rewriteMetaName(meta("prefabs/BASE.et"), "Prefabs/Base.et", "Prefabs/Moved.et")).toBe(
+      meta("Prefabs/Moved.et"),
+    );
+  });
+});
 
 describe("refactor_move_resource_path", () => {
   let base: string;

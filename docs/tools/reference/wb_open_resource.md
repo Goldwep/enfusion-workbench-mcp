@@ -22,4 +22,4 @@ Ledger rows whose `mcp` links name `mcp:action/wb_open_resource.<action>`. A row
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `mcp:handler-action/EMCP_WB_EditorControl.openResource` |
+| `run` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_EditorControl.openResource` |

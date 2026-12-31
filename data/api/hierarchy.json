@@ -300,7 +300,8 @@
       "TouchComponentClass",
       "WorldSubsceneComponentClass",
       "BaseAnimationControllerComponentClass",
-      "BaseStaticSoundComponentClass"
+      "BaseStaticSoundComponentClass",
+      "CameraComponentClass"
     ]
   },
   {
@@ -467,7 +468,8 @@
       "VolumeReceiverEntityClass",
       "WorldDecalClass",
       "EntityEditIconClass",
-      "SimpleCustomConcaveGeometryEntityClass"
+      "SimpleCustomConcaveGeometryEntityClass",
+      "GenericCameraEntityClass"
     ]
   },
   {
@@ -809,7 +811,8 @@
       "TouchComponent",
       "WorldSubsceneComponent",
       "BaseAnimationControllerComponent",
-      "BaseStaticSoundComponent"
+      "BaseStaticSoundComponent",
+      "CameraComponent"
     ]
   },
   {
@@ -1116,7 +1119,22 @@
       "TrackDecalFactory",
       "UserGameDataBase",
       "WorkshopCatalogueFilters",
-      "WorldEditorToolAPI"
+      "WorldEditorToolAPI",
+      "BanEntry",
+      "BanIssuerBase",
+      "BanList",
+      "BanRemoveResult",
+      "BanRemoveResultItem",
+      "BanScope",
+      "BanTargetBase",
+      "GroupEvent",
+      "GroupEventCatalogueFilters",
+      "GroupEventManifest",
+      "OfferLabel",
+      "ServerBanEntryCatalogue",
+      "ServerBanEntryCatalogueFilter",
+      "ServerBanManifest",
+      "UserSessionData"
     ]
   },
   {
@@ -1399,7 +1417,8 @@
       "LineDrawCommand",
       "PolygonDrawCommand",
       "TextDrawCommand",
-      "TriMeshDrawCommand"
+      "TriMeshDrawCommand",
+      "CurvedTextDrawCommand"
     ]
   },
   {
@@ -1616,7 +1635,8 @@
       "VolumeReceiverEntity",
       "WorldDecal",
       "EntityEditIcon",
-      "SimpleCustomConcaveGeometryEntity"
+      "SimpleCustomConcaveGeometryEntity",
+      "GenericCameraEntity"
     ]
   },
   {
@@ -1965,7 +1985,27 @@
       "TranslationPluginResponseMetaUsage",
       "TranslationPluginResult",
       "TranslationPluginResultHolder",
-      "TranslationRequestMeta"
+      "TranslationRequestMeta",
+      "AnimationExportProfileChannelInfo",
+      "BakeMLODResult",
+      "BakeXOBMlodRequest",
+      "ExportSurfaceMasksRequest",
+      "ExportSurfaceMasksResponse",
+      "GetAnimationExportProfilesChannelsInfoRequest",
+      "GetAnimationExportProfilesChannelsInfoResponse",
+      "GetAnimationExportProfilesResponse",
+      "GetMaterialsByClassRequest",
+      "GetMaterialsByClassResponse",
+      "GetResourceValidityRequest",
+      "GetResourceValidityResponse",
+      "GetSelectedEntitiesResponse",
+      "GetSurfaceMaterialsRequest",
+      "GetSurfaceMaterialsResponse",
+      "GetTerrainInfoRequest",
+      "GetTerrainInfoResponse",
+      "GetTileHeightmapRequest",
+      "GetTileHeightmapResponse",
+      "SelectedEntityInfo"
     ]
   },
   {
@@ -2407,7 +2447,9 @@
       "WeatherVariant",
       "WeatherWindPattern",
       "CharacterSimStrategy",
-      "ScriptValue"
+      "ScriptValue",
+      "CameraCollisionSolver",
+      "CameraController"
     ]
   },
   {
@@ -2632,7 +2674,8 @@
       "SndSystem",
       "TestWorldSystem",
       "AnimationControllerSystem",
-      "DebugSystem"
+      "DebugSystem",
+      "CameraSystem"
     ]
   },
   {
@@ -3260,7 +3303,8 @@
       "WorldEditorPlugin",
       "WorldExporterPlugin",
       "WorldRunPlugin",
-      "WorldTestPlugin"
+      "WorldTestPlugin",
+      "NewMlodBakerPlugin"
     ]
   },
   {
@@ -3510,7 +3554,16 @@
       "RegisterResource",
       "TextureValidation",
       "TextureValidator",
-      "ExportTXAResource"
+      "ExportTXAResource",
+      "ExportSurfaceMasks",
+      "GetAnimationExporProfileChannelsInfo",
+      "GetAnimationExportProfileInfosInProject",
+      "GetMaterialsByClass",
+      "GetResourceValidity",
+      "GetSelectedEntities",
+      "GetSurfaceMaterials",
+      "GetTerrainInfo",
+      "GetTileHeightmap"
     ]
   },
   {
@@ -4015,7 +4068,10 @@
       "KickCauseCode",
       "ProcessHandle",
       "TypeID",
-      "WorldTimestamp"
+      "WorldTimestamp",
+      "DateTimeView",
+      "Duration",
+      "Timestamp"
     ]
   },
   {
@@ -6433,7 +6489,8 @@
       "SlotManagerComponent",
       "SocialComponent",
       "VehicleBaseSimulation",
-      "VoNComponent"
+      "VoNComponent",
+      "VehicleWheelEffectComponent"
     ]
   },
   {
@@ -6842,7 +6899,9 @@
   },
   {
     "name": "MagazineComponent",
-    "children": []
+    "children": [
+      "SCR_MagazineComponent"
+    ]
   },
   {
     "name": "BaseMuzzleComponent",
@@ -7022,7 +7081,8 @@
   {
     "name": "SCR_2DSightsComponent",
     "children": [
-      "SCR_2DPIPSightsComponent"
+      "SCR_2DPIPSightsComponent",
+      "SCR_NV2DSightsComponent"
     ]
   },
   {
@@ -8091,7 +8151,8 @@
       "SlotManagerComponentClass",
       "SocialComponentClass",
       "VehicleBaseSimulationClass",
-      "VoNComponentClass"
+      "VoNComponentClass",
+      "VehicleWheelEffectComponentClass"
     ]
   },
   {
@@ -8500,7 +8561,9 @@
   },
   {
     "name": "MagazineComponentClass",
-    "children": []
+    "children": [
+      "SCR_MagazineComponentClass"
+    ]
   },
   {
     "name": "BaseMuzzleComponentClass",
@@ -8680,7 +8743,8 @@
   {
     "name": "SCR_2DSightsComponentClass",
     "children": [
-      "SCR_2DPIPSightsComponentClass"
+      "SCR_2DPIPSightsComponentClass",
+      "SCR_NV2DSightsComponentClass"
     ]
   },
   {
@@ -15248,7 +15312,8 @@
       "SCR_ConsumableBandage",
       "SCR_ConsumableMorphine",
       "SCR_ConsumableSalineBag",
-      "SCR_ConsumableTourniquet"
+      "SCR_ConsumableTourniquet",
+      "SCR_ConsumableFlaskEffect"
     ]
   },
   {
@@ -15863,7 +15928,8 @@
       "SCR_PlayerListMenu",
       "SCR_ProfileSuperMenu",
       "SCR_ScenarioMenu",
-      "SCR_SettingsSuperMenu"
+      "SCR_SettingsSuperMenu",
+      "SCR_DLCMenuUI"
     ]
   },
   {
@@ -16320,7 +16386,8 @@
       "SCR_AIAnimation_OfficerMission_Table",
       "SCR_AIAnimation_OfficerMission_Walking",
       "SCR_AIAnimation_Pushups",
-      "SCR_AIAnimation_Sitting"
+      "SCR_AIAnimation_Sitting",
+      "SCR_AILoiterAnimation_Base"
     ]
   },
   {
@@ -16519,7 +16586,8 @@
       "SCR_AIGoalReaction_ProvideAmmo",
       "SCR_AIGoalReaction_SeekAndDestroy",
       "SCR_AIGoalReaction_Suppress",
-      "SCR_AIGoalReaction_ThrowGrenadeTo"
+      "SCR_AIGoalReaction_ThrowGrenadeTo",
+      "SCR_AIGoalReaction_UnflipVehicle"
     ]
   },
   {
@@ -17355,7 +17423,8 @@
       "SCR_WeaponMuzzleChamberedCondition",
       "SCR_WeaponQuickSlotAvailableCondition",
       "SCR_WeaponSightHasZeroingCondition",
-      "SCR_WeaponSwitchAvailableCondition"
+      "SCR_WeaponSwitchAvailableCondition",
+      "SCR_CanUseCanteenCondition"
     ]
   },
   {
@@ -19657,7 +19726,8 @@
       "SCR_EntityCatalogSpawnerData",
       "SCR_EntityCatalogSupportStationResupplyData",
       "SCR_NonArsenalItemCostCatalogData",
-      "SCR_ResourceContainerItemData"
+      "SCR_ResourceContainerItemData",
+      "SCR_EntityCatalogAmbientVehicleData"
     ]
   },
   {
@@ -20876,12 +20946,15 @@
   },
   {
     "name": "SCR_ConfigurableDialogUiButtonPreset",
-    "children": []
+    "children": [
+      "SCR_PlatformSpecificConfigurableDialogUiButtonPreset"
+    ]
   },
   {
     "name": "SCR_ConfigurableDialogUiPreset",
     "children": [
-      "SCR_KickDialogUiPreset"
+      "SCR_KickDialogUiPreset",
+      "SCR_AdvancedKeybindingPresetDialog"
     ]
   },
   {
@@ -22047,7 +22120,9 @@
   },
   {
     "name": "SCR_FieldManualPiece_Image",
-    "children": []
+    "children": [
+      "SCR_FieldManualPiece_MagazineRepackingImage"
+    ]
   },
   {
     "name": "SCR_FieldManualPiece_ImageGallery",
@@ -22071,7 +22146,9 @@
   },
   {
     "name": "SCR_FieldManualPiece_Text",
-    "children": []
+    "children": [
+      "SCR_FieldManualPiece_MagazineRepackingText"
+    ]
   },
   {
     "name": "SCR_FieldManualUI_WeaponStatsHelper",
@@ -22601,7 +22678,9 @@
   },
   {
     "name": "SCR_KeyBindingBind",
-    "children": []
+    "children": [
+      "SCR_JoystickAxisBindig"
+    ]
   },
   {
     "name": "SCR_KeyBindingCategory",
@@ -25952,7 +26031,8 @@
       "SCR_SupplyCostItemHintUIInfo",
       "SCR_SupplyRefundItemHintUIInfo",
       "SCR_ValuableIntelItemHintUIInfo",
-      "SCR_ReusableInventoryItemHintUIInfo"
+      "SCR_ReusableInventoryItemHintUIInfo",
+      "SCR_WaterInventoryItemHintUIInfo"
     ]
   },
   {
@@ -26693,7 +26773,8 @@
       "SCR_AISearchAndDestroyActivity",
       "SCR_AIStaticArtilleryActivity",
       "SCR_AISuppressActivity",
-      "SCR_AIVehicleCombatActivity"
+      "SCR_AIVehicleCombatActivity",
+      "SCR_AIUnflipVehicleActivity"
     ]
   },
   {
@@ -26953,7 +27034,8 @@
     "name": "SCR_AIVehicleBehavior",
     "children": [
       "SCR_AIGetInVehicle",
-      "SCR_AIGetOutVehicle"
+      "SCR_AIGetOutVehicle",
+      "SCR_AIUnflipVehicle"
     ]
   },
   {
@@ -27091,7 +27173,8 @@
       "SCR_AIMessage_Retreat",
       "SCR_AIMessage_Suppress",
       "SCR_AIMessage_ThrowGrenadeTo",
-      "SCR_AIMessage_Vehicle"
+      "SCR_AIMessage_Vehicle",
+      "SCR_AIMessage_UnflipVehicle"
     ]
   },
   {
@@ -27599,7 +27682,8 @@
       "MagazineWellUS_UGL",
       "MagazineWellVZ58_762",
       "MagazineWell_Cannon_M242_APDST",
-      "MagazineWell_Cannon_M242_HEIT"
+      "MagazineWell_Cannon_M242_HEIT",
+      "MagazineWellSmokeLauncherL8A1"
     ]
   },
   {
@@ -28033,7 +28117,8 @@
       "SCR_ScenarioFrameworkResourceComponentAction",
       "SCR_ScenarioFrameworkSetSignal",
       "SCR_ScenarioFrameworkSetSlotEntity",
-      "SCR_ScenarioFrameworkSetVariable"
+      "SCR_ScenarioFrameworkSetVariable",
+      "SCR_ScenarioFrameworkAssignItemToQuickSlot"
     ]
   },
   {
@@ -28642,7 +28727,9 @@
       "SCR_MeleeDamageEffect",
       "SCR_VehicleFireDamageEffect",
       "UnknownDamageEffect",
-      "SCR_BlisterDamageEffect"
+      "SCR_BlisterDamageEffect",
+      "SCR_FlaskStaminaRecoveryDamageEffect",
+      "SCR_HealingDamageEffect"
     ]
   },
   {
@@ -28773,7 +28860,8 @@
       "SCR_PassiveHitZoneRegenDamageEffect",
       "SCR_PhysicalHitZonesRegenDamageEffect",
       "SCR_PoisonDamageEffect",
-      "SCR_SalineDamageEffect"
+      "SCR_SalineDamageEffect",
+      "SCR_FlaskStaminaRegenBoostDamageEffect"
     ]
   },
   {
@@ -28888,7 +28976,8 @@
       "SCR_AIDecoTestIsReloading",
       "SCR_AIDecoTestIsSlaveGroupOfEntity",
       "SCR_AIDecoTestIsWaypoint",
-      "SCR_AIDecoTestVehicleIsMoving"
+      "SCR_AIDecoTestVehicleIsMoving",
+      "SCR_AIDecoTestIsVehicleFlipped"
     ]
   },
   {
@@ -29935,7 +30024,8 @@
       "TestPushUserAction",
       "ThrowGrenadeAction",
       "TurnOnUserAction",
-      "VehicleDoorUserAction"
+      "VehicleDoorUserAction",
+      "SCR_ChangeDataPageAction"
     ]
   },
   {
@@ -30428,7 +30518,9 @@
       "SCR_ResourceContainerVehicleLoadAction",
       "SCR_ResourceContainerVehicleUnloadAction",
       "SCR_ResourceEntityRefundAction",
-      "SCR_ToggleHandbrakeAction"
+      "SCR_ToggleHandbrakeAction",
+      "SCR_CutFoliageAction",
+      "SCR_VehicleWeaponROFSwitchAction"
     ]
   },
   {
@@ -31093,7 +31185,9 @@
       "GamepadLightEffect",
       "GamepadRumbleEffect",
       "GamepadTriggerEffect",
-      "GamepadVibrationEffect"
+      "GamepadVibrationEffect",
+      "GamepadEffectCollection",
+      "JoystickCommonEffect"
     ]
   },
   {
@@ -31803,7 +31897,12 @@
       "SCR_AIWaitForNewCombatComponentWeapon",
       "SCR_AIWeaponHandlingBase",
       "SCR_CreateAIExtraMoveParams",
-      "SCR_CreateAIExtraMoveParams_CombatMove"
+      "SCR_CreateAIExtraMoveParams_CombatMove",
+      "SCR_AIFindFlippedVehicle",
+      "SCR_AIGetRandomCircumferencePosition",
+      "SCR_AIGetUnflipPosition",
+      "SCR_AIUnflipVehicleTask",
+      "SCR_AIVectorTransform"
     ]
   },
   {
@@ -31866,7 +31965,9 @@
       "SCR_AIGetStaticArtilleryBehaviorParameters",
       "SCR_AIGetSuppressActivityParameters",
       "SCR_AIGetSuppressBehaviorParameters",
-      "SCR_AIGetThrowGrenadeToBehaviorParameters"
+      "SCR_AIGetThrowGrenadeToBehaviorParameters",
+      "SCR_AIGetUnflipActivityParameters",
+      "SCR_AIUnflipVehicleBehaviorParameters"
     ]
   },
   {
@@ -32711,7 +32812,8 @@
       "SCR_AISendOrder_Stance",
       "SCR_AISendOrder_UnitState",
       "SCR_AISendOrder_WeaponRaised",
-      "SCR_AISendOrder_WeaponType"
+      "SCR_AISendOrder_WeaponType",
+      "SCR_AISendGoalMessage_UnflipVehicle"
     ]
   },
   {
@@ -34044,7 +34146,8 @@
     "children": [
       "EmissiveLightSurfaceSlot",
       "SCR_WeaponRackSlotInfo",
-      "SCR_WheelSlotInfo"
+      "SCR_WheelSlotInfo",
+      "WheelSlotInfo"
     ]
   },
   {
@@ -36560,7 +36663,8 @@
       "SCR_MortarShellGadgetComponent",
       "SCR_RadioComponent",
       "SCR_SupportStationGadgetComponent",
-      "SCR_WristwatchComponent"
+      "SCR_WristwatchComponent",
+      "SCR_MagazineGadgetComponent"
     ]
   },
   {
@@ -38527,7 +38631,8 @@
       "SCR_MortarShellGadgetComponentClass",
       "SCR_RadioComponentClass",
       "SCR_SupportStationGadgetComponentClass",
-      "SCR_WristwatchComponentClass"
+      "SCR_WristwatchComponentClass",
+      "SCR_MagazineGadgetComponentClass"
     ]
   },
   {
@@ -39315,7 +39420,8 @@
       "SCR_WorkshopDialogCopyToClipboard",
       "SCR_WorkshopErrorDialog",
       "SCR_WorkshopErrorPresetLoadDialog",
-      "SCR_WorkshopPresetConfirmDialog"
+      "SCR_WorkshopPresetConfirmDialog",
+      "SCR_DLCOwnershipDialog"
     ]
   },
   {
@@ -39856,7 +39962,8 @@
       "SCR_InventorySlotStorageUI",
       "SCR_InventorySlotWeaponSlotsUI",
       "SCR_InventorySlotWeaponUI",
-      "SCR_SupplyInventorySlotUI"
+      "SCR_SupplyInventorySlotUI",
+      "SCR_InventoryMagazineSlotUI"
     ]
   },
   {
@@ -40436,7 +40543,9 @@
       "SCR_ViewProfileButtonComponent",
       "SCR_WLibComponentBase",
       "SCR_WorkshopAddonBarComponent",
-      "SCR_XPInfoDisplayInventory"
+      "SCR_XPInfoDisplayInventory",
+      "SCR_ButtonDLCStoreLinkComponent",
+      "SCR_JoystickBindingRowComponent"
     ]
   },
   {
@@ -40743,7 +40852,8 @@
       "SCR_CampaignMapUIPlayerHighlight",
       "SCR_MapUISpawnPoint",
       "SCR_TaskMapUIComponent",
-      "SCR_TutorialFastTravelMapElement"
+      "SCR_TutorialFastTravelMapElement",
+      "SCR_MapUITransportUnit"
     ]
   },
   {
@@ -41055,7 +41165,8 @@
       "SCR_KeybindSetting",
       "SCR_VideoSettingsConsoleSubMenu",
       "SCR_VideoSettingsSubMenu",
-      "SCR_VideoSettingsHandheldSubMenu"
+      "SCR_VideoSettingsHandheldSubMenu",
+      "SCR_JoystickBindSettingsSubMenu"
     ]
   },
   {
@@ -41214,7 +41325,8 @@
       "SCR_ScrollBarHandleComponent",
       "SCR_ServerDetailEntryComponent",
       "SCR_SpinBoxPagingComponent",
-      "SCR_WidgetHintComponent"
+      "SCR_WidgetHintComponent",
+      "SCR_AxisCurveGraphDescriptionComponent"
     ]
   },
   {
@@ -41573,7 +41685,8 @@
       "SCR_AutotuneStickyNotificationUIComponent",
       "SCR_GroupInviteStickyNotificationUIComponent",
       "SCR_NoGameMasterStickyNotificationUIComponent",
-      "SCR_VotingStickyNotificationUIComponent"
+      "SCR_VotingStickyNotificationUIComponent",
+      "SCR_DLCOwnershipStickyNotificationUIComponent"
     ]
   },
   {
@@ -42973,7 +43086,12 @@
       "ObserversSystem",
       "SCR_AIEnemyMarkingSystem",
       "VisibilityConsumerSystem",
-      "VisibilityProducerSystem"
+      "VisibilityProducerSystem",
+      "RadioSpatialSystem",
+      "SCR_DLCOwnershipSystem",
+      "SCR_FoliageDestructionSystem",
+      "SCR_MagazineRepackingSystem",
+      "VehicleDustSystem"
     ]
   },
   {
@@ -44042,7 +44160,8 @@
     "children": [
       "SCR_ArsenalAlternativeCostData",
       "SCR_ReusableItemSellAmountData",
-      "SCR_SingleShotWeaponSellAmountData"
+      "SCR_SingleShotWeaponSellAmountData",
+      "SCR_ResourceContainerSellAmountData"
     ]
   },
   {
@@ -44313,6 +44432,674 @@
   },
   {
     "name": "SCR_AnalyticsApplication",
+    "children": []
+  },
+  {
+    "name": "AnimationProfileCollector",
+    "children": []
+  },
+  {
+    "name": "CameraCollisionSolverResult",
+    "children": []
+  },
+  {
+    "name": "CameraControllerContext",
+    "children": []
+  },
+  {
+    "name": "CameraControllerResult",
+    "children": []
+  },
+  {
+    "name": "CameraComponentClass",
+    "children": []
+  },
+  {
+    "name": "CameraComponent",
+    "children": []
+  },
+  {
+    "name": "GenericCameraEntityClass",
+    "children": [
+      "ScriptCameraClass"
+    ]
+  },
+  {
+    "name": "GroupEventCatalogue",
+    "children": []
+  },
+  {
+    "name": "BanEntry",
+    "children": []
+  },
+  {
+    "name": "BanIssuerBase",
+    "children": [
+      "BanIssuerPublisher",
+      "BanIssuerServer",
+      "BanIssuerUnknown",
+      "BanIssuerUser"
+    ]
+  },
+  {
+    "name": "BanIssuerPublisher",
+    "children": []
+  },
+  {
+    "name": "BanIssuerServer",
+    "children": []
+  },
+  {
+    "name": "BanIssuerUnknown",
+    "children": []
+  },
+  {
+    "name": "BanIssuerUser",
+    "children": []
+  },
+  {
+    "name": "BanList",
+    "children": []
+  },
+  {
+    "name": "BanRemoveResult",
+    "children": []
+  },
+  {
+    "name": "BanRemoveResultItem",
+    "children": []
+  },
+  {
+    "name": "BanScope",
+    "children": []
+  },
+  {
+    "name": "BanTargetBase",
+    "children": [
+      "BanTargetGroup",
+      "BanTargetServer",
+      "BanTargetUnknown",
+      "BanTargetUser"
+    ]
+  },
+  {
+    "name": "BanTargetGroup",
+    "children": []
+  },
+  {
+    "name": "BanTargetServer",
+    "children": []
+  },
+  {
+    "name": "BanTargetUnknown",
+    "children": []
+  },
+  {
+    "name": "BanTargetUser",
+    "children": []
+  },
+  {
+    "name": "CurvedTextDrawCommand",
+    "children": []
+  },
+  {
+    "name": "GroupEvent",
+    "children": []
+  },
+  {
+    "name": "GroupEventCatalogueFilters",
+    "children": []
+  },
+  {
+    "name": "GroupEventManifest",
+    "children": []
+  },
+  {
+    "name": "GenericCameraEntity",
+    "children": [
+      "ScriptCamera"
+    ]
+  },
+  {
+    "name": "AnimationExportProfileChannelInfo",
+    "children": []
+  },
+  {
+    "name": "BakeMLODResult",
+    "children": []
+  },
+  {
+    "name": "BakeXOBMlodRequest",
+    "children": []
+  },
+  {
+    "name": "ExportSurfaceMasksRequest",
+    "children": []
+  },
+  {
+    "name": "ExportSurfaceMasksResponse",
+    "children": []
+  },
+  {
+    "name": "GetAnimationExportProfilesChannelsInfoRequest",
+    "children": []
+  },
+  {
+    "name": "GetAnimationExportProfilesChannelsInfoResponse",
+    "children": []
+  },
+  {
+    "name": "GetAnimationExportProfilesResponse",
+    "children": []
+  },
+  {
+    "name": "GetMaterialsByClassRequest",
+    "children": []
+  },
+  {
+    "name": "GetMaterialsByClassResponse",
+    "children": []
+  },
+  {
+    "name": "GetResourceValidityRequest",
+    "children": []
+  },
+  {
+    "name": "GetResourceValidityResponse",
+    "children": []
+  },
+  {
+    "name": "GetSelectedEntitiesResponse",
+    "children": []
+  },
+  {
+    "name": "GetSurfaceMaterialsRequest",
+    "children": []
+  },
+  {
+    "name": "GetSurfaceMaterialsResponse",
+    "children": []
+  },
+  {
+    "name": "GetTerrainInfoRequest",
+    "children": []
+  },
+  {
+    "name": "GetTerrainInfoResponse",
+    "children": []
+  },
+  {
+    "name": "GetTileHeightmapRequest",
+    "children": []
+  },
+  {
+    "name": "GetTileHeightmapResponse",
+    "children": []
+  },
+  {
+    "name": "SelectedEntityInfo",
+    "children": []
+  },
+  {
+    "name": "OfferLabel",
+    "children": []
+  },
+  {
+    "name": "CameraCollisionSolver",
+    "children": [
+      "CameraCollisionSolverSimple"
+    ]
+  },
+  {
+    "name": "CameraCollisionSolverSimple",
+    "children": []
+  },
+  {
+    "name": "CameraController",
+    "children": []
+  },
+  {
+    "name": "CameraSystem",
+    "children": []
+  },
+  {
+    "name": "ServerBanEntryCatalogue",
+    "children": []
+  },
+  {
+    "name": "ServerBanEntryCatalogueFilter",
+    "children": []
+  },
+  {
+    "name": "ServerBanManifest",
+    "children": []
+  },
+  {
+    "name": "UserSessionData",
+    "children": []
+  },
+  {
+    "name": "NewMlodBakerPlugin",
+    "children": []
+  },
+  {
+    "name": "MlodBakeJob",
+    "children": []
+  },
+  {
+    "name": "MLODBakeSettingsDialog",
+    "children": []
+  },
+  {
+    "name": "ExportSurfaceMasks",
+    "children": []
+  },
+  {
+    "name": "GetAnimationExporProfileChannelsInfo",
+    "children": []
+  },
+  {
+    "name": "GetAnimationExportProfileInfosInProject",
+    "children": []
+  },
+  {
+    "name": "GetMaterialsByClass",
+    "children": []
+  },
+  {
+    "name": "GetResourceValidity",
+    "children": []
+  },
+  {
+    "name": "GetSelectedEntities",
+    "children": []
+  },
+  {
+    "name": "GetSurfaceMaterials",
+    "children": []
+  },
+  {
+    "name": "GetTerrainInfo",
+    "children": []
+  },
+  {
+    "name": "GetTileHeightmap",
+    "children": []
+  },
+  {
+    "name": "DateTimeView",
+    "children": []
+  },
+  {
+    "name": "Duration",
+    "children": []
+  },
+  {
+    "name": "Timestamp",
+    "children": []
+  },
+  {
+    "name": "ResourceUtils",
+    "children": []
+  },
+  {
+    "name": "ServerBanManagerApi",
+    "children": []
+  },
+  {
+    "name": "ServerPlayerGameDataBase",
+    "children": []
+  },
+  {
+    "name": "ServerPlayerInfo",
+    "children": []
+  },
+  {
+    "name": "UserBanManagerApi",
+    "children": []
+  },
+  {
+    "name": "UserSessionApi",
+    "children": []
+  },
+  {
+    "name": "DlcManager",
+    "children": []
+  },
+  {
+    "name": "SCR_MagazineComponent",
+    "children": []
+  },
+  {
+    "name": "SCR_NV2DSightsComponent",
+    "children": []
+  },
+  {
+    "name": "VehicleWheelEffectComponent",
+    "children": [
+      "SCR_VehicleDustPerWheel"
+    ]
+  },
+  {
+    "name": "SCR_MagazineComponentClass",
+    "children": []
+  },
+  {
+    "name": "SCR_NV2DSightsComponentClass",
+    "children": []
+  },
+  {
+    "name": "VehicleWheelEffectComponentClass",
+    "children": [
+      "SCR_VehicleDustPerWheelClass"
+    ]
+  },
+  {
+    "name": "MagazineWellSmokeLauncherL8A1Class",
+    "children": []
+  },
+  {
+    "name": "SCR_ConsumableFlaskEffect",
+    "children": []
+  },
+  {
+    "name": "SCR_TextFormatContainerBase",
+    "children": [
+      "SCR_TextFormatContainer< Class T >",
+      "SCR_TextFormatContainerArray< Class T >"
+    ]
+  },
+  {
+    "name": "SCR_TextFormatContainer< Class T >",
+    "children": []
+  },
+  {
+    "name": "SCR_TextFormatContainerArray< Class T >",
+    "children": []
+  },
+  {
+    "name": "SCR_DLCMenuUI",
+    "children": []
+  },
+  {
+    "name": "SCR_AILoiterAnimation_Base",
+    "children": [
+      "SCR_AIAnimation_Recovery"
+    ]
+  },
+  {
+    "name": "SCR_AIAnimation_Recovery",
+    "children": [
+      "SCR_AIAnimation_Recovery_Pull",
+      "SCR_AIAnimation_Recovery_Push"
+    ]
+  },
+  {
+    "name": "SCR_AIAnimation_Recovery_Pull",
+    "children": []
+  },
+  {
+    "name": "SCR_AIAnimation_Recovery_Push",
+    "children": []
+  },
+  {
+    "name": "SCR_AIGoalReaction_UnflipVehicle",
+    "children": []
+  },
+  {
+    "name": "SCR_AmmoList",
+    "children": []
+  },
+  {
+    "name": "SCR_ResourceContainerSellAmountData",
+    "children": []
+  },
+  {
+    "name": "SCR_CanUseCanteenCondition",
+    "children": []
+  },
+  {
+    "name": "SCR_EntityCatalogAmbientVehicleData",
+    "children": []
+  },
+  {
+    "name": "SCR_PlatformSpecificConfigurableDialogUiButtonPreset",
+    "children": []
+  },
+  {
+    "name": "SCR_AdvancedKeybindingPresetDialog",
+    "children": []
+  },
+  {
+    "name": "SCR_DLCHelperTools",
+    "children": []
+  },
+  {
+    "name": "SCR_FieldManualPiece_MagazineRepackingImage",
+    "children": []
+  },
+  {
+    "name": "SCR_FieldManualPiece_MagazineRepackingText",
+    "children": []
+  },
+  {
+    "name": "SCR_InputFilterConfiguration",
+    "children": []
+  },
+  {
+    "name": "SCR_InputHelper",
+    "children": []
+  },
+  {
+    "name": "SCR_JoystickAxisBindig",
+    "children": []
+  },
+  {
+    "name": "SCR_MagRepackingData",
+    "children": []
+  },
+  {
+    "name": "SCR_WaterInventoryItemHintUIInfo",
+    "children": []
+  },
+  {
+    "name": "SCR_AIUnflipVehicleActivity",
+    "children": []
+  },
+  {
+    "name": "SCR_AIUnflipVehicle",
+    "children": []
+  },
+  {
+    "name": "SCR_AIMessage_UnflipVehicle",
+    "children": []
+  },
+  {
+    "name": "MagazineWellSmokeLauncherL8A1",
+    "children": []
+  },
+  {
+    "name": "SCR_ScenarioFrameworkAssignItemToQuickSlot",
+    "children": []
+  },
+  {
+    "name": "SCR_FlaskStaminaRecoveryDamageEffect",
+    "children": []
+  },
+  {
+    "name": "SCR_HealingDamageEffect",
+    "children": []
+  },
+  {
+    "name": "SCR_FlaskStaminaRegenBoostDamageEffect",
+    "children": []
+  },
+  {
+    "name": "SCR_AIDecoTestIsVehicleFlipped",
+    "children": []
+  },
+  {
+    "name": "SCR_ChangeDataPageAction",
+    "children": [
+      "SCR_ChangeBallisticShellTypeAction"
+    ]
+  },
+  {
+    "name": "SCR_CutFoliageAction",
+    "children": []
+  },
+  {
+    "name": "SCR_VehicleWeaponROFSwitchAction",
+    "children": []
+  },
+  {
+    "name": "GamepadEffectCollection",
+    "children": []
+  },
+  {
+    "name": "JoystickCommonEffect",
+    "children": [
+      "JoystickConditionEffect",
+      "JoystickForceEffect",
+      "JoystickPeriodicEffect"
+    ]
+  },
+  {
+    "name": "JoystickConditionEffect",
+    "children": []
+  },
+  {
+    "name": "JoystickForceEffect",
+    "children": []
+  },
+  {
+    "name": "JoystickPeriodicEffect",
+    "children": []
+  },
+  {
+    "name": "SCR_AIGetUnflipActivityParameters",
+    "children": []
+  },
+  {
+    "name": "SCR_AIUnflipVehicleBehaviorParameters",
+    "children": []
+  },
+  {
+    "name": "SCR_AIFindFlippedVehicle",
+    "children": []
+  },
+  {
+    "name": "SCR_AIGetRandomCircumferencePosition",
+    "children": []
+  },
+  {
+    "name": "SCR_AIGetUnflipPosition",
+    "children": []
+  },
+  {
+    "name": "SCR_AISendGoalMessage_UnflipVehicle",
+    "children": []
+  },
+  {
+    "name": "SCR_AIUnflipVehicleTask",
+    "children": []
+  },
+  {
+    "name": "SCR_AIVectorTransform",
+    "children": []
+  },
+  {
+    "name": "WheelSlotInfo",
+    "children": [
+      "SCR_WheelSlotInfo"
+    ]
+  },
+  {
+    "name": "ParticleContactComponent",
+    "children": [
+      "SCR_ParticleContactComponent"
+    ]
+  },
+  {
+    "name": "SCR_FoliageDestructionComponent",
+    "children": []
+  },
+  {
+    "name": "SCR_WaterContainerComponent",
+    "children": []
+  },
+  {
+    "name": "SCR_MagazineGadgetComponent",
+    "children": []
+  },
+  {
+    "name": "ParticleContactComponentClass",
+    "children": [
+      "SCR_ParticleContactComponentClass"
+    ]
+  },
+  {
+    "name": "SCR_FoliageDestructionComponentClass",
+    "children": []
+  },
+  {
+    "name": "SCR_WaterContainerComponentClass",
+    "children": []
+  },
+  {
+    "name": "SCR_MagazineGadgetComponentClass",
+    "children": []
+  },
+  {
+    "name": "SCR_DLCOwnershipDialog",
+    "children": []
+  },
+  {
+    "name": "SCR_InventoryMagazineSlotUI",
+    "children": []
+  },
+  {
+    "name": "SCR_ButtonDLCStoreLinkComponent",
+    "children": []
+  },
+  {
+    "name": "SCR_JoystickBindingRowComponent",
+    "children": []
+  },
+  {
+    "name": "SCR_MapUITransportUnit",
+    "children": []
+  },
+  {
+    "name": "SCR_JoystickBindSettingsSubMenu",
+    "children": []
+  },
+  {
+    "name": "SCR_AxisCurveGraphDescriptionComponent",
+    "children": []
+  },
+  {
+    "name": "SCR_DLCOwnershipStickyNotificationUIComponent",
+    "children": []
+  },
+  {
+    "name": "RadioSpatialSystem",
+    "children": []
+  },
+  {
+    "name": "SCR_DLCOwnershipSystem",
+    "children": []
+  },
+  {
+    "name": "SCR_FoliageDestructionSystem",
+    "children": []
+  },
+  {
+    "name": "SCR_MagazineRepackingSystem",
+    "children": []
+  },
+  {
+    "name": "VehicleDustSystem",
     "children": []
   }
 ]

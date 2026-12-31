@@ -50,13 +50,13 @@ rebuildEntity: Rebuild around an entity in memory (confirm)
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/wb_navmesh.<action>`. A row that links several actions is counted under each (12 links in all).
+Ledger rows whose `mcp` links name `mcp:action/wb_navmesh.<action>`. A row that links several actions is counted under each (13 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
 | `load` | 2 | T5 2 | `mcp:action/wb_navmesh.load`, `mcp:handler-action/EMCP_WB_Navmesh.load` |
 | `reachable` | 2 | T5 2 | `mcp:action/wb_navmesh.reachable`, `mcp:handler-action/EMCP_WB_Navmesh.reachable` |
 | `rebuild` | 2 | T3 2 | `mcp:action/wb_navmesh.rebuild`, `mcp:handler-action/EMCP_WB_Navmesh.rebuild` |
-| `rebuildEntity` | 2 | T3 2 | `mcp:action/wb_navmesh.rebuildEntity`, `mcp:handler-action/EMCP_WB_Navmesh.rebuildEntity` |
+| `rebuildEntity` | 3 | T3 3 | `api:WorldEditorAPI.FindEntityByID/1`, `mcp:action/wb_navmesh.rebuildEntity`, `mcp:handler-action/EMCP_WB_Navmesh.rebuildEntity` |
 | `status` | 2 | T5 2 | `mcp:action/wb_navmesh.status`, `mcp:handler-action/EMCP_WB_Navmesh.status` |
 | `tile` | 2 | T5 2 | `mcp:action/wb_navmesh.tile`, `mcp:handler-action/EMCP_WB_Navmesh.tile` |

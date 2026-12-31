@@ -2,6 +2,7 @@ import { ERROR_CODES } from "../../src/manifest/vocabulary.js";
 import { describe, expect, it, vi } from "vitest";
 import { WorkbenchError } from "../../src/workbench/client.js";
 import { checkedDescription } from "../../src/manifest/generate.js";
+import { API_ERROR_NEXT, PROTOCOL_ERROR_NEXT, TIMEOUT_NEXT } from "../../src/tools/wb-module.js";
 import {
   FOCUS_WARNING,
   NEVER_CALLED,
@@ -100,6 +101,7 @@ describe("catalog from the ledger", () => {
       ...ALLOW,
       { module: "ScriptEditor", className: "SCR_CopyClassAndMethodPlugin" },
       { module: "ScriptEditor", className: "SCR_DebugLinePlugin" },
+      { module: "ResourceManager", className: "NewMlodBakerPlugin" },
     ]);
     expect(allowListOf({})).toEqual([]);
   });
@@ -490,6 +492,14 @@ describe("run", () => {
     expect(!c.ok && c.message).toBe(NEVER_CALLED);
     expect(d.call).not.toHaveBeenCalled();
   });
+  // Delta audit (handlers): the Dialogue Editor is reached through wb_module open and info only (U8).
+  it("refuses DialogueEditor with the U8 reason before anything is sent", async () => {
+    const d = deps();
+    const r = await runPlugin({ action: "run", moduleName: "DialogueEditor", className: "X" }, d);
+    expect(!r.ok && r.code).toBe("MODULE_NOT_SUPPORTED");
+    expect(!r.ok && r.message).toContain("(U8)");
+    expect(d.call).not.toHaveBeenCalled();
+  });
   it("maps PRECONDITION_UNMET, GATED, NOT_IN_PROJECT and MODULE_NOT_OPEN from the handler", async () => {
     for (const code of [
       "PRECONDITION_UNMET",
@@ -523,6 +533,16 @@ describe("run", () => {
     const m = await runPlugin(snapReq("run"), deps(vi.fn().mockResolvedValue({})));
     expect(!m.ok && m.code).toBe("HANDLER_ERROR");
   });
+  it("maps client errors through codeOfClientError: TIMEOUT is BUSY, API_ERROR HANDLER_ERROR", async () => {
+    const run = (e: unknown) =>
+      runPlugin(snapReq("describe"), deps(vi.fn().mockRejectedValue(e)));
+    const busy = await run(wbErr("TIMEOUT"));
+    expect(!busy.ok && [busy.code, busy.next]).toEqual(["BUSY", TIMEOUT_NEXT]);
+    const api = await run(wbErr("API_ERROR"));
+    expect(!api.ok && [api.code, api.next]).toEqual(["HANDLER_ERROR", API_ERROR_NEXT]);
+    const proto = await run(wbErr("PROTOCOL_ERROR"));
+    expect(!proto.ok && [proto.code, proto.next]).toEqual(["UNREACHABLE", PROTOCOL_ERROR_NEXT]);
+  });
   it("maps client errors: MODAL_OPEN, WEDGED, LOST (never retried) and anything else UNREACHABLE", async () => {
     const run = (e: unknown) =>
       runPlugin(snapReq("run", { confirm: true }), deps(vi.fn().mockRejectedValue(e)));
@@ -534,7 +554,7 @@ describe("run", () => {
     expect(!lost.ok && lost.code).toBe("LOST");
     expect(!lost.ok && lost.next).toContain("never retried");
     expect((await run(wbErr("TIMEOUT"))) as { code: string }).toMatchObject({
-      code: "UNREACHABLE",
+      code: "BUSY",
     });
     expect((await run(new Error("boom"))) as { code: string }).toMatchObject({
       code: "UNREACHABLE",

@@ -24,8 +24,9 @@
  * for its refusal: wb_anim check and a txaEdit confirm (TS ANIM_GATES), wb_anim_debug set, command
  * and btBreakpoint (TS ANIM_DEBUG_GATES), wb_module save on the three editors (Enforce, sent as a dry
  * run), wb_container on open:AnimEditor/BehaviorEditor/ProcAnimEditor (Enforce; reads only). The
- * txa* actions need the owner's .apr profile (OI-W4-1): with none in a loaded addon their steps are
- * recorded NOT-RUN `blocked:OI-W4-1`.
+ * txa* actions need an .apr profile (OI-W4-1): `plant` copies one Bohemia profile out of the Tools'
+ * Blender data zip into _throwaway/W4/txa/ (DEC-113, APR); with none found in a loaded addon their
+ * steps are recorded NOT-RUN `blocked:OI-W4-1`.
  *
  * Blocks (one launch; each block is ordered read-only, reversible, mutating for the queue):
  *   W4.0 setup     the test-bed gate (EMCP_WB_Info names EMCP2_sandbox, build stamp, the plant), the
@@ -76,6 +77,7 @@
  */
 
 import { createHash } from "node:crypto";
+import AdmZip from "adm-zip";
 import {
   existsSync,
   mkdirSync,
@@ -113,6 +115,9 @@ import { registerAnimationFindUnusedClips } from "../../src/tools/animation-find
 import { registerWeaponPoseLint } from "../../src/tools/weapon-pose-lint.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { UPDATE_BASELINE_FLAG, applyBaselineGuard } from "./baseline.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
@@ -159,6 +164,18 @@ export const GATE_STEP = "w4-00-gate";
  * them is still a verdict at once.
  */
 export const WATCH_OPTIONS: VerdictOptions = { popups: false, busyGraceMs: BUSY_GRACE_MS };
+
+/**
+ * The window watch of one step (cold run 3 fix, DEC-122; the per-step form of W3's watchOptions). A
+ * hand step admits the Qt menu popup pair (isPopupPairWindow: an unowned, enabled
+ * Qt683QWindowPopupDropShadowSaveBits window and its untitled SysShadow), because the hand opens
+ * the File menu to press Save: cold run 3 stopped w4-90 on exactly that pair, and w4-95 never ran.
+ * Every other step keeps WATCH_OPTIONS: a popup no step opens is still a stop. A dialog or a
+ * disabled window stays a handoff on every step (isPopupPairWindow excludes them).
+ */
+export function watchOptions(s: { hand?: boolean }): VerdictOptions {
+  return s.hand ? { ...WATCH_OPTIONS, popups: true } : WATCH_OPTIONS;
+}
 export const SCRIPT_PATH = "tests/live/w4.live.ts";
 export const RUNBOOK = "docs/v2/sessions/queues/W4.md";
 export const QUEUE_REL = "docs/v2/sessions/queues/W4-queue.json";
@@ -212,6 +229,16 @@ export const OFF_PAP = `${OFF_DIR}/W4_off.pap`;
 /** The .txa txaExport writes (W4.1, only with the owner's profile). */
 export const TXA_DIR = `${W4_ROOT}/txa`;
 export const TXA = `${TXA_DIR}/W4_probe.txa`;
+/**
+ * The export profile `plant` copies in (OI-W4-1; owner ruling DEC-113, FINISH-PLAN A5): no .apr
+ * ships in the game paks, so one Bohemia profile is read out of the Tools' Blender data zip into the
+ * throwaway. It lies under the sandbox addon, which EMCP_WB_Anim.FindProfiles searches
+ * (SearchResources, `.apr`, recursive from `$<addon>:`), and its folder is what LoadProfiles loads.
+ * Whether an unregistered .apr is found there and whether TxaExporter loads it only a live run says.
+ */
+export const APR_ZIP_REL: readonly string[] = ["Blender", "EBT-ArmaReforger-Data.zip"];
+export const APR_ENTRY = "anims/export_profiles/101_FullBodyABS.apr";
+export const APR = `${TXA_DIR}/101_FullBodyABS.apr`;
 /** animation_graph author's output folder. */
 export const CREATED_DIR = `${W4_ROOT}/created`;
 export const WORLDS_DIR = `${W4_ROOT}/worlds`;
@@ -410,6 +437,8 @@ export const NOT_EXERCISED: Readonly<Record<string, string>> = {
   "wb_container.arrayMove": EDITOR_WRITE_REASON,
   "wb_container.setClass": EDITOR_WRITE_REASON,
   "wb_container.save": EDITOR_WRITE_REASON,
+  "wb_anim.aeRead":
+    "the engine read-back of a written .ae belongs to the W11 battery (step w11-30-ae-create, DEC-117), which writes the file it reads",
 };
 
 const GATED_PROBE = (gate: string, sent: string): string =>
@@ -4076,7 +4105,14 @@ export async function runBattery(
           "stopped",
           "the lane recorded no Workbench pid: run the pre-flight first",
         );
-      const w = await watched(deps, pid, s.expectsWindows, abort, () => s.run(ctx), WATCH_OPTIONS);
+      const w = await watched(
+        deps,
+        pid,
+        s.expectsWindows,
+        abort,
+        () => s.run(ctx),
+        watchOptions(s),
+      );
       const out = w.value;
       if (w.added.length)
         out.evidence.windowsAdded = w.added.map((x) => ({
@@ -4250,8 +4286,43 @@ export interface OfflineIo {
   makeDir: (p: string) => void;
   removeTree: (p: string) => void;
   readVanilla: (vpath: string) => Promise<Buffer>;
+  /** The export profile APR_ENTRY out of the Tools' Blender data zip, or why it is not there. */
+  readExportProfile: () => Promise<ExportProfileRead>;
   log: (l: string) => void;
 }
+
+export type ExportProfileRead =
+  | { ok: true; bytes: Buffer; from: string }
+  | { ok: false; reason: string };
+
+/** The Tools' Blender data zip under the configured Tools folder (Config.workbenchPath). */
+export function aprZipPath(workbenchPath: string): string {
+  return join(workbenchPath, ...APR_ZIP_REL);
+}
+
+/** An export profile is a few KB (101_FullBodyABS.apr is 4,227 bytes); refuse to inflate anything near this. */
+export const APR_MAX_BYTES = 1024 * 1024;
+
+/** One entry of a zip (adm-zip), or why it cannot be read: a missing zip or entry is a reason, never a throw. */
+export function readZipEntry(zipPath: string, entry: string): ExportProfileRead {
+  if (!existsSync(zipPath)) return { ok: false, reason: `no zip at ${zipPath}` };
+  try {
+    const e = new AdmZip(zipPath).getEntry(entry);
+    if (!e || e.isDirectory) return { ok: false, reason: `${zipPath} holds no entry ${entry}` };
+    if (e.header.size > APR_MAX_BYTES)
+      return { ok: false, reason: `${zipPath}!${entry} is ${e.header.size} bytes, over ${APR_MAX_BYTES}` };
+    const bytes = e.getData();
+    if (!bytes.length) return { ok: false, reason: `${zipPath}!${entry} read empty` };
+    return { ok: true, bytes, from: `${zipPath}!${entry}` };
+  } catch (err) {
+    return { ok: false, reason: `${zipPath} could not be read: ${(err as Error).message}` };
+  }
+}
+
+/** What the plant record says of the profile; a missing one leaves w4-20..w4-24 blocked, never a FAIL. */
+export type AprPlant =
+  | { entry: string; rel: string; status: "planted"; sha256: string; bytes: number }
+  | { entry: string; rel: string; status: "missing"; reason: string; effect: string };
 
 /** What `plant` writes: project-relative path to its source. */
 export function plantSources(): Array<{ rel: string; from: string }> {
@@ -4273,6 +4344,9 @@ export async function runPlant(
 ): Promise<number> {
   for (const s of plantSources()) io.log(`plant: ${s.from} -> <sandbox>/${s.rel}`);
   for (const d of PLANT_DIRS) io.log(`plant: folder <sandbox>/${d}/`);
+  io.log(
+    `plant: <Tools>/${APR_ZIP_REL.join("/")}!${APR_ENTRY} -> <sandbox>/${APR} (OI-W4-1, DEC-113; when the zip or entry is missing w4-20..w4-24 stay ${BLOCKED_OI_W4_1})`,
+  );
   if (!really) {
     io.log("dry run: nothing written (add --really with --id; no Workbench may run)");
     return EXIT.done;
@@ -4289,10 +4363,33 @@ export async function runPlant(
   const throwawayExistedBefore = io.exists(abs(sandboxDir, THROWAWAY));
   const bytes: Record<string, Buffer> = {};
   for (const s of plantSources()) bytes[s.rel] = await io.readVanilla(s.from.slice("paks:".length));
+  const profile = await io.readExportProfile();
+  let apr: AprPlant;
+  if (profile.ok) {
+    bytes[APR] = profile.bytes;
+    apr = {
+      entry: APR_ENTRY,
+      rel: APR,
+      status: "planted",
+      sha256: sha256(profile.bytes),
+      bytes: profile.bytes.length,
+    };
+  } else {
+    apr = {
+      entry: APR_ENTRY,
+      rel: APR,
+      status: "missing",
+      reason: profile.reason,
+      effect: `w4-20..w4-24 stay NOT-RUN ${BLOCKED_OI_W4_1} (not a FAIL)`,
+    };
+    io.log(`plant: export profile not planted: ${profile.reason}; ${apr.effect}`);
+  }
+  // `files` holds every planted file, the profile too: rollback lists them in its count.
   const record = {
     files: Object.fromEntries(Object.entries(bytes).map(([k, b]) => [k, sha256(b)])),
     dirs: [...PLANT_DIRS],
     throwawayExistedBefore,
+    apr,
   };
   io.writeBytes(join(sittingDir, PLANT_FILE), Buffer.from(JSON.stringify(record, null, 2) + "\n"));
   for (const [rel, b] of Object.entries(bytes)) {
@@ -4337,15 +4434,27 @@ export function runRollback(
     join(sittingDir, "throwaway-w4-listing.json"),
     Buffer.from(JSON.stringify(listing, null, 2) + "\n"),
   );
-  io.removeTree(dir);
-  let plant: { throwawayExistedBefore?: boolean } | null = null;
+  let plant: { throwawayExistedBefore?: boolean; files?: Record<string, string> } | null = null;
   try {
     plant = JSON.parse(io.readBytes(join(sittingDir, PLANT_FILE)).toString("utf-8")) as {
       throwawayExistedBefore?: boolean;
+      files?: Record<string, string>;
     };
   } catch {
     plant = null;
   }
+  // The planted files (the export profile among them) are counted in the listing before removal.
+  const planted = Object.keys(plant?.files ?? {});
+  if (planted.length) {
+    const listed = new Set(listing.map((f) => `${W4_ROOT}/${f.rel}`));
+    const gone = planted.filter((rel) => !listed.has(rel));
+    io.log(
+      `rollback: ${planted.length - gone.length} of ${planted.length} planted file(s) listed${gone.length ? ` (not on disk: ${gone.join(", ")})` : ""}`,
+    );
+  } else {
+    io.log(`rollback: no planted files in ${PLANT_FILE} in this sitting folder; planted files not counted`);
+  }
+  io.removeTree(dir);
   const top = abs(sandboxDir, THROWAWAY);
   if (plant?.throwawayExistedBefore === false && io.exists(top) && io.listDir(top).length === 0)
     io.removeTree(top);
@@ -4574,6 +4683,7 @@ function realOfflineIo(): OfflineIo {
       if (!vfs) throw new Error("the game paks could not be opened (ENFUSION_GAME_PATH)");
       return vfs.readFile(vpath);
     },
+    readExportProfile: async () => readZipEntry(aprZipPath(loadConfig().workbenchPath), APR_ENTRY),
     log: (l) => console.log(l),
   };
 }
@@ -4741,8 +4851,10 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
   }
   const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
   // An evidence record without a build cannot be tied to the Tools build that answered (A277).
-  if (evidenceDir && !o.build) {
-    say("--really writes evidence and needs --build <the Tools build pre-flight step 2 read>");
+  // The build must also be the census build wb_gui drives on (DEC-119 item 5).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
     return EXIT.usage;
   }
   mkdirSync(runDir, { recursive: true });
@@ -4763,7 +4875,7 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       sandboxDir: resolve(o.sandbox),
       evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
       skipHand: args.flags.has("skip-hand"),
     });
     for (const l of resultTable(r.records)) say(l);

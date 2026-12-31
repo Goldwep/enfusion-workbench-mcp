@@ -107,14 +107,15 @@ describe("registry writes are refused (criterion 8 / plan 5.3 post-flight step 3
     ).toEqual(["import", "add", "delete"]);
   });
 
-  it("every reg call in src/, scripts/ and tests/live/ is an export (no write path exists)", () => {
+  it("every reg call in src/, scripts/ and tests/live/ is a read: export or query (no write path exists)", () => {
     const roots = ["src", "scripts", join("tests", "live")].map((r) => join(REPO_ROOT, r));
     const sites = roots
       .flatMap(tsFiles)
       .flatMap((p) => regVerbs(readFileSync(p, "utf-8")).map((v) => [relative(REPO_ROOT, p), v]));
-    // The three known read sites: wb_settings' export, pre-flight step 5, post-flight step 3.
+    // The known read sites: wb_settings' export, pre-flight step 5, post-flight step 3, and the
+    // Documents-folder lookup in src/config.ts (reg query, which cannot write).
     expect(sites.length).toBeGreaterThanOrEqual(3);
-    expect(sites.filter(([, v]) => v !== "export")).toEqual([]);
+    expect(sites.filter(([, v]) => v !== "export" && v !== "query")).toEqual([]);
   });
 
   it("pre-flight exports only a per-user key: HKLM, a bare hive and a quoted key are refused", () => {

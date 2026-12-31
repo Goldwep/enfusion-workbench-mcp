@@ -68,7 +68,7 @@ export function validateServerConfig(raw: unknown): ValidationFinding[] {
       findings.push({
         severity: "warning",
         path: oldField,
-        message: `Deprecated field name (renamed in v0.9.8.73).`,
+        message: "Deprecated field name (renamed in v0.9.8.73).",
         hint: `Rename to '${DEPRECATED_FIELD_MAP[oldField]}'. The server may silently ignore this field.`,
       });
     }

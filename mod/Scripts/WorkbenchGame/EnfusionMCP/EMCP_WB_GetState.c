@@ -6,7 +6,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_GetState"
  */
 
-class EMCP_WB_GetStateRequest : JsonApiStruct
+class EMCP_WB_GetStateRequest : EMCP_WB_TracedRequest
 {
 	void EMCP_WB_GetStateRequest()
 	{
@@ -14,7 +14,7 @@ class EMCP_WB_GetStateRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_GetStateResponse : JsonApiStruct
+class EMCP_WB_GetStateResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;
@@ -85,14 +85,8 @@ class EMCP_WB_GetState : NetApiHandler
 			resp.mode = "no_world";
 			resp.message = "No world is open: " + noWorld;
 
-			// Still get terrain bounds from WorldEditor
-			vector bMin, bMax;
-			if (worldEditor.GetTerrainBounds(bMin, bMax))
-			{
-				resp.boundsMin = bMin[0].ToString() + " " + bMin[1].ToString() + " " + bMin[2].ToString();
-				resp.boundsMax = bMax[0].ToString() + " " + bMax[1].ToString() + " " + bMax[2].ToString();
-			}
-
+			// No terrain read here: with an API but no world (a failed load), GetTerrainBounds crashes
+			// Workbench 1.9.0.42 (crash log of 2026-12-01). No world has no terrain, so the bounds stay empty.
 			return resp;
 		}
 

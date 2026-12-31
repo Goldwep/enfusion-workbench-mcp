@@ -1,5 +1,5 @@
 {
-  "$comment": "Public export filter for scripts/export-public.ts (plan 5.2). A tracked path at the gate tag is exported when it matches an include glob, matches no exclude glob, and carries no tag listed in excludeTags. Globs: ** spans directories, * and ? stay within one path segment. .githooks/** is included on purpose. docs/v2/** (the 2.0 programme record) is excluded since 2.0.0-rc.1 (owner, 2026-11-16). Files tagged executable-derived (E05 label tables, decision D2 default) are excluded until the owner decides otherwise. transforms: name to globs of exported files rewritten on the way out; redact-e05 replaces each E05 source quote and every exe:0x ref in the ledger shards, and the exe:0x offsets in the E04 observation shards' unverified strings, with a length and a hash (D2), keeping row ids, tiers and other sources.",
+  "$comment": "Public export filter for scripts/export-public.ts (plan 5.2). A tracked path at the gate tag is exported when it matches an include glob, matches no exclude glob, and carries no tag listed in excludeTags. Globs: ** spans directories, * and ? stay within one path segment. .githooks/** is included on purpose. docs/v2/** (the 2.0 programme record) is excluded since 2.0.0-rc.1 (owner, 2026-11-16). The 1.x root leftovers (RECIPE_*, RELEASE_NOTES_v0.6.*, TODO.md, UPGRADE_IDEAS.md) carry stale claims and are excluded since FINISH-PLAN R11 (audit A286). Files tagged executable-derived (E05 label tables, E20 parser observations, the exe pointer records of every kind under data/census/pointers/exe-*/ including exe-format, their entry lists, both mechanism rule files (the declared data/census/mechanisms.json and the proposed data/census/pointers/mechanisms.json: M-cli-engine-switch-1 names the parser entry address and rests on exe-cli pointer ids), and the E20 generator with its test; decision D2 default, PROOF-RULES) are excluded until the owner decides otherwise (ruling R5). transforms: name to globs of exported files rewritten on the way out; redact-e05 replaces each E05 or E20 source quote and every exe:0x ref in the ledger shards, and the exe:0x offsets in the E04 observation shards' unverified strings, with a length and a hash (D2), keeping tiers and other sources; for a row whose every source is E05 or E20 the id and names are withheld too (D4 default; W16), and withhold-ids rewrites the references to those rows with the same stand-ins in the state, the census JSON files, the KB pages and the docs. redact-wiki replaces e-mail addresses and Steam ids in the wiki files (W18).",
   "include": ["**"],
   "exclude": [
     "docs/v2/STATE.md",
@@ -8,13 +8,40 @@
     "docs/v2/inbox/**",
     "data/census/evidence/**",
     "data/census/observations/E05*/**",
-    "docs/v2/**"
+    "docs/v2/**",
+    "RECIPE_ARCHITECTURE.txt",
+    "RECIPE_SYSTEM_OVERVIEW.md",
+    "RELEASE_NOTES_v0.6.*.md",
+    "TODO.md",
+    "UPGRADE_IDEAS.md"
   ],
   "tags": {
-    "executable-derived": ["data/census/observations/E05/**", "data/census/observations/E05*/**"]
+    "executable-derived": [
+      "data/census/observations/E05/**",
+      "data/census/observations/E05*/**",
+      "data/census/observations/E20/**",
+      "data/census/pointers/exe-*/**",
+      "data/census/pointers/entries/**",
+      "data/census/pointers/mechanisms.json",
+      "data/census/mechanisms.json",
+      "scripts/census/enumerators/e20-exe-cli-parsers.ts",
+      "tests/census/e20-exe-cli-parsers.test.ts",
+      "scripts/census/enumerators/e05-code-xref.ts",
+      "scripts/census/enumerators/e05-executable-tables.ts",
+      "src/census/exe-tables.ts",
+      "tests/census/e05-code-xref.test.ts",
+      "tests/census/e05-executable-tables.test.ts"
+    ]
   },
   "excludeTags": ["executable-derived"],
   "transforms": {
-    "redact-e05": ["data/census/ledger*.jsonl", "data/census/observations/E04/*.jsonl"]
+    "redact-e05": ["data/census/ledger*.jsonl", "data/census/observations/E04/*.jsonl"],
+    "withhold-ids": [
+      "data/census/state.jsonl",
+      "data/census/*.json",
+      "data/kb/census/**",
+      "docs/**"
+    ],
+    "redact-wiki": ["data/wiki/**"]
   }
 }

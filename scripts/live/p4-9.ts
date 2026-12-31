@@ -76,6 +76,7 @@ import {
   main as p41Main,
   walkerDefs,
   SCRIPT_PATH as P41_SCRIPT,
+  sittingBuild,
 } from "./p4-1.js";
 import { REPO_ROOT, SANDBOX_NAME, defaultPlaceholderContext, toPlaceholders } from "./paths.js";
 import { loadPolicy } from "./policy.js";
@@ -399,6 +400,8 @@ export function entryWorstCaseMs(e: RunEntry): number {
 // ── Composing one invocation ─────────────────────────────────────────────────
 
 export interface ComposeInput {
+  /** Census folder holding current-build.json and ledger.meta.json; the repo's data/census when absent. */
+  censusRoot?: string;
   laneId: string;
   really: boolean;
   sandbox?: string | null;
@@ -443,7 +446,13 @@ export function composeArgs(
     return { refusal: "a walker entry runs in <sitting>/<run folder>: pass --sitting-dir <dir>" };
   const steps = entrySteps(e);
   const argv: string[] = [];
-  if (input.really) argv.push("--really");
+  if (input.really) {
+    // A walker run for real writes evidence, and the runner refuses without the build pre-flight
+    // step 2 read (A277). sittingBuild ties current-build.json to ledger.meta.json.
+    const b = sittingBuild(input.censusRoot ?? join(REPO_ROOT, "data", "census"));
+    if ("refusal" in b) return { refusal: b.refusal };
+    argv.push("--really", "--build", b.build);
+  }
   argv.push(
     ...lane,
     "--sandbox",

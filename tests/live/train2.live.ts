@@ -37,7 +37,7 @@
  *   npx --no tsx tests/live/train2.live.ts [--out <plan.json>] [--outline <file>] [--emit-queue <file>]
  *   npx --no tsx tests/live/train2.live.ts --really --id <lane id> --sandbox <dir> --sitting-dir <dir>
  *       (--from <step> | --only <step>) [--until <step>] [--run-dir <dir in the sitting>]
- *       [--port 5775] [--evidence-dir <dir>] [--build <tag>] [--lease-path p] [--marker-path p]
+ *       --build <tag> [--port 5775] [--evidence-dir <dir>] [--lease-path p] [--marker-path p]
  *   npx --no tsx tests/live/train2.live.ts restore --sandbox <dir> [--id <lane id> --really]
  *   npx --no tsx tests/live/train2.live.ts rollback --sandbox <dir> --sitting-dir <dir> [--id <lane id> --really]
  *
@@ -71,6 +71,9 @@ import { BUILD_STAMP_FILE, WorkbenchClient, bundleDigest } from "../../src/workb
 import { readStamp } from "../../scripts/build-stamp.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
 import {
@@ -958,7 +961,8 @@ export function buildSteps(): StepDef[] {
           ...list("modules"),
           ...list("unreadModules"),
         ]);
-        const missing = MODULE_IDS.filter((m) => !named.has(m));
+        // DialogueEditor is mapped for open (G-3) but not listed by wb_info.
+        const missing = MODULE_IDS.filter((m) => m !== "DialogueEditor" && !named.has(m));
         const count = Number(field(r.response, "handlerCount"));
         const evidence = {
           status: field(r.response, "status") ?? null,
@@ -2698,6 +2702,13 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
     return EXIT.refused;
   }
   const { sittingDir, runDir } = layout;
+  const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
+  // An evidence record without a build cannot be tied to the Tools build that answered (A277).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
+    return EXIT.usage;
+  }
   mkdirSync(runDir, { recursive: true });
   let deps = over.deps;
   if (!deps) {
@@ -2712,9 +2723,9 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       runDir,
       sittingDir,
       sandboxDir: resolve(o.sandbox),
-      evidenceDir: o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR,
+      evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
     });
     for (const rec of r.records) say(`${rec.step}: ${rec.status}`);
     if (r.message)

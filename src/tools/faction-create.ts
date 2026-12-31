@@ -90,7 +90,7 @@ export function validateFactionKey(key: string): void {
   if (!FACTION_KEY_RE.test(key)) {
     throw new Error(
       `Invalid faction_key "${key}": must match /^[A-Z][A-Z0-9_]{1,15}$/ ` +
-        `(uppercase letter first, then 1-15 uppercase letters/digits/underscores)`,
+        "(uppercase letter first, then 1-15 uppercase letters/digits/underscores)",
     );
   }
 }

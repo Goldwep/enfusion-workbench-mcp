@@ -11,11 +11,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadContract, regVKeys } from "../../src/manifest/contract.js";
 import { actionFindings, denyFindings } from "../../scripts/enforce-lint.js";
+import { withoutTraceMarks } from "../handler-source.js";
 
 const DIR = join("mod", "Scripts", "WorkbenchGame", "EnfusionMCP");
 const FILE = join(DIR, "EMCP_WB_Terrain.c");
 const LINT_PATH = FILE.replace(/\\/g, "/");
-const src = readFileSync(FILE, "utf-8");
+const src = withoutTraceMarks(readFileSync(FILE, "utf-8"));
 const contract = loadContract(join("contracts", "EMCP_WB_Terrain.json"));
 
 /** Source with comments removed, so a word in a comment never counts as a call. */

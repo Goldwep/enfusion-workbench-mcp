@@ -47,7 +47,7 @@
  * "CODE: text | next: step" (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Shape.json.
  */
 
-class EMCP_WB_ShapeRequest : JsonApiStruct
+class EMCP_WB_ShapeRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! points, parallel, edit: entity ref of the shape
@@ -142,7 +142,7 @@ class EMCP_WB_ShapeRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ShapeResponse : JsonApiStruct
+class EMCP_WB_ShapeResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -324,7 +324,8 @@ class EMCP_WB_Shape : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		WorldEditorAPI api = EditorApi(resp);

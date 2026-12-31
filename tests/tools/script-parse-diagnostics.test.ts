@@ -16,16 +16,16 @@ import { findModdedChains, formatOverrides } from "../../src/tools/script-overri
 import { findRpcHandlers, formatRpcReport } from "../../src/tools/script-find-rpc-handlers.js";
 import type { ParseIssue } from "../../src/script-parser/diagnostics.js";
 
-const BAD_MEMBER = `class Foo : Base {\n\tint = 5;\n\tint m_ok;\n\t[RPC(RplChannel.Reliable)]\n\tvoid Rpc_Do() {}\n}\n`;
-const MODDED_BAD = `modded class Foo {\n\tint = 5;\n\toverride void Bar() { super.Bar(); }\n}\n`;
-const CLEAN = `class Clean : Foo {\n\tint m_i;\n}\n`;
+const BAD_MEMBER = "class Foo : Base {\n\tint = 5;\n\tint m_ok;\n\t[RPC(RplChannel.Reliable)]\n\tvoid Rpc_Do() {}\n}\n";
+const MODDED_BAD = "modded class Foo {\n\tint = 5;\n\toverride void Bar() { super.Bar(); }\n}\n";
+const CLEAN = "class Clean : Foo {\n\tint m_i;\n}\n";
 
 describe("diagnostics helpers", () => {
   it("isFatalParse only when diagnostics exist and zero classes recovered", () => {
     expect(isFatalParse(parseScript(CLEAN))).toBe(false);
     expect(isFatalParse(parseScript(BAD_MEMBER))).toBe(false);
-    expect(isFatalParse(parseScript(`class { broken`))).toBe(true);
-    expect(isFatalParse(parseScript(``))).toBe(false);
+    expect(isFatalParse(parseScript("class { broken"))).toBe(true);
+    expect(isFatalParse(parseScript(""))).toBe(false);
   });
 
   it("formatParseDiagnostics is empty for a clean AST and capped otherwise", () => {
@@ -53,7 +53,7 @@ describe("script_analyze surfaces parse diagnostics", () => {
     expect(text).toMatch(/Parse diagnostics \(\d+\)/);
   });
   it("prints the section when nothing was recovered", () => {
-    const ast = parseScript(`class { broken`, "Broken.c");
+    const ast = parseScript("class { broken", "Broken.c");
     const text = formatScriptSummary({ filePath: "Broken.c", ast });
     expect(text).toContain("(no class declarations found)");
     expect(text).toMatch(/Parse diagnostics \(\d+\)/);

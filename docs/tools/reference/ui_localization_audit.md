@@ -23,4 +23,4 @@ Ledger rows whose `mcp` links name `mcp:action/ui_localization_audit.<action>`. 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 3 | T2 3 | `file:.gproj`, `file:.layout`, `file:.st` |
+| `run` | 3 | T3 3 | `file:.gproj`, `file:.layout`, `file:.st` |

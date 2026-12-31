@@ -18,7 +18,7 @@ Row: mcp:tool/wb_container. Tier T2/T2.
 | set | mutating | mcp action 'wb_container.set' in none under wb_container |
 | setClass | mutating | mcp action 'wb_container.setClass' in none under wb_container |
 
-## Rows linked to this tool (25)
+## Rows linked to this tool (26)
 
 - api:WBModuleDef.GetContainer/1 (describe read)
 - api:WBModuleDef.GetNumContainers/0 (describe read)
@@ -26,6 +26,7 @@ Row: mcp:tool/wb_container. Tier T2/T2.
 - api:WorldEditorAPI.ChangeObjectClass/3 (setClass drive)
 - api:WorldEditorAPI.ClearVariableValue/3 (clear drive)
 - api:WorldEditorAPI.CreateObjectArrayVariableMember/5 (arrayAdd drive)
+- api:WorldEditorAPI.CreateObjectVariableMember/4 (setClass read)
 - api:WorldEditorAPI.RemoveObjectArrayVariableMember/4 (arrayRemove drive)
 - mcp:action/wb_container.arrayAdd (arrayAdd drive)
 - mcp:action/wb_container.arrayMove (arrayMove drive)

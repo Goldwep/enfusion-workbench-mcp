@@ -12,6 +12,7 @@ import {
   documentationLinkRows,
   enumerate,
   extOf,
+  linkTemplateRows,
   loadRealSources,
   measureScope,
   memoryPak,
@@ -23,6 +24,7 @@ import {
   scanScript,
   scopeFamily,
   splitArgs,
+  stringLiterals,
   stripBlockComments,
   tokenize,
   totalsOf,
@@ -498,6 +500,65 @@ describe("e17 owners of config files", () => {
   });
 });
 
+// ── Link templates in Workbench-side scripts ─────────────────────────────────
+
+const LINK_SCRIPT = [
+  "class SCR_LinkHelper",
+  "{",
+  '\tprotected static const string WEB_PREFIX = "https://enfusionengine.com/api/redirect?to=";',
+  "\t//! Builds a link (enfusion://ScriptEditor) in a comment only",
+  '\tstatic string Open(string p) { return "enfusion://WorldEditor/" + p; } // "enfusion://ResourceManager/x"',
+  '\tstatic string Res(string p) { return string.Format("enfusion://ResourceManager/%1", p); }',
+  '\tstatic string Bad() { return "enfusion://NotAModule/x"; }',
+  "\t/* return \"enfusion://AnimEditor/x\"; */",
+  "}",
+  "",
+].join("\n");
+
+describe("e17 link templates", () => {
+  it("reads string literals and stops at a // comment outside a string", () => {
+    expect(stringLiterals(['a "x" // "y"', 'b "p\\"q" "r"', "c"])).toEqual([
+      { line: 1, text: "x" },
+      { line: 2, text: 'p\\"q' },
+      { line: 2, text: "r" },
+    ]);
+  });
+
+  it("emits one row per module or redirect prefix from code literals, never a comment", () => {
+    const orig = LINK_SCRIPT.split("\n");
+    const rows = linkTemplateRows(
+      "scripts/WorkbenchGame/WorldEditor/SCR_LinkHelper.c",
+      stripBlockComments(LINK_SCRIPT).split("\n"),
+      orig,
+    );
+    expect(rows.map((r) => [r.key.name, r.module, r.ref.split("#")[1], r.confidence])).toEqual([
+      ["https://enfusionengine.com/api/redirect?to=", "none", "L3", "high"],
+      ["enfusion://WorldEditor", "WorldEditor", "L5", "medium"],
+      ["enfusion://ResourceManager", "ResourceManager", "L6", "medium"],
+    ]);
+    for (const r of rows) {
+      const line = orig[Number(r.ref.split("#L")[1]) - 1];
+      expect(line).toContain(r.quote);
+    }
+  });
+
+  it("enumerates them from Workbench scripts only, passing its own gate", () => {
+    const game = memoryPak({
+      ...GAME_FILES,
+      "scripts/WorkbenchGame/WorldEditor/SCR_LinkHelper.c": LINK_SCRIPT,
+      "scripts/Game/Other.c": 'class O { string a = "enfusion://ScriptEditor/x"; }\n',
+    });
+    const r = enumerate({ game, tools: memoryPak(TOOLS_FILES) });
+    expect(r.problems).toEqual([]);
+    const ids = r.observations.map((o) => o.id).filter((i) => i.startsWith("link:enfusion") || i.includes("redirect"));
+    expect(ids).toEqual([
+      "link:enfusion://ResourceManager",
+      "link:enfusion://WorldEditor",
+      "link:https://enfusionengine.com/api/redirect?to=",
+    ]);
+  });
+});
+
 // ── Whole enumeration over a synthetic pak ───────────────────────────────────
 
 describe("e17 enumeration", () => {
@@ -792,11 +853,11 @@ describe.skipIf(!realGameAvailable)("e17 against the real install", () => {
     }
   });
 
-  it("emits 31 rows and passes the gate", () => {
+  it("emits 34 rows and passes the gate", () => {
     expect(result.problems).toEqual([]);
     const kinds: Record<string, number> = {};
     for (const o of result.observations) kinds[o.obs.kind] = (kinds[o.obs.kind] ?? 0) + 1;
-    expect(kinds).toEqual({ "link-format": 17, panel: 1, "plugin-setting": 13 });
+    expect(kinds).toEqual({ "link-format": 20, panel: 1, "plugin-setting": 13 });
     const gamePaths = new Set(sources.game.allFilePaths());
     for (const o of result.observations) {
       const m = /^pak:([^#]+)/.exec(o.obs.ref);
@@ -819,6 +880,6 @@ describe.skipIf(!realGameAvailable)("e17 against the real install", () => {
     expect(observationFileText(result, "1.8.0.13")).toBe(
       observationFileText(enumerate(sources), "1.8.0.13"),
     );
-    expect(rowsOf(observationFileText(result, "1.8.0.13"))).toHaveLength(31);
+    expect(rowsOf(observationFileText(result, "1.8.0.13"))).toHaveLength(34);
   }, 180_000);
 });

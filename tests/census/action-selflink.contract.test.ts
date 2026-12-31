@@ -112,7 +112,6 @@ const ACTIONS: [string, string][] = [
   ["census:mcp:action/wb_cli_run.buildScripts", "verb"],
   ["census:mcp:action/wb_cli_run.forceSaveAll", "verb"],
   ["census:mcp:action/wb_cli_run.navmeshBake", "verb"],
-  ["census:mcp:action/wb_cli_run.navmeshGenerate", "verb"],
   ["census:mcp:action/wb_cli_run.openProject", "verb"],
   ["census:mcp:action/wb_cli_run.packAddon", "verb"],
   ["census:mcp:action/wb_cli_run.plugin", "verb"],

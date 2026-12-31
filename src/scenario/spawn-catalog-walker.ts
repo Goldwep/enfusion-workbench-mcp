@@ -273,7 +273,7 @@ export function buildSpawnCatalog(projectRoot: string): SpawnCatalog {
   if (!hasCanonical && !holdsGproj(projectRoot)) {
     throw new Error(
       `Not a project root: ${projectRoot} has no ${CANONICAL_SUBDIR}/ directory and no .gproj ` +
-        `in it or its direct sub-directories. Point project_path at an addon folder.`,
+        "in it or its direct sub-directories. Point project_path at an addon folder.",
     );
   }
   const scanRoot = hasCanonical ? canonicalDir : projectRoot;

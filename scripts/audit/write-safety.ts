@@ -15,7 +15,9 @@
  *      (a template creator, a verbatim copy, a byte splice).
  *   2. engine accept: per file type the tool writes, one evidence record in data/census/evidence
  *      whose result says PASS for a live step that had Workbench load a file the tool wrote. Each
- *      cited record is opened and its result read here.
+ *      cited record is opened and its result read here. A type the owner ruled proven on another
+ *      basis (`ownerRuling`: `.ae`, DEC-123 A9) counts as present when every record the basis
+ *      cites exists; it is listed apart from the gaps, with the basis.
  *   3. write route and guard, read from the tool's source: whether its writes go through
  *      src/utils/atomic-write.ts (writeFileAtomic, renameOver) or byte-edit's atomicCommit, or a
  *      plain writeFileSync; and which path guard it calls.
@@ -60,6 +62,24 @@ export interface Accept {
   /** Evidence id (data/census/evidence/<id>.json); absent when there is no proof. */
   evidence?: string;
   note?: string;
+  /**
+   * An owner ruling that the proof is present on a stated basis other than one PASS record. The
+   * proof counts as present when every cited evidence record exists; they need not be PASS records
+   * (one may record why the direct proof cannot be had). A cited id that is absent, or a cited test
+   * that is not there, fails the run.
+   */
+  ownerRuling?: OwnerRuling;
+}
+
+export interface OwnerRuling {
+  /** The DECISIONS.md entry recording the ruling, with its item (e.g. "DEC-123 (A9)"). */
+  ruling: string;
+  /** Evidence ids (data/census/evidence/<id>.json) the basis rests on. */
+  evidence: string[];
+  /** The basis, as the ruling states it. */
+  basis: string;
+  /** Tests the basis cites (checked as round-trip cites are: a cite that is not there fails the run). */
+  tests?: TestCite[];
 }
 
 export interface Row {
@@ -103,7 +123,7 @@ const CREATOR_CLASS: Record<string, Row["writeClass"]> = {
   prefab: CREATES_ONLY,
   layout_create: CREATES_ONLY,
   config_create: CREATES_ONLY,
-  scenario_create: {
+  scenario_create_conflict: {
     kind: "creates-only",
     note: "refuses when any of its files exists, then writes each with flag wx (a file that appears in between is never replaced)",
   },
@@ -277,6 +297,19 @@ export const ROWS: Row[] = [
       {
         type: ".ae",
         note: "w11-30 NOT-JUDGED in every run to run 8 (EV-W11-207): describe refuses ours and the vanilla .ae controls too; no read-only handler loads an event table",
+        // Ruling: DEC-123 (A9). DEC-120 item 4 only records the script-API finding that sent the clause to the owner.
+        ownerRuling: {
+          ruling: "DEC-123 (A9)",
+          evidence: ["EV-F4-L2-037", "EV-W11-433"],
+          basis:
+            "the engine loads no .ae through the script API, vanilla or ours (EV-F4-L2-037; finding recorded in DEC-120 item 4); the .aw workspace animation_workspace create writes beside its .ae is ACCEPTED in Workbench (EV-W11-433); the created .ae is byte-identical to the vanilla table W11 plants as its control, ak_type.ae (tests/corpus/animation-workspace-ae.corpus.test.ts, run where the paks are installed); by ruling DEC-123 (A9) the owner accepts these as the .ae engine-accept proof",
+          tests: [
+            T(
+              "tests/corpus/animation-workspace-ae.corpus.test.ts",
+              "the created .ae is byte-identical to the vanilla ak_type.ae",
+            ),
+          ],
+        },
       },
     ],
   },
@@ -568,13 +601,26 @@ export const ROWS: Row[] = [
   {
     tool: "refactor_replace_guid",
     actions: "commit",
-    sources: ["src/tools/refactor-replace-guid.ts", "src/refactor/byte-edit.ts"],
+    sources: ["src/tools/refactor-replace-guid.ts", "src/refactor/cst-splice.ts", "src/refactor/byte-edit.ts"],
     kind: "splice",
-    parser: "none: byte splice of the GUID spans",
+    parser: "CST tokenizer (src/refactor/cst-splice.ts: GUID spans spliced outside comment tokens)",
     roundTrip: {
-      status: "n/a",
-      tests: [T("tests/refactor/byte-edit.test.ts", "finds a string literal")],
-      note: "bytes outside the spans are kept by construction (byte-edit)",
+      status: "present",
+      tests: [
+        T(
+          "tests/audit/roundtrip/refactor-splice.roundtrip.test.ts",
+          "replace then replace back gives the file byte for byte",
+        ),
+        T(
+          "tests/audit/roundtrip/refactor-splice.roundtrip.test.ts",
+          "replace_guid: replacing back gives every file byte for byte",
+        ),
+        T(
+          "tests/audit/roundtrip/refactor-splice.roundtrip.test.ts",
+          "rewrites the GUID in strings and scripts, never in a comment",
+        ),
+      ],
+      note: "the splice keeps every byte outside a match and every comment token: fixtures with CRLF, BOM, tabs, comments and unknown keys always; every vanilla .et/.conf and a seeded .c sample when the paks are installed (round trip and comment tokens). Comments are lexed only in the allowlisted formats (cst-splice.ts lexesComments: the index's Enfusion text and reference-sweep tables, plus the formats in cst-splice.ts CST_EDITED_EXTENSIONS, which other tools edit through the CST; a .physmat and a .meta comment fixture pin it); every other or extensionless file (.xml .json .txt, README ...) is spliced over the whole text, as before R9",
     },
     accept: [
       {
@@ -590,10 +636,6 @@ export const ROWS: Row[] = [
     ],
     guardNote:
       "files come from the project index roots; core files are refused, workshop files need include_workshop",
-    writeClass: {
-      kind: "splice",
-      note: "the GUID spans are found by a 16-hex regex over any indexed text file, .c scripts among them, which the CST does not parse; bytes outside the spans are kept. A CST span search would cover the resource formats only and would stop rewriting a GUID in a comment: a behaviour change, design note in the audit md",
-    },
   },
   {
     tool: "refactor_rename_project_id",
@@ -648,19 +690,28 @@ export const ROWS: Row[] = [
   {
     tool: "refactor_move_resource_path",
     actions: "commit",
-    sources: ["src/tools/refactor-move-resource-path.ts", "src/refactor/byte-edit.ts"],
+    sources: ["src/tools/refactor-move-resource-path.ts", "src/refactor/cst-splice.ts", "src/refactor/byte-edit.ts"],
     kind: "splice",
-    parser: "none: byte splice of references, file rename, .meta rewrite",
+    parser: "CST tokenizer (references spliced outside comment tokens) and CST (the .meta Name token), file rename",
     roundTrip: {
-      status: "n/a",
-      tests: [],
-      note: "byte splice; the moved .meta is rewritten through writeFileAtomic",
+      status: "present",
+      tests: [
+        T(
+          "tests/audit/roundtrip/refactor-splice.roundtrip.test.ts",
+          "move then move back gives the file byte for byte",
+        ),
+        T(
+          "tests/audit/roundtrip/refactor-splice.roundtrip.test.ts",
+          "rewrites only the path of the sidecar's Name line, and back",
+        ),
+        T(
+          "tests/audit/roundtrip/refactor-splice.roundtrip.test.ts",
+          "rewrites the reference in strings and scripts, never in a comment",
+        ),
+      ],
+      note: "the splice keeps every byte outside a reference and every comment token: fixtures always (the .meta Name line among them, found through the CST, a Name in a comment skipped), every vanilla .et/.conf and a seeded .c sample when the paks are installed; comments are lexed only in the formats cst-splice.ts lexesComments allows (see refactor_replace_guid), every other file is spliced over the whole text; the moved .meta is written through writeFileAtomic. Known pre-existing gap: buildRefPattern has no trailing boundary, so moving Base.et also rewrites Base.etx (it.todo in the test)",
     },
     accept: [{ type: "moved resource and its .meta", evidence: "EV-W11-053" }],
-    writeClass: {
-      kind: "splice",
-      note: "the reference spans are found by regex over any indexed text file (.c among them), as replace_guid; the moved .meta is rewritten whole through writeFileAtomic; design note in the audit md",
-    },
   },
   {
     tool: "script_format",
@@ -734,7 +785,7 @@ export const ROWS: Row[] = [
         "w11-63 run 8: FactionKey read back once the creator wrote the engine's names (runs 3 to 7 PARTIAL: m_sFactionKey is not an SCR_Faction variable)",
       ],
       [
-        "scenario_create",
+        "scenario_create_conflict",
         "src/tools/scenario-create.ts",
         ".ent .layer .conf",
         "EV-W11-054",
@@ -948,7 +999,10 @@ export interface RowResult {
   /** The round trip as checked: a cited test that is not there makes it missing. */
   roundTrip: RoundTripStatus;
   missingTests: TestCite[];
-  accept: Array<Accept & { check?: EvidenceCheck }>;
+  /** `check`: the cited PASS record; `rulingChecks`: the records an owner ruling's basis cites. */
+  accept: Array<
+    Accept & { check?: EvidenceCheck; rulingChecks?: EvidenceCheck[]; rulingMissingTests?: TestCite[] }
+  >;
   route: Route;
   guards: string[];
 }
@@ -963,6 +1017,11 @@ export interface Audit {
   evidenceFailures: string[];
   /** File types with no engine-accept proof on record, as "tool: type". */
   acceptGaps: string[];
+  /**
+   * File types whose engine-accept proof is present by an owner ruling on a stated basis, not by
+   * one PASS record, as "tool: type (ruling, evidence: basis)". They are not gaps.
+   */
+  acceptByRuling: string[];
   /** Rows whose writes are not all atomic. */
   routeGaps: string[];
   /** Rows with no path guard in their sources and no guard note. */
@@ -1011,7 +1070,15 @@ export function runAudit(root = REPO_ROOT): Audit {
       roundTrip,
       missingTests,
       accept: row.accept.map((a) =>
-        a.evidence ? { ...a, check: checkEvidence(a.evidence, root) } : a,
+        a.evidence
+          ? { ...a, check: checkEvidence(a.evidence, root) }
+          : a.ownerRuling
+            ? {
+                ...a,
+                rulingChecks: a.ownerRuling.evidence.map((id) => checkEvidence(id, root)),
+                rulingMissingTests: (a.ownerRuling.tests ?? []).filter((t) => !checkTest(t, root)),
+              }
+            : a,
       ),
       route: routeOf(scans[0]),
       guards: [...new Set(scans.flatMap((s) => s.guards))],
@@ -1031,12 +1098,42 @@ export function runAudit(root = REPO_ROOT): Audit {
       .map(
         (a) =>
           `${r.row.tool} ${a.type}: ${a.evidence} ${a.check!.found ? "is not a PASS" : "not found"}`,
+      )
+      .concat(
+        r.accept
+          .filter(
+            (a) =>
+              !a.evidence &&
+              a.ownerRuling &&
+              (a.ownerRuling.evidence.length === 0 ||
+                (a.rulingChecks ?? []).some((c) => !c.found) ||
+                (a.rulingMissingTests ?? []).length > 0),
+          )
+          .map(
+            (a) =>
+              `${r.row.tool} ${a.type}: owner ruling ${a.ownerRuling!.ruling} cites ${
+                a.ownerRuling!.evidence.length
+                  ? [
+                      ...(a.rulingChecks ?? []).filter((c) => !c.found).map((c) => `${c.id} (not found)`),
+                      ...(a.rulingMissingTests ?? []).map((t) => `test "${t.needle}" (not found in ${t.file})`),
+                    ].join(", ")
+                  : "no evidence"
+              }`,
+          ),
       ),
   );
   const acceptGaps = rows.flatMap((r) =>
     r.accept
-      .filter((a) => !a.evidence)
+      .filter((a) => !a.evidence && !a.ownerRuling)
       .map((a) => `${r.row.tool}: ${a.type}${a.note ? ` (${a.note})` : ""}`),
+  );
+  const acceptByRuling = rows.flatMap((r) =>
+    r.accept
+      .filter((a) => !a.evidence && a.ownerRuling)
+      .map(
+        (a) =>
+          `${r.row.tool}: ${a.type} (${a.ownerRuling!.ruling}, ${a.ownerRuling!.evidence.join(", ")}: ${a.ownerRuling!.basis})`,
+      ),
   );
   const backupAtomic = writeWithBackupIsAtomic(root);
   const routeGaps = rows
@@ -1076,6 +1173,7 @@ export function runAudit(root = REPO_ROOT): Audit {
     roundTripFailures,
     evidenceFailures,
     acceptGaps,
+    acceptByRuling,
     routeGaps,
     guardGaps,
     parserGaps,
@@ -1104,6 +1202,10 @@ export function criterionMet(a: Audit): boolean {
 function acceptCell(r: RowResult): string {
   return r.accept
     .map((a) => {
+      if (!a.evidence && a.ownerRuling)
+        return `${a.type}: owner ruling ${a.ownerRuling.ruling} on ${a.ownerRuling.evidence.join(", ")}${
+          (a.rulingChecks ?? []).some((c) => !c.found) ? " (evidence not found)" : ""
+        }`;
       if (!a.evidence) return `${a.type}: MISSING`;
       const c = a.check!;
       return `${a.type}: ${a.evidence}${c.found ? (c.pass ? "" : " (not PASS)") : " (not found)"}`;
@@ -1128,6 +1230,7 @@ export function formatTable(a: Audit): string {
     section("Round trip missing or lossy (exit 1)", a.roundTripFailures),
     section("Cited evidence absent or not PASS (exit 1)", a.evidenceFailures),
     section("Engine-accept proof missing", a.acceptGaps),
+    section("Engine-accept proof present by owner ruling (stated basis)", a.acceptByRuling),
     section("Writes not all atomic", a.routeGaps),
     section("No project-path guard", a.guardGaps),
     section("Not through the lossless parser", a.parserGaps),

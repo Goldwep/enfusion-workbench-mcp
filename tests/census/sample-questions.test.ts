@@ -1046,13 +1046,16 @@ describe("sample-questions CLI: --kind howto", () => {
 });
 
 describe.skipIf(!HAS_LEDGER)("real ledger: howto rehearsal", () => {
-  it("agrees with howto on every row, and answers at least 27 of 30 sampled questions", () => {
+  it("agrees with howto on every row, and answers at least 27 of 30 sampled questions", async () => {
     const { ledger } = real();
     const reach = loadReach(REAL_CENSUS);
     const keyData = loadKeyData(REAL_CENSUS);
     // The key is built independently; over the whole ledger it must name what howto names.
     let disagree = 0;
+    let n = 0;
     for (const r of ledger.rows) {
+      // Yield now and then: one long synchronous block starves the vitest worker's RPC under load.
+      if (++n % 2000 === 0) await new Promise((res) => setImmediate(res));
       const ex = expectedFor(r, keyData);
       const t = toolActionFor(r, reach);
       const h = !t

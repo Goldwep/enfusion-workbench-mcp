@@ -191,8 +191,8 @@ export function registerLogsFilter(server: McpServer, config: Config): void {
                   {
                     type: "text" as const,
                     text:
-                      `Pattern rejected: nested quantifier detected (e.g. (X+)+) — ` +
-                      `risks catastrophic backtracking on log lines. Rewrite without ` +
+                      "Pattern rejected: nested quantifier detected (e.g. (X+)+) — " +
+                      "risks catastrophic backtracking on log lines. Rewrite without " +
                       `nested ${"`+`"}/${"`*`"} on capture groups, or set ENFUSION_DISABLE_PATTERN_GUARD=1.`,
                   },
                 ],

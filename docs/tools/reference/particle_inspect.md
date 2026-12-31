@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/particle_inspect.<action>`. A row
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `file:.ptc` |
+| `run` | 1 | T3 1 | `file:.ptc` |

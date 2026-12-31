@@ -228,9 +228,14 @@ function isInsideOrSame(p: string, root: string): boolean {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/** File extensions we react to: every file the scanner parses, plus `.meta`. */
-function hasWatchedExtension(path: string): boolean {
-  return isParsedTextPath(path) || isMetaSidecar(path);
+/**
+ * File extensions we react to: every file the scanner parses, plus `.meta`,
+ * plus `.xob`. The scanner reads every `.xob` for the material paths in its
+ * bytes (resource-scan walk), so a rebuilt mesh must re-crawl its project; the
+ * files-table mtime/size check then re-reads that one mesh. Exported for tests.
+ */
+export function hasWatchedExtension(path: string): boolean {
+  return isParsedTextPath(path) || isMetaSidecar(path) || path.toLowerCase().endsWith(".xob");
 }
 
 /**

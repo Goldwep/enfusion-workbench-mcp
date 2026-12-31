@@ -1,13 +1,13 @@
 /**
  * The 1.x world-edit handlers checked over their Enforce text offline (Phase 7 total audit,
  * live-tools-a-03 and live-tools-a-02; live-tools-b-1 for EMCP_WB_Module action): in the handlers
- * listed in CASES (Components, Clipboard, CreateEntity, DeleteEntity, EditorControl), every branch
+ * listed in CASES (Components, Clipboard, CreateEntity, DeleteEntity, EditorControl, ModifyEntity), every branch
  * that edits the open world runs the two checks of the W-wave edit handlers (EditApi of
  * EMCP_WB_Entity.c: EMCP_WB_Guard.IsProjectFound, then api.IsGameMode) before its first engine
  * edit call; CreateEntity answers the placed entity's origin, not the request; Module action
  * refuses a dialog label before ExecuteAction. Any other handler file that calls an engine
  * world-edit method must name both checks, or be listed in NOT_GUARD_PAIR with the reason it
- * lacks them (audit A294: EMCP_WB_ModifyEntity.c still edits with neither check). Nothing here
+ * lacks them (audit A294 is closed: ModifyEntity and ExecuteAction now run both checks). Nothing here
  * talks to Workbench.
  */
 
@@ -15,9 +15,10 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadContract } from "../../src/manifest/contract.js";
+import { withoutTraceMarks } from "../handler-source.js";
 
 const DIR = join("mod", "Scripts", "WorkbenchGame", "EnfusionMCP");
-const read = (f: string) => readFileSync(join(DIR, f), "utf-8");
+const read = (f: string) => withoutTraceMarks(readFileSync(join(DIR, f), "utf-8"));
 
 /** Source with comments removed, so a word in a comment never counts as a call. */
 function code(s: string): string {
@@ -48,6 +49,18 @@ const CASES: Array<{ file: string; edits: string[] }> = [
   { file: "EMCP_WB_CreateEntity.c", edits: ["api.CreateEntity("] },
   { file: "EMCP_WB_DeleteEntity.c", edits: ["api.DeleteEntity("] },
   { file: "EMCP_WB_EditorControl.c", edits: ['menuPath.Insert("Undo")', 'menuPath.Insert("Redo")'] },
+  {
+    file: "EMCP_WB_ModifyEntity.c",
+    edits: [
+      "api.SetVariableValue(",
+      "api.RenameEntity(",
+      "api.ParentEntity(",
+      "api.ClearVariableValue(",
+      "api.CreateObjectArrayVariableMember(",
+      "api.RemoveObjectArrayVariableMember(",
+      "api.ChangeObjectClass(",
+    ],
+  },
 ];
 
 /** An engine call that changes the open world (entity data, hierarchy, selection or a menu action). */
@@ -55,17 +68,13 @@ const WORLD_EDIT =
   /\.(SetVariableValue|ClearVariableValue|CreateEntity|DeleteEntity|DeleteEntities|RenameEntity|ParentEntity|CreateComponent|DeleteComponent|CreateObjectArrayVariableMember|RemoveObjectArrayVariableMember|CreateObjectVariableMember|BeginEntityAction|ExecuteAction|SetEntitySelection|AddToEntitySelection|RemoveFromEntitySelection|ClearEntitySelection|PasteEntities|CutSelectedEntities|DuplicateSelectedEntities)\(/;
 
 /** The project checks of EMCP_WB_Guard the handlers use (IsProjectFound, Project, ProjectId). */
-const PROJECT_CHECK = /EMCP_WB_Guard\.(IsProjectFound|Project|ProjectId)\(/;
+const PROJECT_CHECK = /EMCP_WB_Guard\.(IsProjectFound|ProjectDir|Project|ProjectId)\(/;
 
 /**
  * Handler files that call a world-edit method without naming both a project check of
  * EMCP_WB_Guard and IsGameMode, with the reason. An entry here is a known gap or a different guard, not a pass.
  */
 const NOT_GUARD_PAIR: Record<string, string> = {
-  "EMCP_WB_ModifyEntity.c":
-    "OPEN (audit A294/A146): SetVariableValue, RenameEntity, ParentEntity, ClearVariableValue and the array edits run with no project or play-mode check",
-  "EMCP_WB_ExecuteAction.c":
-    "OPEN (audit A294/A144): checks play mode but not the project before worldEditor.ExecuteAction",
   "EMCP_WB_SelectEntity.c": "selection only: changes which entities are selected, never entity data",
   "EMCP_WB_Module.c":
     "module actions: IsProjectFound plus the MODAL_HAZARD and allow-list checks, pinned by the live-tools-b-1 tests below",
@@ -82,6 +91,16 @@ describe("1.x world-edit handlers run the W-wave edit guard (live-tools-a-03)", 
       expect(body).toContain('"WRONG_MODE: the World Editor is in play mode');
     });
   }
+
+  it("ModifyEntity stops when BeginEntityAction returns false, before the edit and EndEntityAction (A023)", () => {
+    const body = code(read("EMCP_WB_ModifyEntity.c"));
+    const begins = body.split("api.BeginEntityAction(").length - 1;
+    const refused = body.match(
+      /if \(!api\.BeginEntityAction\("[^"]+"\)\)\s*\{\s*resp\.status = "error";\s*resp\.message = "ENGINE_FALSE: [^\n]*\s*return resp;\s*\}/g,
+    );
+    expect(begins).toBeGreaterThan(0);
+    expect(refused?.length).toBe(begins);
+  });
 
   it("the read actions stay unguarded: Components list, Clipboard copy and hasCopied", () => {
     const comp = code(read("EMCP_WB_Components.c"));

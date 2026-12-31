@@ -599,6 +599,25 @@ export interface SessionFacts {
   vocab: Map<string, VocabEntry>;
 }
 
+/**
+ * Echoed switches whose launch prints the startup line and exits before a project opens, so it
+ * never logs the autosave-directory line (DEC-123 item 18: `-wbSilent`, seen on 1.9.0.42 with
+ * `-exitAfterInit`). Names as echoed, without the dash.
+ */
+export const EXITS_BEFORE_PROJECT: readonly string[] = ["wbSilent"];
+
+/**
+ * A session that finished starting a project: it reached Init, printed the startup line and was
+ * not launched with a switch that exits before a project opens (EXITS_BEFORE_PROJECT).
+ */
+export function finishedStarting(s: SessionFacts): boolean {
+  return (
+    s.startup_ms !== null &&
+    s.reached_init &&
+    !s.switches.some((w) => EXITS_BEFORE_PROJECT.includes(w))
+  );
+}
+
 /** Regex that names the opened project (group 1). Documented in the table and the return value. */
 export const OPENED_PROJECT_PATTERN =
   "Using autosave directory: .*[\\\\/]Projects[\\\\/]([^\\\\/]+)[\\\\/]autosaves";
@@ -1091,10 +1110,12 @@ export function derive(mined: MineResult, game: GameLogsCheck, build: string): D
   );
 
   // opened-project-line.json
-  // "Finished starting" = the engine reached Init and printed the startup line. The launcher
-  // stage (cwd in the Tools folder) prints the startup line when it is closed without ever
-  // initialising a project, and opens no project, so it is not a session that should name one.
-  const completed = sessions.filter((s) => s.startup_ms !== null && s.reached_init);
+  // "Finished starting" = the engine reached Init and printed the startup line, and the launch
+  // did not ask to exit before a project opens. The launcher stage (cwd in the Tools folder)
+  // prints the startup line when it is closed without ever initialising a project, and a launch
+  // with an EXITS_BEFORE_PROJECT switch prints it and exits with no project open (DEC-123 item
+  // 18: -wbSilent); neither is a session that should name one.
+  const completed = sessions.filter(finishedStarting);
   const openedMatches = sessions.filter((s) => s.opened_project !== null);
   const openedRow: Row = {
     key: "autosave-directory",

@@ -22,6 +22,10 @@ const EC_PATH = "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_EditorControl.c";
 const EC_TEXT = readFileSync(join(REPO_ROOT, EC_PATH), "utf-8");
 const EC: Contract = loadContract(join(REPO_ROOT, "contracts", "EMCP_WB_EditorControl.json"));
 
+/** 1-based line of the first line holding `needle` (handler line numbers move with the trace marks). */
+const lineOf = (text: string, needle: string) =>
+  text.split(/\r?\n/).findIndex((l) => l.includes(needle)) + 1;
+
 const fails = (path: string, text: string, c: Contract = EC) =>
   actionFindings({ path, text }, c).filter((f) => f.level === "fail");
 
@@ -40,7 +44,7 @@ describe("per-action contract check", () => {
     expect(f).toHaveLength(1);
     expect(f[0].subject).toBe("openResource");
     expect(f[0].message).toMatch(/requires key "path", but its branch never reads it/);
-    expect(f[0].line).toBe(159);
+    expect(f[0].line).toBe(lineOf(text2, 'else if (req.action == "openResource")'));
   });
 
   it("fails a request key read outside the action's allowed keys", () => {
@@ -50,7 +54,7 @@ describe("per-action contract check", () => {
     );
     const f = fails("mod/x.c", text);
     expect(f).toHaveLength(1);
-    expect(f[0]).toMatchObject({ subject: "stop", line: 105 });
+    expect(f[0]).toMatchObject({ subject: "stop", line: lineOf(text, "bool d = req.debugMode;") });
     expect(f[0].message).toMatch(/reads request key "debugMode"/);
   });
 

@@ -1,7 +1,7 @@
 # faction_list_units
 
 ```text
-Walk a project root, parse every .et / .conf entity, and group those that declare a faction affiliation by faction key. Emits a markdown table per faction with file, root class, and best-effort display name. Use this to audit which entities belong to which faction, or to find orphans after renaming a faction key. Note: the walker reads the literal `"faction affiliation"` property on `SCR_FactionAffiliationComponent` — it does NOT resolve affiliations inherited from a parent prefab (those would require an inheritance walk, not supported here).
+Walk a project root, parse every .et, .conf and .layer file (one unit per top-level entity in a .layer), and group the entities that declare a faction affiliation by faction key. Emits a markdown table per faction with file, root class, and best-effort display name. Use this to audit which entities belong to which faction, or to find orphans after renaming a faction key. Note: the walker reads the literal `"faction affiliation"` property on any component whose type ends in FactionAffiliationComponent (including SCR_VehicleFactionAffiliationComponent) — it does NOT resolve affiliations inherited from a parent prefab (those would require an inheritance walk, not supported here).
 ```
 
 | Field | Value |
@@ -23,4 +23,4 @@ Ledger rows whose `mcp` links name `mcp:action/faction_list_units.<action>`. A r
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T2 2 | `file:.conf`, `file:.et` |
+| `run` | 2 | T3 2 | `file:.conf`, `file:.et` |

@@ -39,11 +39,11 @@ Ledger rows whose `mcp` links name `mcp:action/string_table.<action>`. A row tha
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `buildRuntime` | 2 | T2 1, T5 1 | `file:.st`, `mcp:action/string_table.buildRuntime` |
-| `create` | 2 | T2 1, T5 1 | `file:.st`, `mcp:action/string_table.create` |
-| `get` | 2 | T2 1, T5 1 | `file:.st`, `mcp:action/string_table.get` |
-| `inspect` | 2 | T2 1, T5 1 | `file:.st`, `mcp:action/string_table.inspect` |
-| `lint` | 2 | T2 1, T5 1 | `file:.st`, `mcp:action/string_table.lint` |
-| `lookup` | 2 | T2 1, T5 1 | `file:.st`, `mcp:action/string_table.lookup` |
-| `remove` | 2 | T2 1, T5 1 | `file:.st`, `mcp:action/string_table.remove` |
-| `upsert` | 2 | T2 1, T5 1 | `file:.st`, `mcp:action/string_table.upsert` |
+| `buildRuntime` | 2 | T3 1, T5 1 | `file:.st`, `mcp:action/string_table.buildRuntime` |
+| `create` | 2 | T3 1, T5 1 | `file:.st`, `mcp:action/string_table.create` |
+| `get` | 2 | T3 1, T5 1 | `file:.st`, `mcp:action/string_table.get` |
+| `inspect` | 2 | T3 1, T5 1 | `file:.st`, `mcp:action/string_table.inspect` |
+| `lint` | 2 | T3 1, T5 1 | `file:.st`, `mcp:action/string_table.lint` |
+| `lookup` | 2 | T3 1, T5 1 | `file:.st`, `mcp:action/string_table.lookup` |
+| `remove` | 2 | T3 1, T5 1 | `file:.st`, `mcp:action/string_table.remove` |
+| `upsert` | 2 | T3 1, T5 1 | `file:.st`, `mcp:action/string_table.upsert` |

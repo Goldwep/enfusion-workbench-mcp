@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openProjectIndex } from "../../src/project-index/migrate.js";
 import { crawl } from "../../src/project-index/crawler.js";
-import { ProjectWatcher } from "../../src/watch/project-watcher.js";
+import { ProjectWatcher, hasWatchedExtension } from "../../src/watch/project-watcher.js";
 
 /**
  * Resolve after `ms` milliseconds. chokidar is filesystem-event driven on
@@ -387,5 +387,51 @@ describe("ProjectWatcher", () => {
     writeFileSync(`${etPath}.meta`, metaFor("1234567890ABCDEF", "prefabs/test.et"), "utf-8");
     await wait(800);
     expect(guidOf()).toBe("1234567890ABCDEF");
+  });
+
+  it("watches .xob (any case) next to the parsed and sidecar extensions", () => {
+    expect(hasWatchedExtension("C:\\p\\Assets\\rock.xob")).toBe(true);
+    expect(hasWatchedExtension("/p/Assets/ROCK.XOB")).toBe(true);
+    expect(hasWatchedExtension("/p/Prefabs/a.et")).toBe(true);
+    expect(hasWatchedExtension("/p/Assets/rock.xob.meta")).toBe(true);
+    expect(hasWatchedExtension("/p/Assets/rock.fbx")).toBe(false);
+  });
+
+  // A rebuilt mesh changes only the .xob bytes; the material refs read from
+  // them must follow without a manual re-index.
+  it("re-indexes a .xob's material refs when the mesh is rebuilt", async () => {
+    const tmpRoot = mkdtempSync(join(tmpdir(), "watcher-xob-"));
+    cleanups.push(() => rmSync(tmpRoot, { recursive: true, force: true }));
+
+    writeFileSync(join(tmpRoot, "addon.gproj"), GPROJ_CONTENT, "utf-8");
+    mkdirSync(join(tmpRoot, "Assets"));
+    const xobPath = join(tmpRoot, "Assets", "rock.xob");
+    writeFileSync(`${xobPath}.meta`, metaFor("5555AAAA6666BBBB", "Assets/rock.xob"), "utf-8");
+    const xobBytes = (emat: string): Buffer =>
+      Buffer.concat([Buffer.from([0, 1, 2, 3]), Buffer.from(emat, "latin1"), Buffer.from([0, 0])]);
+    writeFileSync(xobPath, xobBytes("{1111222233334444}Assets/rock.emat"));
+
+    const db = openProjectIndex(":memory:");
+    cleanups.push(() => db.close());
+    crawl(db, [{ path: tmpRoot, kind: "user" }]);
+    const targets = (): string[] =>
+      (
+        db
+          .prepare("SELECT target_guid FROM resource_refs WHERE source_file = ?")
+          .all("Assets/rock.xob") as { target_guid: string }[]
+      )
+        .map((r) => r.target_guid.toUpperCase())
+        .sort();
+    expect(targets()).toEqual(["1111222233334444"]);
+
+    const watcher = new ProjectWatcher(db, tmpRoot, "user");
+    cleanups.push(async () => watcher.stop());
+    watcher.start();
+    await wait(200);
+
+    // A different length as well as different bytes, so the size check alone sees it.
+    writeFileSync(xobPath, xobBytes("{77778888999900AA}Assets/Materials/rock_wet.emat"));
+    await wait(800);
+    expect(targets()).toEqual(["77778888999900AA"]);
   });
 });

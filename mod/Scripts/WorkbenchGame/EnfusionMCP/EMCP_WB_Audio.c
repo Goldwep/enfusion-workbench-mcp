@@ -63,7 +63,7 @@
  * (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Audio.json.
  */
 
-class EMCP_WB_AudioRequest : JsonApiStruct
+class EMCP_WB_AudioRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	// play, playSound, audible, variable, setVariable, outputStates: rel path or {GUID}path
@@ -123,7 +123,7 @@ class EMCP_WB_AudioRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_AudioResponse : JsonApiStruct
+class EMCP_WB_AudioResponse : EMCP_WB_TracedResponse
 {
 	// ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -357,18 +357,23 @@ class EMCP_WB_AudioUtil
 	{
 		if (input == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_AudioUtil.ResourceOf#8756fa35|then");
 			Refuse(resp, "INVALID_ARGUMENT", "resource is required", "pass a project-relative path or {GUID}path ending in " + exts);
 			return "";
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_AudioUtil.ResourceOf#8756fa35|else");
 		string resolved = "";
 		string checkedPath = "";
 		if (input.StartsWith("{"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_AudioUtil.ResourceOf#c744372c|then");
 			if (input.IndexOf("}") != 17)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_AudioUtil.ResourceOf#64d1d01c|then");
 				Refuse(resp, "INVALID_ARGUMENT", "a GUID is 16 characters in braces, got '" + input + "'", "pass {GUID}path");
 				return "";
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_AudioUtil.ResourceOf#64d1d01c|else");
 			string braced = input.Substring(0, 18);
 			string givenPath = input.Substring(18, input.Length() - 18);
 			ResourceName known = Workbench.GetResourceName(braced);
@@ -398,13 +403,16 @@ class EMCP_WB_AudioUtil
 		}
 		else
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_AudioUtil.ResourceOf#c744372c|else");
 			string clean = "";
 			string why = "";
 			if (!EMCP_WB_Guard.CleanRelative(input, clean, why))
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_AudioUtil.ResourceOf#5970544b|then");
 				Refuse(resp, "INVALID_ARGUMENT", "resource: " + why, "pass a project-relative path or {GUID}path");
 				return "";
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_AudioUtil.ResourceOf#5970544b|else");
 			ResourceName named = Workbench.GetResourceName(clean);
 			string namedText = named;
 			string namedPath = "";
@@ -657,9 +665,11 @@ class EMCP_WB_Audio : NetApiHandler
 		array<float> sigValues = {};
 		if (!EMCP_WB_AudioUtil.ParseSignals(req.signals, sigNames, sigValues, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoPlay#ed24fc78|else");
 		WorldEditorAPI api = EMCP_WB_AudioUtil.PlayApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoPlay#224d29ae|else");
 		string resourceName = EMCP_WB_AudioUtil.ResourceOf(req.resource, EMCP_WB_AudioUtil.ACP_EXT, resp);
 		if (resourceName == "")
 			return;
@@ -1232,23 +1242,29 @@ class EMCP_WB_Audio : NetApiHandler
 		string why = "";
 		if (!EMCP_WB_Guard.CleanRelative(req.path, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#f39d954e|then");
 			EMCP_WB_AudioUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "CleanRelative: " + why, "pass a project-relative path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#f39d954e|else");
 		string absolute = "";
 		if (!EMCP_WB_Guard.TargetExistsInProject(clean, absolute, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#fd31d019|then");
 			EMCP_WB_AudioUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "TargetExistsInProject: " + why, "copy the file into the project first (audio reads vanilla files offline)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#fd31d019|else");
 		string owner = EMCP_WB_OpenResource.OwnerOf(clean);
 		resp.path = clean;
 		resp.module = owner;
 		if (owner != EMCP_WB_AudioUtil.AUDIO_EDITOR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#fd7a9b45|then");
 			EMCP_WB_AudioUtil.Refuse(resp, "WRONG_MODULE", clean + " belongs to " + owner + ", not the Audio Editor; it is never opened here", "open it with wb_module setResource, or pass an .acp or .sig");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#fd7a9b45|else");
 		if (!req.confirm)
 		{
 			resp.dryRun = true;
@@ -1256,14 +1272,20 @@ class EMCP_WB_Audio : NetApiHandler
 			resp.message = "dry run: would open " + clean + " in the Audio Editor; nothing was opened; pass confirm true to open";
 			if (!EMCP_WB_AudioUtil.OPEN_PROVEN)
 				resp.message = resp.message + " (open waits for probe " + EMCP_WB_AudioUtil.OPEN_PROBE + ")";
+			else
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#2c5310d6|else");
+			}
 			return;
 		}
 		resp.dryRun = false;
 		if (!EMCP_WB_AudioUtil.OPEN_PROVEN)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#2c5310d6|then");
 			EMCP_WB_AudioUtil.Refuse(resp, "GATED", "open waits for probe " + EMCP_WB_AudioUtil.OPEN_PROBE + " (Workbench.OpenResource of an audio file with no modal); nothing was opened", "the main session opens it after the probe passes");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Audio.DoOpen#2c5310d6|else");
 		resp.opened = Workbench.OpenResource(absolute);
 		if (!resp.opened)
 		{

@@ -5,13 +5,13 @@
  * code path the live batteries bypass by injecting projectRoot.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Config } from "../../src/config.js";
 import type { WorkbenchClient } from "../../src/workbench/client.js";
-import { resolveAddonRoot, worldPrefixRefusal } from "../../src/utils/addon-root.js";
+import { childAddons, resolveAddonRoot, worldPrefixRefusal } from "../../src/utils/addon-root.js";
 import { registerWbWorld } from "../../src/tools/wb-world.js";
 import { registerWbTerrainEdit } from "../../src/tools/wb-terrain-edit.js";
 import { registerWbWorldTools } from "../../src/tools/wb-world-tools.js";
@@ -85,6 +85,27 @@ describe("resolveAddonRoot", () => {
     });
     expect(resolveAddonRoot({ projectPath: join(base, "missing") })).toMatchObject({ ok: false });
     expect(resolveAddonRoot({})).toMatchObject({ ok: false });
+  });
+
+  it("never picks a linked addon by default, though childAddons lists it", () => {
+    const outside = join(base, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "addon.gproj"), 'GameProject {\n ID "Linked"\n}\n');
+    // Sorts before the real folder, so firstIfSeveral would take it.
+    const link = join(addons, "ALink");
+    symlinkSync(outside, link, "junction");
+    const only = resolveAddonRoot({ projectPath: addons });
+    expect(only).toMatchObject({ ok: false, code: "NOT_IN_PROJECT" });
+    const real = addon("MyMod");
+    expect(childAddons(addons)).toEqual([link, real]);
+    expect(resolveAddonRoot({ projectPath: addons })).toEqual({ ok: true, root: resolve(real) });
+    expect(resolveAddonRoot({ projectPath: addons }, { firstIfSeveral: true })).toEqual({
+      ok: true,
+      root: resolve(real),
+    });
+    expect(resolveAddonRoot({ projectPath: addons }, { modName: "Linked" })).toMatchObject({
+      ok: false,
+    });
   });
 
   it("worldPrefixRefusal: a world of another addon is refused, folder or ID matches pass", () => {

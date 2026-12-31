@@ -32,7 +32,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_Plugin"
  */
 
-class EMCP_WB_PluginRequest : JsonApiStruct
+class EMCP_WB_PluginRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	string moduleName;
@@ -56,7 +56,7 @@ class EMCP_WB_PluginRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_PluginResponse : JsonApiStruct
+class EMCP_WB_PluginResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string action;
@@ -229,6 +229,8 @@ class EMCP_WB_Plugin : NetApiHandler
 			return true;
 		if (moduleId == "ScriptEditor" && pluginClass == "SCR_DebugLinePlugin")
 			return true;
+		if (moduleId == "ResourceManager" && pluginClass == "NewMlodBakerPlugin")
+			return true;
 		return false;
 	}
 
@@ -352,7 +354,8 @@ class EMCP_WB_Plugin : NetApiHandler
 		resp.AddPlugin("WorldEditor", "SCR_SnapAndOrientToTerrainPlugin");
 		resp.AddPlugin("ScriptEditor", "SCR_CopyClassAndMethodPlugin");
 		resp.AddPlugin("ScriptEditor", "SCR_DebugLinePlugin");
-		resp.total = 3;
+		resp.AddPlugin("ResourceManager", "NewMlodBakerPlugin");
+		resp.total = 4;
 		resp.status = "ok";
 		resp.message = "allow-listed plugins; the full catalog is served from the census ledger";
 	}
@@ -373,54 +376,70 @@ class EMCP_WB_Plugin : NetApiHandler
 
 		if (pluginClass == "" || moduleName == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#bfb64565|then");
 			resp.Refuse("INVALID_ARGUMENT", "module and className are required", "name the module and the plugin class");
 			return null;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#bfb64565|else");
 		if (NeverCalled(pluginClass))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#a2a67748|then");
 			resp.Refuse("INVALID_ARGUMENT", NEVER_CALLED, "name a plugin class");
 			return null;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#a2a67748|else");
 
 		if (moduleName == "ParticleEditor")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#6021e7fa|then");
 			resp.Refuse("MODULE_NOT_SUPPORTED", "the Particle Editor is never read (its module read crashed the Workbench, DEC-042)", "use wb_module open, front or close for ParticleEditor");
 			return null;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#6021e7fa|else");
 		typename moduleType = EMCP_WB_Guard.ModuleTypeForRead(moduleName);
 		if (!moduleType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#c4852369|then");
 			resp.Refuse("INVALID_ARGUMENT", "module must be one of the 9 present modules; got '" + moduleName + "'", "use a module id of the shared vocabulary");
 			return null;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#c4852369|else");
 
 		if (!Listed(moduleName, pluginClass))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#1ddeec7d|then");
 			resp.Refuse("NOT_ALLOWLISTED", moduleName + " " + pluginClass + " is not on the plugin allow-list; nothing was resolved", "propose the class for data/census/policy.json");
 			return null;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#1ddeec7d|else");
 
 		typename pluginType = pluginClass.ToType();
 		if (!pluginType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#e837e9bd|then");
 			resp.status = "error";
 			resp.message = "no script class named " + pluginClass;
 			return null;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#e837e9bd|else");
 		if (!pluginType.IsInherited(WorkbenchPlugin))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#597cb82a|then");
 			resp.status = "error";
 			resp.message = pluginClass + " does not inherit WorkbenchPlugin";
 			return null;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#597cb82a|else");
 		resp.present = true;
 
 		WBModuleDef wbModule = Workbench.GetModule(moduleType);
 		if (!wbModule)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#8921e9f8|then");
 			resp.Refuse("MODULE_NOT_OPEN", "module " + moduleName + " is not open: GetModule returned null", "open the module first: wb_module open");
 			return null;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.FindPlugin#8921e9f8|else");
 
 		WorkbenchPlugin plugin = wbModule.GetPlugin(pluginType);
 		if (!plugin)
@@ -545,7 +564,8 @@ class EMCP_WB_Plugin : NetApiHandler
 		}
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			resp.Refuse(EMCP_WB_Guard.NOT_IN_PROJECT, "setSettings needs the handlers installed in the open project; nothing was resolved", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			resp.Refuse(EMCP_WB_Guard.NOT_IN_PROJECT, "setSettings needs the handlers installed in the open project: " + projectWhy + "; nothing was resolved", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return;
 		}
 
@@ -687,62 +707,83 @@ class EMCP_WB_Plugin : NetApiHandler
 
 		if (pluginClass == "" || moduleName == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#bfb64565|then");
 			resp.Refuse("INVALID_ARGUMENT", "module and className are required", "name the module and the plugin class");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#bfb64565|else");
 		if (NeverCalled(pluginClass))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#a2a67748|then");
 			resp.Refuse("INVALID_ARGUMENT", NEVER_CALLED, "name a plugin class");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#a2a67748|else");
 		if (moduleName == "ParticleEditor")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#6021e7fa|then");
 			resp.Refuse("MODULE_NOT_SUPPORTED", "the Particle Editor is never read (its module read crashed the Workbench, DEC-042)", "use wb_module open, front or close for ParticleEditor");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#6021e7fa|else");
 		typename moduleType = EMCP_WB_Guard.ModuleTypeForRead(moduleName);
 		if (!moduleType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#c4852369|then");
 			resp.Refuse("INVALID_ARGUMENT", "module must be one of the 9 present modules; got '" + moduleName + "'", "use a module id of the shared vocabulary");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#c4852369|else");
 		if (IsModal(pluginClass))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#e5b8336c|then");
 			resp.Refuse(PLUGIN_MODAL, pluginClass + "'s Run opens a dialog (E03); it is never run from here; nothing was run", "use the GUI path, wave W8");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#e5b8336c|else");
 		if (!RunListed(moduleName, pluginClass))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#502a66b8|then");
 			resp.Refuse("NOT_ALLOWLISTED", moduleName + " " + pluginClass + " is not on the plugin run allow-list; nothing was run", "the run allow-list is spec 2.1.1 (policy plugin_run_allow_list)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#502a66b8|else");
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			resp.Refuse(EMCP_WB_Guard.NOT_IN_PROJECT, "run needs the handlers installed in the open project; nothing was run", "install the handlers in the project you have open");
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#77eb97e2|then");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			resp.Refuse(EMCP_WB_Guard.NOT_IN_PROJECT, "run needs the handlers installed in the open project: " + projectWhy + "; nothing was run", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#77eb97e2|else");
 
 		typename pluginType = pluginClass.ToType();
 		if (!pluginType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#e837e9bd|then");
 			resp.status = "error";
 			resp.message = "no script class named " + pluginClass + "; nothing was run";
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#e837e9bd|else");
 		if (!pluginType.IsInherited(WorkbenchPlugin))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#597cb82a|then");
 			resp.status = "error";
 			resp.message = pluginClass + " does not inherit WorkbenchPlugin; nothing was run";
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#597cb82a|else");
 
 		string unmetCode = "";
 		string unmetWhy = "";
 		if (!Preconditions(pluginClass, unmetCode, unmetWhy))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#c4c9530e|then");
 			resp.Refuse(unmetCode, unmetWhy + "; nothing was run", PreconditionNext(pluginClass));
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#c4c9530e|else");
 
 		if (!req.confirm)
 		{
@@ -750,29 +791,39 @@ class EMCP_WB_Plugin : NetApiHandler
 			resp.message = "dry run: the preconditions of " + pluginClass + " are met (GetModule opens a closed module); nothing was run; resend with confirm true";
 			if (!RunProven(pluginClass))
 				resp.message = resp.message + " once probe P-W6-05 has proven its Run (until then confirm true refuses " + GATED + ")";
+			else
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#6d5dcaef|else");
+			}
 			resp.nextStep = "run with confirm true";
 			return;
 		}
 
 		if (!RunProven(pluginClass))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#6d5dcaef|then");
 			resp.Refuse(GATED, "Run of " + pluginClass + " waits for probe P-W6-05 (no window, no modal, its effect read back); the preconditions are met; nothing was run", "the main session opens the class on its P-W6-05 evidence");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#6d5dcaef|else");
 
 		WBModuleDef wbModule = Workbench.GetModule(moduleType);
 		if (!wbModule)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#8921e9f8|then");
 			resp.Refuse("MODULE_NOT_OPEN", "module " + moduleName + " is not open: GetModule returned null; nothing was run", "open the module first: wb_module open");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#8921e9f8|else");
 		WorkbenchPlugin plugin = wbModule.GetPlugin(pluginType);
 		if (!plugin)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#fe7507a6|then");
 			resp.status = "error";
 			resp.message = "GetPlugin returned null for " + pluginClass + "; nothing was run";
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.RunPlugin#fe7507a6|else");
 
 		plugin.Run();
 		resp.ran = true;
@@ -790,27 +841,50 @@ class EMCP_WB_Plugin : NetApiHandler
 		unmetCode = PRECONDITION_UNMET;
 		unmetWhy = "";
 		if (pluginClass == "SCR_SnapAndOrientToTerrainPlugin")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#1425de20|then");
 			return WorldReady(1, -1, true, false, unmetCode, unmetWhy);
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#1425de20|else");
 		if (pluginClass == "SCR_WrapEntitiesPlugin")
 			return WorldReady(1, -1, true, false, unmetCode, unmetWhy);
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#75859f6e|else");
 		if (pluginClass == "SCR_AddPrefabToSelectedEntitiesPlugin")
 			return WorldReady(1, -1, true, true, unmetCode, unmetWhy);
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#9dd9441e|else");
 		if (pluginClass == "EntityOrientationTool")
 			return WorldReady(1, 1, true, false, unmetCode, unmetWhy);
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#f4eab372|else");
 		if (pluginClass == "CameraOrientationTool")
 			return WorldReady(1, 1, false, false, unmetCode, unmetWhy);
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#bb91fb3e|else");
 		if (pluginClass == "SCR_CopyClassAndMethodPlugin")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#d0aca895|then");
 			return ScriptReady(false, unmetCode, unmetWhy);
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#d0aca895|else");
 		if (pluginClass == "SCR_DebugLinePlugin")
 			return ScriptReady(true, unmetCode, unmetWhy);
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#8181e8a5|else");
 		if (pluginClass == "SCR_LocEditedTextPlugin")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#dcdf6bd0|then");
 			return TableReady(true, true, unmetCode, unmetWhy);
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#dcdf6bd0|else");
 		if (pluginClass == "SCR_LocStatusPlugin")
 			return TableReady(true, false, unmetCode, unmetWhy);
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#a95b9540|else");
 		if (pluginClass == "SCR_LocLengthPlugin")
 			return TableReady(false, false, unmetCode, unmetWhy);
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#161a5985|else");
 		if (pluginClass == "SCR_CheckRuinModelsAndUsagePlugin")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#0c15b893|then");
 			return ResourceManagerReady(unmetCode, unmetWhy);
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.Preconditions#0c15b893|else");
 		if (pluginClass == "SCR_ReforgerEngineSettingsPlugin" || pluginClass == "SCR_ReforgerGameSettingsPlugin")
 		{
 			// Run calls SetOpenedResource on a $profile settings file: it replaces the Resource
@@ -970,24 +1044,31 @@ class EMCP_WB_Plugin : NetApiHandler
 		LocalizationEditor locEditor = Workbench.GetModule(LocalizationEditor);
 		if (!locEditor)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.TableReady#12eb68e3|then");
 			unmetCode = "MODULE_NOT_OPEN";
 			unmetWhy = "the Localization Editor is not open: GetModule returned null";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.TableReady#12eb68e3|else");
 		BaseContainer table = locEditor.GetTable();
 		if (!table)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.TableReady#5a5728ba|then");
 			unmetWhy = "no string table is open in the Localization Editor";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.TableReady#5a5728ba|else");
 		BaseContainerList items = table.GetObjectArray(EMCP_WB_LocalizationUtil.VAR_ITEMS);
 		if (!items)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Plugin.TableReady#7dd6f01b|then");
 			unmetWhy = "the open table has no Items array";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.TableReady#7dd6f01b|else");
 		if (!needSelection)
 			return true;
+		EMCP_WB_Trace.Mark("EMCP_WB_Plugin.TableReady#5c2467bf|else");
 
 		int itemCount = items.Count();
 		array<int> selected = {};

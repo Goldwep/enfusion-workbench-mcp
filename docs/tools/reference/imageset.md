@@ -45,11 +45,11 @@ Ledger rows whose `mcp` links name `mcp:action/imageset.<action>`. A row that li
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `addGroup` | 2 | T2 1, T5 1 | `file:.imageset`, `mcp:action/imageset.addGroup` |
-| `addQuad` | 2 | T2 1, T5 1 | `file:.imageset`, `mcp:action/imageset.addQuad` |
-| `addTexture` | 2 | T2 1, T5 1 | `file:.imageset`, `mcp:action/imageset.addTexture` |
-| `create` | 2 | T2 1, T5 1 | `file:.imageset`, `mcp:action/imageset.create` |
-| `read` | 2 | T2 1, T5 1 | `file:.imageset`, `mcp:action/imageset.read` |
-| `remove` | 2 | T2 1, T5 1 | `file:.imageset`, `mcp:action/imageset.remove` |
-| `removeTexture` | 2 | T2 1, T5 1 | `file:.imageset`, `mcp:action/imageset.removeTexture` |
-| `setQuad` | 2 | T2 1, T5 1 | `file:.imageset`, `mcp:action/imageset.setQuad` |
+| `addGroup` | 2 | T3 1, T5 1 | `file:.imageset`, `mcp:action/imageset.addGroup` |
+| `addQuad` | 2 | T3 1, T5 1 | `file:.imageset`, `mcp:action/imageset.addQuad` |
+| `addTexture` | 2 | T3 1, T5 1 | `file:.imageset`, `mcp:action/imageset.addTexture` |
+| `create` | 2 | T3 1, T5 1 | `file:.imageset`, `mcp:action/imageset.create` |
+| `read` | 2 | T3 1, T5 1 | `file:.imageset`, `mcp:action/imageset.read` |
+| `remove` | 2 | T3 1, T5 1 | `file:.imageset`, `mcp:action/imageset.remove` |
+| `removeTexture` | 2 | T3 1, T5 1 | `file:.imageset`, `mcp:action/imageset.removeTexture` |
+| `setQuad` | 2 | T3 1, T5 1 | `file:.imageset`, `mcp:action/imageset.setQuad` |

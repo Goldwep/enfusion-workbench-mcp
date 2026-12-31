@@ -177,7 +177,8 @@ Generated page: [`wb_cli_run`](../../data/kb/census/tools/wb_cli_run.md).
 | `openProject`                     | mutating     | yes                       | `-gproj` with `-exitAfterInit`; exits by itself            |
 | `buildScripts`                    | mutating     | yes                       | `-gproj` with `-validate=<CFG>`; ended on its success line |
 | `plugin`                          | mutating     | `AddonBuildInfoTool` only | `-plugin=<name>` and `-key=value` in one token each        |
-| `navmeshGenerate`, `forceSaveAll` | mutating     | no                        | have an argv template, refused until measured              |
+| `navmeshBake`                     | mutating     | no                        | fixed 600 s limit; refused (`GATED`) until a bake is seen  |
+| `forceSaveAll`                    | mutating     | no                        | has an argv template, refused until measured               |
 | `packAddon`, `publishAddon`       | prepare only | not needed                | prints the command line, never spawns                      |
 
 The allow-list is data: `data/census/policy.json` under `cli_run.allow_list` and, for plugin
@@ -188,9 +189,17 @@ refused. The tool never passes `-clearSettings`, `-scriptAuthorizeAll` or the ph
 Proven live (Phase 2): `-gproj` opens the sandbox, `-exitAfterInit` exits with code 0,
 `-validate=PC` reports success and then stays open so the harness ends it on that line, and
 `-plugin=AddonBuildInfoTool` reads only `-addonPath=` in one token (DEC-047 U1, DEC-033 to DEC-037).
-Unresolved: the `-buildData` form built nothing in either try (DEC-047 U1, L7), so `wb_build_data`
-is still unmeasured. Unproven live: this v2 tool wrapper, which waits for the CLI battery in
-sitting P3-2.
+The command lines this tool builds for `openProject`, `buildScripts` and `plugin` passed on 1.9.0.42 in
+December 2026.
+
+`wb_build_data` passes `-wbModule=ResourceManager -builddata <platform> <outDir> <addon ID>`: the switch in
+lower case, the values as separate positional arguments, and an output folder that exists. Started directly on
+1.9.0.42 this form exited 0 and wrote 51 files; a build through the tool with this form is not proven live.
+
+`navmeshBake` passes `-wbModule=NavmeshGeneratorMain -run -autogenerate <world> -saveDir <dir>`. Started
+directly on 1.9.0.42 without `-saveDir`, the module loaded the world and exited -1, because the test world had no
+NavmeshWorld entity. A completed bake has not been seen. The verb creates `save_dir` and reports success only when the run wrote a new or changed
+`.nmn` file there. The earlier `navmeshGenerate` verb was removed.
 
 ## Aliases
 
@@ -216,6 +225,6 @@ As of DEC-053 (2026-10-10, session 013). Later waves may have proven more; the c
 | `wb_container` | L2 proven: describe 939 rows; by-path write and save with confirm on a throwaway copy                                                                          |
 | `wb_plugin`    | L3 reads proven on 3 plugins (describe, getSettings); the modal-plugin and `RunCommandline` refusals were not exercised live                                   |
 | `wb_census`    | offline, tested (DEC-049)                                                                                                                                      |
-| `wb_cli_run`   | L7 partial: `openProject` proven; `buildScripts` and `AddonBuildInfoTool` timed out at 300 s; `-buildData` idle-timed-out and is not on the allow-list         |
+| `wb_cli_run`   | L7 partial: `openProject` proven; `buildScripts` and `AddonBuildInfoTool` timed out at 300 s. All three command lines passed later on 1.9.0.42                  |
 
 Source: DEC-053, "Phase 3 live results, per layer".

@@ -26,5 +26,5 @@ Ledger rows whose `mcp` links name `mcp:action/wb_undo_redo.<action>`. A row tha
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `redo` | 2 | T0 1, T2 1 | `mcp:action/wb_undo_redo.redo`, `mcp:handler-action/EMCP_WB_EditorControl.redo` |
-| `undo` | 2 | T0 1, T2 1 | `mcp:action/wb_undo_redo.undo`, `mcp:handler-action/EMCP_WB_EditorControl.undo` |
+| `redo` | 2 | T3 2 | `mcp:action/wb_undo_redo.redo`, `mcp:handler-action/EMCP_WB_EditorControl.redo` |
+| `undo` | 2 | T3 2 | `mcp:action/wb_undo_redo.undo`, `mcp:handler-action/EMCP_WB_EditorControl.undo` |

@@ -224,7 +224,7 @@ export const LANE_RECORDED_PID = "lane-recorded";
 
 /**
  * Names (lower case, without the dash) of the switches that name the project of
- * a launch; `wbprojectpath` is the old form (S-A-1). A matcher, never an argv:
+ * a launch; `wbprojectpath` is the old form (no script passes it since S-A-1 was removed; the checker still refuses it without the precondition). A matcher, never an argv:
  * the names are written without the dash so the flag test
  * (tests/census/cli-flags.test.ts) counts only switches the code passes.
  */

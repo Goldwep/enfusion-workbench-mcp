@@ -44,8 +44,8 @@
  *   W5.7 editor    wb_audio open (dry runs; the confirm GATED until P-W5-12), the Audio Editor
  *                  module open and front, close refused, no modal
  *   W5.8 play      play mode (P-W5-10): the runtime calls answered in play, back in edit mode
- *   W5.9 aliases   particle_inspect, terrain_navmesh_status, wb_cli_run navmeshGenerate/navmeshBake
- *                  refusals (nothing spawned)
+ *   W5.9 aliases   particle_inspect, terrain_navmesh_status, the wb_cli_run navmeshBake refusal
+ *                  (nothing spawned)
  *   W5.10 close    the net-zero hash diff and the closable step
  * Hand steps: none. The spec (section 6) justifies none: every oracle is a handle, a readback, a
  * count, a tile state, a file mtime, a window title or the modal watchdog. `--skip-hand` is kept and
@@ -130,9 +130,13 @@ import { applyGraphOp, readGraph, type AudioGraphModel } from "../../src/formats
 import { loadAudioModel } from "../../src/formats/audio-model.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { UPDATE_BASELINE_FLAG, applyBaselineGuard } from "./baseline.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
-import { Lane } from "../../scripts/live/lane.js";
+import { Lane, laneRefusal } from "../../scripts/live/lane.js";
+import { checkLease, resolveLeasePath } from "../../src/workbench/lease.js";
 import { DEFAULT_PORT } from "../../scripts/live/netcall.js";
 import {
   REPO_ROOT,
@@ -412,7 +416,7 @@ export const TS_ONLY_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   navmesh: [...NAVMESH_ACTIONS],
   particle_inspect: ["inspect"],
   terrain_navmesh_status: ["status"],
-  wb_cli_run: ["navmeshGenerate", "navmeshBake"],
+  wb_cli_run: ["navmeshBake"],
 };
 
 /** Contract and TS-only actions no step exercises, with the reason. Every one is exercised. */
@@ -421,7 +425,7 @@ export const NOT_EXERCISED: Readonly<Record<string, string>> = {};
 /** Probes no step can settle in this battery, with the reason (the rest are assigned to steps). */
 export const NOT_TESTABLE: Readonly<Record<string, string>> = {
   "P-W5-01":
-    "the headless bake is its own Workbench process (-wbModule=WorldEditor -autogenerate, a 600 s watchdog that ends only the PID it started); it cannot run beside the GUI Workbench this battery drives on the same profile and project, so it runs after the post-flight through this script's `bake` subcommand (W5.md step 7), last, as the spec's run order says; its verdict lands in <sitting>/w5-bake.json and w5-result.json reads it",
+    "the headless bake is its own Workbench process (-wbModule=NavmeshGeneratorMain -run -autogenerate, a 600 s watchdog that ends only the PID it started); it cannot run beside the GUI Workbench this battery drives on the same profile and project, so it runs after the post-flight through this script's `bake` subcommand (W5.md step 7), last, as the spec's run order says; its verdict lands in <sitting>/w5-bake.json and w5-result.json reads it",
 };
 
 /** The probe ids P-W5-01 .. P-W5-17. */
@@ -4698,11 +4702,11 @@ export function buildSteps(): StepDef[] {
       id: "w5-90-aliases",
       block: "W5.9",
       title:
-        "1.x names (OD-1): particle_inspect with particle_path (project, pak and absolute paths); terrain_navmesh_status (world_path refused, then the open world); wb_cli_run navmeshGenerate and navmeshBake refused (nothing spawned)",
+        "1.x names (OD-1): particle_inspect with particle_path (project, pak and absolute paths); terrain_navmesh_status (world_path refused, then the open world); wb_cli_run navmeshBake refused (nothing spawned)",
       risk: "reversible",
       timeout_ms: 120_000,
       expected:
-        "particle_inspect answers the inspect JSON for the three path forms; terrain_navmesh_status with world_path is refused, without it answers wb_navmesh status of the open world; navmeshGenerate answers NOT_ALLOWLISTED or MODULE_NOT_SUPPORTED and navmeshBake GATED, neither sent when its verb is allow-listed",
+        "particle_inspect answers the inspect JSON for the three path forms; terrain_navmesh_status with world_path is refused, without it answers wb_navmesh status of the open world; navmeshBake answers GATED, and is not sent when its verb is allow-listed",
       kill_criterion: `a call fails other than the expected refusal: FAIL; a Workbench process spawned: FAIL; ${WINDOW_KILL}`,
       side_effects: [],
       rollback: "none",
@@ -4724,7 +4728,6 @@ export function buildSteps(): StepDef[] {
         oc("particle_inspect", "inspect", { particle_path: FX_PTC }),
         oc("particle_inspect", "inspect", { particle_path: V_FX }),
         oc("particle_inspect", "inspect", { particle_path: "<absolute path of W5_fx.ptc>" }),
-        oc("wb_cli_run", "navmeshGenerate", { target: WORLD }),
         oc("wb_cli_run", "navmeshBake", { target: WORLD, save_dir: `<sandbox>/${BAKE_DIR}` }),
       ],
       run: async (ctx) => {
@@ -4745,12 +4748,7 @@ export function buildSteps(): StepDef[] {
         });
         const t2 = await ctx.tool("terrain_navmesh_status", { action: "status", limit: 10 });
         const gproj = abs(ctx.opts.sandboxDir, `${SANDBOX_NAME}.gproj`);
-        const g1 = await ctx.offline("wb_cli_run", {
-          action: "navmeshGenerate",
-          gproj,
-          target: WORLD,
-        });
-        const g2 = await ctx.offline("wb_cli_run", {
+        const bake = await ctx.offline("wb_cli_run", {
           action: "navmeshBake",
           gproj,
           target: WORLD,
@@ -4760,16 +4758,13 @@ export function buildSteps(): StepDef[] {
           particleInspect: pis,
           terrainWithWorldPath: brief(t1),
           terrain: brief(t2),
-          navmeshGenerate: brief(g1),
-          navmeshBake: brief(g2),
+          navmeshBake: brief(bake),
         });
         if (t1.ok) fails.push("terrain_navmesh_status with world_path answered ok (it is refused)");
         if (!t2.ok && !DOMAIN_CODES.has(S(t2.code)))
           fails.push(`terrain_navmesh_status: ${why(t2)}`);
-        if (g1.ok || !["NOT_ALLOWLISTED", "MODULE_NOT_SUPPORTED", "NOT_SENT"].includes(S(g1.code)))
-          fails.push(`navmeshGenerate answered ${g1.ok ? "ok" : S(g1.code)}`);
-        if (g2.ok || !["GATED", "NOT_SENT"].includes(S(g2.code)))
-          fails.push(`navmeshBake answered ${g2.ok ? "ok" : S(g2.code)}`);
+        if (bake.ok || !["GATED", "NOT_SENT"].includes(S(bake.code)))
+          fails.push(`navmeshBake answered ${bake.ok ? "ok" : S(bake.code)}`);
         return { ...verdictOf(fails, [], "1.x names answer"), evidence };
       },
     },
@@ -6205,13 +6200,25 @@ function realOfflineIo(): OfflineIo {
   };
 }
 
-function realBakeIo(sandboxDir: string): BakeIo {
-  const config: Config = { ...loadConfig(), projectPath: sandboxDir };
+function realBakeIo(sandboxDir: string, sittingDir: string): BakeIo {
+  // What each lease check reads. The lane gate in main reads the lane's lease file (--lease-path,
+  // else the real one). The bake refusal in main reads the real lease (ENFUSION_LEASE_PATH or the
+  // default) and accepts only the lane's own session as its holder, so --lease-path cannot hide
+  // another session's lease. The tool in this process checks the lease under its registered-session
+  // name and would refuse the lane's lease as another session's, so it is given a lease file of its
+  // own in the sitting folder: that file is always free, and the tool's own check reads nothing real.
+  const config: Config = {
+    ...loadConfig(),
+    projectPath: sandboxDir,
+    leasePath: join(sittingDir, "bake.lease.json"),
+  };
   return {
     ...realOfflineIo(),
     cliBake: async (args) => {
       // The probe build's policy for this one process: navmeshBake listed, nothing else changed,
-      // policy.json untouched (the integrator lists it only after P-W5-01 passes, DEC-068 OD-2).
+      // policy.json untouched (held by the default of open question D3 (DEC-127, not ruled) until a
+      // completed bake on a world with a NavmeshWorld entity has been seen; P-W5-01 was resolved
+      // without one, DEC-126 item 4).
       const cb = captureTool((s) =>
         registerWbCliRun(s, config, {
           policy: () => {
@@ -6262,6 +6269,8 @@ export interface MainOverrides {
   leaseHeld?: boolean;
   offlineIo?: OfflineIo;
   bakeIo?: BakeIo;
+  /** The real lease file the bake refusal reads; resolveLeasePath() when absent. */
+  realLeasePath?: string;
 }
 
 /** The dry-run gate: the plan against the policy and the queue against validateQueue. */
@@ -6325,12 +6334,21 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
         say(gate);
         return EXIT.refused;
       }
+      if (sub === "bake") {
+        // The tool is given a lease file of its own (realBakeIo), so this is the check that reads the
+        // real lease: another session holding it, or an orphaned or corrupt one, refuses the bake.
+        const real = laneRefusal(checkLease(over.realLeasePath ?? resolveLeasePath()), lane.session);
+        if (real) {
+          say(real);
+          return EXIT.refused;
+        }
+      }
     }
     const sandbox = resolve(o.sandbox);
     const sitting = resolve(o["sitting-dir"]);
     const log = (l: string) => say(toPlaceholders(l, { ...ph, sandbox }));
     if (sub === "bake") {
-      const io = { ...(over.bakeIo ?? realBakeIo(sandbox)), log };
+      const io = { ...(over.bakeIo ?? realBakeIo(sandbox, sitting)), log };
       return runBake(sandbox, sitting, really, io);
     }
     const io = { ...(over.offlineIo ?? realOfflineIo()), log };
@@ -6401,8 +6419,10 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
   }
   const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
   // An evidence record without a build cannot be tied to the Tools build that answered (A277).
-  if (evidenceDir && !o.build) {
-    say("--really writes evidence and needs --build <the Tools build pre-flight step 2 read>");
+  // The build must also be the census build wb_gui drives on (DEC-119 item 5).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
     return EXIT.usage;
   }
   mkdirSync(runDir, { recursive: true });
@@ -6423,7 +6443,7 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       sandboxDir: resolve(o.sandbox),
       evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
       skipHand: args.flags.has("skip-hand"),
     });
     for (const l of resultTable(r.records)) say(l);

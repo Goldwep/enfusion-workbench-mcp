@@ -2,7 +2,7 @@
 
 Workbench menu items from the census ledger.
 
-Row: mcp:tool/wb_menu. Tier T0/T2.
+Row: mcp:tool/wb_menu. Tier T2/T2.
 
 ## Actions (3)
 
@@ -12,11 +12,14 @@ Row: mcp:tool/wb_menu. Tier T0/T2.
 | list | safe | mcp action 'wb_menu.list' in WorldEditor under wb_menu |
 | run | mutating | mcp action 'wb_menu.run' in WorldEditor under wb_menu |
 
-## Rows linked to this tool (19)
+## Rows linked to this tool (22)
 
+- api:WBModuleDef.ExecuteAction/2 (run read)
 - mcp:action/wb_menu.describe (describe drive)
 - mcp:action/wb_menu.list (list drive)
 - mcp:handler-action/EMCP_WB_ExecuteAction.run (run drive)
+- ui:ResourceManager.Imageset/menu/ImageSet (list read)
+- ui:ResourceManager.Layout/menu/Preview (list read)
 - ui:WorldEditor/menu-item/Edit/Undo (run drive)
 - ui:WorldEditor/menu-item/Entities/Focus Selection (run drive)
 - ui:WorldEditor/menu-item/Entities/Select Layer (run drive)

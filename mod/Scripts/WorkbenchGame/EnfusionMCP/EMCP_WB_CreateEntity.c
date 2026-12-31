@@ -10,7 +10,7 @@
  *                              IEntitySource parent, vector coords, vector angles)
  */
 
-class EMCP_WB_CreateEntityRequest : JsonApiStruct
+class EMCP_WB_CreateEntityRequest : EMCP_WB_TracedRequest
 {
 	string prefab;
 	string position;
@@ -29,7 +29,7 @@ class EMCP_WB_CreateEntityRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_CreateEntityResponse : JsonApiStruct
+class EMCP_WB_CreateEntityResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;
@@ -104,7 +104,8 @@ class EMCP_WB_CreateEntity : NetApiHandler
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
 			resp.status = "error";
-			resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project; nothing was changed";
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed - " + EMCP_WB_Guard.ProjectNextStep(projectWhy);
 			return resp;
 		}
 		if (api.IsGameMode())

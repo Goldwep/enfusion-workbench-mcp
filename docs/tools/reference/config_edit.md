@@ -32,20 +32,20 @@ Read and edit Enfusion text configs offline (.conf .emat .gamemat .physmat .vhcs
 | `limit` | integer | no | read: entries (default 100). |
 | `schema` | boolean | no | read: add the API-index schema (default true). |
 | `confirm` | boolean | no | true writes; otherwise a dry run. |
-| `overwrite` | boolean | no | createInherited, override: replace an existing file. |
+| `overwrite` | boolean | no | createInherited, override: replace an existing file (a numbered .bak of it is kept). |
 | `projectPath` | string | no | Addon root. Uses the configured project when omitted. |
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/config_edit.<action>`. A row that links several actions is counted under each (16 links in all).
+Ledger rows whose `mcp` links name `mcp:action/config_edit.<action>`. A row that links several actions is counted under each (19 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `arrayAdd` | 2 | T2 1, T5 1 | `file:.conf`, `mcp:action/config_edit.arrayAdd` |
-| `arrayRemove` | 2 | T2 1, T5 1 | `file:.conf`, `mcp:action/config_edit.arrayRemove` |
-| `clear` | 2 | T2 1, T5 1 | `file:.conf`, `mcp:action/config_edit.clear` |
-| `createInherited` | 2 | T2 1, T5 1 | `file:.conf`, `mcp:action/config_edit.createInherited` |
-| `override` | 2 | T2 1, T3 1 | `file:.conf`, `mcp:action/config_edit.override` |
-| `read` | 2 | T2 1, T5 1 | `file:.conf`, `mcp:action/config_edit.read` |
-| `set` | 2 | T2 1, T5 1 | `file:.conf`, `mcp:action/config_edit.set` |
-| `setAncestor` | 2 | T2 1, T5 1 | `file:.conf`, `mcp:action/config_edit.setAncestor` |
+| `arrayAdd` | 2 | T3 1, T5 1 | `file:.conf`, `mcp:action/config_edit.arrayAdd` |
+| `arrayRemove` | 2 | T3 1, T5 1 | `file:.conf`, `mcp:action/config_edit.arrayRemove` |
+| `clear` | 2 | T3 1, T5 1 | `file:.conf`, `mcp:action/config_edit.clear` |
+| `createInherited` | 2 | T3 1, T5 1 | `file:.conf`, `mcp:action/config_edit.createInherited` |
+| `override` | 2 | T3 2 | `file:.conf`, `mcp:action/config_edit.override` |
+| `read` | 5 | T3 4, T5 1 | `file:.conf`, `file:.gamemat`, `file:.physmat` |
+| `set` | 2 | T3 1, T5 1 | `file:.conf`, `mcp:action/config_edit.set` |
+| `setAncestor` | 2 | T3 1, T5 1 | `file:.conf`, `mcp:action/config_edit.setAncestor` |

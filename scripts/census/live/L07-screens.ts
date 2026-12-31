@@ -28,7 +28,7 @@
  *
  *   npx --no tsx scripts/census/live/L07-screens.ts [--out <plan.json>] [--outline <file>] [--emit-queue <file>]
  *   npx --no tsx scripts/census/live/L07-screens.ts --really --id <lane> --sandbox <dir> --run-dir <dir>
- *       --module WorldEditor [--state mode=edit,selection=none] [--only p4-l07-screens]
+ *       --build <tag> --module WorldEditor [--state mode=edit,selection=none] [--only p4-l07-screens]
  */
 
 import { execFile } from "node:child_process";

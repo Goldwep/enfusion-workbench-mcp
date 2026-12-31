@@ -12,7 +12,21 @@
  *           the sub-editor's run folder `<run-root>/ResourceManager.<X>/` (a child process)
  *   L03     `L03-chrome.ts --really` for the same module, state, build and run folder (it reads the
  *           L01 walk file there and sends nothing for the walk)
- *   close   `File > Close` through w8-75's clean close (w8.live.ts `viewerCloseRow` and
+ *   L06     `L06-grids.ts --really` for the same module, state, build and run folder (F4 C2): it reads
+ *           the L01 walk file there too, takes L01's keys for the grid nodes L01 emitted, and sends
+ *           one read-only `wb_container describe open:ResourceManager` for its cross-check
+ *   tabs    only with `--tabs` (F4 C3; DEC-115 draft S1(a): a tab's children are its page's rows,
+ *           read with the tab selected). For each carried tab row of the sub-editor on a QTabBar
+ *           strip (dock and document tabs excluded): `wb_gui read` every tab of the strip for its
+ *           SelectionItem state; then for each tab not selected, `wb_gui select` it (watched), read
+ *           it back selected, run `L01-snapshot.ts --tab-page <row id>` into
+ *           `<run folder>/tab-<slug>/` (only the tab and its page are emitted), and `wb_gui select`
+ *           the strip's first selected tab back (watched). A strip with not exactly one tab read
+ *           selected, a tab whose read gives no selected state, a select refused, a read-back not selected or a tab walk that does not end
+ *           done is recorded and is a per-editor failure; a select back that fails
+ *           is a per-editor failure and ends the strip (its view state is left changed and the
+ *           result says which tab is up). View state only: nothing is typed, nothing saved.
+ *   close  `File > Close` through w8-75's clean close (w8.live.ts `viewerCloseRow` and
  *           `closeViewerDocument`), watched. Never Save. A save prompt is a STOP of the whole run and
  *           is not answered; no File/Close row in the carried locators leaves the tab open and is a
  *           per-editor failure.
@@ -39,7 +53,7 @@
  *
  *   npx --no tsx scripts/census/live/rewalk-subeditors.ts [--run-root <dir>]        (prints the plan; refused)
  *   npx --no tsx scripts/census/live/rewalk-subeditors.ts --really --id <lane> --sandbox <dir>
- *       --run-root <dir> --build <tag> [--only Config,Font,...] [--port <n>]
+ *       --run-root <dir> --build <tag> [--only Config,Font,...] [--tabs] [--port <n>]
  *       [--lease-path <p>] [--marker-path <p>]
  */
 
@@ -56,6 +70,7 @@ import { DEFAULT_PORT } from "../../live/netcall.js";
 import { REPO_ROOT, SANDBOX_NAME, artifactsDir } from "../../live/paths.js";
 import { outsideArtifacts } from "../../live/session-common.js";
 import { WALKERS, commandLine, walkerDefs } from "../../live/p4-1.js";
+import { tabSlug } from "./L01-snapshot.js";
 import {
   VIEWER_EXTENSIONS,
   closeViewerDocument,
@@ -87,6 +102,8 @@ export const STATE = "none";
 /** The wait after setResource before the walk (the tab draws; w8-30 polls once). */
 export const OPEN_SETTLE_MS = 2_000;
 export const RESULT_FILE = "rewalk-result.json";
+/** The wait after a tab select before the read-back and the walk (the page draws). */
+export const TAB_SETTLE_MS = 1_000;
 export const SUMMARY_FILE = "rewalk-summary.json";
 /** The eight sub-editors, in VIEWER_EXTENSIONS order. */
 export const SUB_EDITORS: readonly string[] = Object.keys(VIEWER_EXTENSIONS);
@@ -129,15 +146,34 @@ export interface RewalkOverrides {
   artifactsRoot?: string;
 }
 
-/** The walker invocation of one sub-editor (L01 or L03), with `--from` its first planned step. */
+/** The walkers of each sub-editor, in run order (L03 and L06 read L01's walk file). */
+export const SUB_EDITOR_WALKERS = ["L01", "L03", "L06"] as const;
+export type SubEditorWalker = (typeof SUB_EDITOR_WALKERS)[number];
+
+/** The walker invocation of one sub-editor (L01, L03 or L06), with `--from` its first planned step. */
 export function walkArgv(
-  walker: "L01" | "L03",
+  walker: SubEditorWalker,
   module: string,
-  o: { lane: WalkerLane; sandbox: string; runDir: string; build: string; port: number },
+  o: {
+    lane: WalkerLane;
+    sandbox: string;
+    runDir: string;
+    build: string;
+    port: number;
+    /** L01 only: the tab row the walk is taken with selected (`--tab-page`). */
+    tabPage?: string;
+  },
 ): { script: string; argv: string[] } | { refusal: string } {
   const state = parseState(STATE);
   if (typeof state === "string") return { refusal: state };
-  const steps = walkerDefs()[walker].steps({ module, state, allowOwned: false });
+  if (o.tabPage !== undefined && walker !== "L01")
+    return { refusal: `${walker} takes no --tab-page (L01 only)` };
+  const steps = walkerDefs()[walker].steps({
+    module,
+    state,
+    allowOwned: false,
+    ...(o.tabPage !== undefined ? { tabPage: o.tabPage } : {}),
+  });
   if (!steps.length) return { refusal: `${walker} plans no step for ${module}` };
   return {
     script: WALKERS[walker],
@@ -160,8 +196,45 @@ export function walkArgv(
       String(o.port),
       "--from",
       steps[0].id,
+      ...(o.tabPage !== undefined ? ["--tab-page", o.tabPage] : []),
     ],
   };
+}
+
+/**
+ * The carried tab rows of a sub-editor on QTabBar strips, by strip (the row id without its last
+ * segment), in record order. Dock tabs (`@QMainWindowTabBar`) and the document tab
+ * (`DockingTabBar`) are left out: their pages are docks and editors, not a tab page (F4 C3).
+ */
+export function tabStrips(
+  records: Map<string, LocatorRecord>,
+  module: string,
+): Map<string, LocatorRecord[]> {
+  const prefix = `ui:${module}/tab/`;
+  const out = new Map<string, LocatorRecord[]>();
+  for (const r of records.values()) {
+    if (!r.rowId.startsWith(prefix)) continue;
+    const rest = r.rowId.slice(prefix.length);
+    const cut = rest.lastIndexOf("/");
+    if (cut <= 0) continue; // no strip segment: the document tab
+    const strip = rest.slice(0, cut);
+    if (/QMainWindowTabBar|DockingTabBar/.test(strip)) continue;
+    const a = out.get(strip) ?? [];
+    a.push(r);
+    out.set(strip, a);
+  }
+  return out;
+}
+
+/** The tab's run folder below the sub-editor's (`tab-<slug>`). */
+export function tabRunDir(runDir: string, module: string, rowId: string): string {
+  return join(runDir, `tab-${tabSlug(module, rowId)}`);
+}
+
+/** wb_gui read's SelectionItem state of a row (`readback.selected`): true, false or null. */
+export function selectedOf(r: ToolResponse | null | undefined): boolean | null {
+  const rb = r?.ok ? (r.readback as Raw | undefined) : undefined;
+  return typeof rb?.selected === "boolean" ? rb.selected : null;
 }
 
 /** `--only Config,Font` (or the full module ids) to module ids; a string is the problem. */
@@ -239,7 +312,8 @@ export async function main(argv: string[], over: RewalkOverrides = {}): Promise<
     say(e instanceof Error ? e.message : String(e));
     return EXIT.usage;
   }
-  const unknown = [...args.flags].filter((f) => f !== "really");
+  const unknown = [...args.flags].filter((f) => f !== "really" && f !== "tabs");
+  const tabs = args.flags.has("tabs");
   if (unknown.length || args.positional.length) {
     say(`unknown option(s): ${[...unknown.map((f) => `--${f}`), ...args.positional].join(", ")}`);
     return EXIT.usage;
@@ -268,7 +342,7 @@ export async function main(argv: string[], over: RewalkOverrides = {}): Promise<
     say(
       `  ${m}: open one vanilla .${VIEWER_EXTENSIONS[m]} (wb_resources search, wb_module setResource)`,
     );
-    for (const w of ["L01", "L03"] as const) {
+    for (const w of SUB_EDITOR_WALKERS) {
       const a = walkArgv(w, m, {
         lane,
         sandbox: o.sandbox ?? "<sandbox>",
@@ -278,7 +352,11 @@ export async function main(argv: string[], over: RewalkOverrides = {}): Promise<
       });
       say(`    ${"refusal" in a ? `${w}: ${a.refusal}` : commandLine(a.script, a.argv)}`);
     }
-    say(`    File > Close (w8-75 clean close; never Save; a prompt stops the run)`);
+    if (tabs)
+      say(
+        `    tabs: each carried QTabBar tab of ${m} not selected: wb_gui select, L01 --tab-page <row id> into ${join(root, m)}/tab-<slug>, wb_gui select the strip's first tab back`,
+      );
+    say("    File > Close (w8-75 clean close; never Save; a prompt stops the run)");
   }
   if (!args.flags.has("really") || !o.id) {
     say("refused: the re-walk acts only with --really and --id <lane>");
@@ -327,6 +405,7 @@ export async function main(argv: string[], over: RewalkOverrides = {}): Promise<
       lane: { id: o.id, leasePath: o["lease-path"], markerPath: o["marker-path"] },
       port,
       say,
+      tabs,
     });
   } finally {
     if (realLane) realLane.stopHeartbeat();
@@ -341,6 +420,8 @@ export interface RewalkRun {
   lane: WalkerLane;
   port: number;
   say: (line: string) => void;
+  /** `--tabs`: the tab-page loop after the walks (F4 C3). */
+  tabs?: boolean;
 }
 
 /** The re-walk after the CLI checks: the gate, then each sub-editor; the summary is always written. */
@@ -462,9 +543,9 @@ export async function runRewalk(deps: RewalkDeps, r: RewalkRun): Promise<number>
         continue;
       }
       res.opened = true;
-      // ── L01, then L03 (it reads L01's walk file in the same run folder) ──
+      // ── L01, then L03 and L06 (they read L01's walk file in the same run folder) ──
       const exits: Record<string, number> = {};
-      for (const w of ["L01", "L03"] as const) {
+      for (const w of SUB_EDITOR_WALKERS) {
         deps.heartbeat();
         const a = walkArgv(w, module, {
           lane: r.lane,
@@ -491,12 +572,127 @@ export async function runRewalk(deps: RewalkDeps, r: RewalkRun): Promise<number>
           );
         if (code !== EXIT.done) failures.push(`${w} exit ${code} (${EXIT_NAME[code] ?? "?"})`);
       }
-      res.walked = exits.L01 === EXIT.done && exits.L03 === EXIT.done;
+      res.walked = SUB_EDITOR_WALKERS.every((w) => exits[w] === EXIT.done);
+      // ── tab pages (F4 C3), only after a whole base walk ──
+      if (r.tabs && res.walked) {
+        const strips = tabStrips(records, module);
+        const tabRecs: Raw[] = [];
+        res.tabs = tabRecs;
+        const gui = (action: string, rowId: string) =>
+          deps.tool("wb_gui", {
+            action,
+            rowId,
+            ...(action === "read" ? {} : { confirm: true }),
+            pid: deps.recordedPid() ?? undefined,
+          });
+        if (strips.size === 0)
+          res.tabsNote = `no carried QTabBar tab row of ${module} in the ${r.build} locators`;
+        for (const [strip, rows] of strips) {
+          deps.heartbeat();
+          const before = await phase(async () => {
+            const out: Array<{ rowId: string; selected: boolean | null; read: Raw | null }> = [];
+            for (const t of rows) {
+              const rd = await gui("read", t.rowId);
+              out.push({ rowId: t.rowId, selected: selectedOf(rd), read: brief(rd) });
+            }
+            return out;
+          });
+          const first = before.filter((x) => x.selected === true);
+          if (first.length !== 1) {
+            tabRecs.push({
+              strip,
+              done: false,
+              why: `${first.length} tabs read selected; the strip is skipped`,
+              before,
+            });
+            continue;
+          }
+          const back = first[0].rowId;
+          for (const t of before) {
+            if (t.selected === true) continue;
+            if (t.selected === null) {
+              // C3-fix: a tab whose read gave no selected state is recorded, not dropped.
+              tabRecs.push({
+                strip,
+                rowId: t.rowId,
+                done: false,
+                why: "read gave no selected state",
+                read: t.read,
+              });
+              continue;
+            }
+            deps.heartbeat();
+            const rec: Raw = { strip, rowId: t.rowId, done: false };
+            tabRecs.push(rec);
+            const sel = await phase(async () => {
+              const a = await gui("select", t.rowId);
+              if (!a.ok) return { a, now: null as boolean | null };
+              await deps.sleep(TAB_SETTLE_MS);
+              return { a, now: selectedOf(await gui("read", t.rowId)) };
+            });
+            rec.select = brief(sel.a);
+            if (!sel.a.ok) {
+              rec.why = `select refused: ${sel.a.code ?? ""} ${sel.a.message ?? ""}`.trim();
+              continue;
+            }
+            if (sel.now === true) {
+              const tabDir = tabRunDir(runDir, module, t.rowId);
+              const a = walkArgv("L01", module, {
+                lane: r.lane,
+                sandbox: r.sandbox,
+                runDir: tabDir,
+                build: r.build,
+                port: r.port,
+                tabPage: t.rowId,
+              });
+              if ("refusal" in a) rec.why = a.refusal;
+              else {
+                const code = await deps.walk(a.script, a.argv);
+                rec.l01 = {
+                  exit: code,
+                  exitName: EXIT_NAME[code] ?? String(code),
+                  command: commandLine(a.script, a.argv),
+                  runDir: tabDir,
+                };
+                if (code === EXIT.handoff || code === EXIT.aborted)
+                  throw new StopBattery(
+                    code === EXIT.handoff ? "handoff" : "aborted",
+                    `L01 --tab-page ${t.rowId} ended in ${EXIT_NAME[code]} (exit ${code}): a dialog or another project may be up; nothing more is sent`,
+                  );
+                rec.done = code === EXIT.done;
+                if (code !== EXIT.done) rec.why = `L01 exit ${code} (${EXIT_NAME[code] ?? "?"})`;
+              }
+            } else rec.why = `read back after the select: selected ${String(sel.now)}`;
+            // the strip's first tab back, whatever the walk did
+            const restore = await phase(async () => {
+              const b = await gui("select", back);
+              if (!b.ok) return { b, now: null as boolean | null };
+              await deps.sleep(TAB_SETTLE_MS);
+              return { b, now: selectedOf(await gui("read", back)) };
+            });
+            rec.back = { rowId: back, answer: brief(restore.b), selected: restore.now };
+            if (!restore.b.ok || restore.now !== true) {
+              failures.push(
+                `tabs: ${back} not selected back after ${t.rowId}; ${t.rowId} may be left up`,
+              );
+              rec.leftUp = t.rowId;
+              break;
+            }
+          }
+        }
+        const notDone = tabRecs.filter((x) => x.done !== true);
+        // C3-fix: a tab not walked fails the editor, as a base walker's exit does.
+        for (const x of notDone)
+          failures.push(`tabs: ${String(x.rowId ?? x.strip)} not done (${String(x.why ?? "?")})`);
+        r.say(
+          `${module}: tabs ${tabRecs.length - notDone.length} walked, ${notDone.length} not done`,
+        );
+      }
       // ── close ──
       const row = viewerCloseRow(records, module);
       if (!row) {
         res.close = { done: false, why: `no ${module} File/Close row in the ${r.build} locators` };
-        failures.push(`close: no File/Close locator (the tab is left open)`);
+        failures.push("close: no File/Close locator (the tab is left open)");
         finish();
         continue;
       }

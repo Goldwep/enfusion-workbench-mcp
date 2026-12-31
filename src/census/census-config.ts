@@ -41,12 +41,25 @@ export const enumeratorDefSchema = z
     id_prefixes: z.array(z.string().regex(/^[a-z]+:$/)).min(1),
     ref_pattern: z.string().min(1),
     provisional: z.boolean().optional(),
+    /**
+     * A one-time import that does not observe the build (E01, the recon import):
+     * once it has a file at any build it is not pending at a later one, and it
+     * is not re-run per build. A re-run would stamp its rows with the new build
+     * and make rows the build no longer has read as seen on it (FINISH-PLAN F2,
+     * "E01 ... built or dispositioned"; `diff-builds.ts` "not re-walked").
+     * Only valid with `observes_build: false`.
+     */
+    one_time: z.boolean().optional(),
     confidence_max: z.enum(CONFIDENCES).optional(),
     confidence_rules: z
       .array(z.object({ ref_matches: z.string().min(1), max: z.enum(CONFIDENCES) }).strict())
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((d) => !d.one_time || !d.observes_build, {
+    message: "one_time is only valid with observes_build false",
+    path: ["one_time"],
+  });
 export type EnumeratorDef = z.infer<typeof enumeratorDefSchema>;
 
 export const expectedSchema = z
@@ -64,6 +77,23 @@ export const expectedSchema = z
   );
 export type Expected = z.infer<typeof expectedSchema>;
 
+/**
+ * A named rule under which a row of the universe that only `enumerator` saw (no independent second
+ * source) is accepted on that one source. Each rule cites the ruling that allows it (`basis`) and
+ * says why that source is enough (`reason`). G2 counts the rows each rule accepts in its summary,
+ * so the acceptance is visible in `report.ts --summary` and COVERAGE.md. Rows seen only by an
+ * enumerator no rule names keep the plain treatment (a second source or an explanation).
+ */
+export const singleSourceRuleSchema = z
+  .object({
+    rule: z.string().regex(/^[a-z0-9-]+$/),
+    enumerator: z.string().regex(ENUMERATOR_ID_PATTERN),
+    basis: z.string().regex(/^DEC-\d+/),
+    reason: z.string().min(1),
+  })
+  .strict();
+export type SingleSourceRule = z.infer<typeof singleSourceRuleSchema>;
+
 export const universeSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9:._-]+$/i),
@@ -75,6 +105,7 @@ export const universeSchema = z
     id_prefix: z.string().min(1).optional(),
     expected: expectedSchema.optional(),
     closure: z.literal("two-independent-sources"),
+    single_source_rules: z.array(singleSourceRuleSchema).optional(),
   })
   .strict();
 export type Universe = z.infer<typeof universeSchema>;

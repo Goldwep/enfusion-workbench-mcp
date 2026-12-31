@@ -110,6 +110,19 @@ export interface CensusRowLite {
   label: string | null;
   risk: string | null;
   locator: LedgerLocator | null;
+  /**
+   * The row's ledger sources, slimmed to the build, the enumerator and the observed state (plan 4.3):
+   * w8-30 reads them to tell a state-dependent locator from a failed one. Absent: the row has none.
+   */
+  sources?: CensusSourceLite[];
+}
+
+/** One ledger source of a row, as the driver keeps it. */
+export interface CensusSourceLite {
+  build: string;
+  enumerator: string | null;
+  /** The state the enumerator saw the element in; null or {} : the default state. */
+  observed_state: Record<string, string> | null;
 }
 
 /**
@@ -379,6 +392,7 @@ function slimRow(v: unknown): CensusRowLite | null {
   const r = v as Record<string, unknown> | null;
   if (!r || typeof r.id !== "string") return null;
   const loc = r.locator as LedgerLocator | null | undefined;
+  const sources = Array.isArray(r.sources) ? r.sources.flatMap(slimSource) : [];
   return {
     id: r.id,
     module: typeof r.module === "string" ? r.module : null,
@@ -386,7 +400,29 @@ function slimRow(v: unknown): CensusRowLite | null {
     label: typeof r.label === "string" ? r.label : null,
     risk: typeof r.risk === "string" ? r.risk : null,
     locator: loc && typeof loc === "object" ? loc : null,
+    ...(sources.length ? { sources } : {}),
   };
+}
+
+function slimSource(v: unknown): CensusSourceLite[] {
+  const s = v as Record<string, unknown> | null;
+  if (!s || typeof s.build !== "string") return [];
+  const st = s.observed_state;
+  const state: Record<string, string> | null =
+    st && typeof st === "object" && !Array.isArray(st)
+      ? Object.fromEntries(
+          Object.entries(st as Record<string, unknown>).filter(
+            (e): e is [string, string] => typeof e[1] === "string",
+          ),
+        )
+      : null;
+  return [
+    {
+      build: s.build,
+      enumerator: typeof s.enumerator === "string" ? s.enumerator : null,
+      observed_state: state,
+    },
+  ];
 }
 
 /** The ui rows of a ledger shard text (other dimensions have no GUI element). */

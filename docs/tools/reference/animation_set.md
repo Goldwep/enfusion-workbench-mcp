@@ -43,11 +43,11 @@ Ledger rows whose `mcp` links name `mcp:action/animation_set.<action>`. A row th
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `addAnimation` | 2 | T2 1, T3 1 | `file:.ast`, `mcp:action/animation_set.addAnimation` |
-| `addColumn` | 2 | T2 1, T3 1 | `file:.ast`, `mcp:action/animation_set.addColumn` |
-| `addGroup` | 2 | T2 1, T3 1 | `file:.ast`, `mcp:action/animation_set.addGroup` |
-| `create` | 2 | T2 1, T5 1 | `file:.ast`, `mcp:action/animation_set.create` |
-| `map` | 2 | T2 1, T5 1 | `file:.asi`, `mcp:action/animation_set.map` |
-| `read` | 3 | T2 2, T5 1 | `file:.asi`, `file:.ast`, `mcp:action/animation_set.read` |
-| `unmap` | 2 | T2 1, T3 1 | `file:.asi`, `mcp:action/animation_set.unmap` |
-| `validate` | 3 | T2 2, T5 1 | `file:.asi`, `file:.ast`, `mcp:action/animation_set.validate` |
+| `addAnimation` | 2 | T3 2 | `file:.ast`, `mcp:action/animation_set.addAnimation` |
+| `addColumn` | 2 | T3 2 | `file:.ast`, `mcp:action/animation_set.addColumn` |
+| `addGroup` | 2 | T3 2 | `file:.ast`, `mcp:action/animation_set.addGroup` |
+| `create` | 2 | T3 1, T5 1 | `file:.ast`, `mcp:action/animation_set.create` |
+| `map` | 2 | T3 1, T5 1 | `file:.asi`, `mcp:action/animation_set.map` |
+| `read` | 3 | T3 2, T5 1 | `file:.asi`, `file:.ast`, `mcp:action/animation_set.read` |
+| `unmap` | 2 | T3 2 | `file:.asi`, `mcp:action/animation_set.unmap` |
+| `validate` | 3 | T3 2, T5 1 | `file:.asi`, `file:.ast`, `mcp:action/animation_set.validate` |

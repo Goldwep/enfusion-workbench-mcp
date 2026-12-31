@@ -1,7 +1,7 @@
 # wb_link
 
 ```text
-enfusion:// links. parse and build: WorldEditor (world;pos;angles;time;entity), ResourceManager (~addon:path), ScriptEditor (path;line), editor-only links, the web redirect prefix. fromView: the open World Editor view as a link. open: dispatch a link through wb_module, wb_view and wb_script_editor (dry run unless confirm). Web links are answered, never opened.
+enfusion:// links. parse and build: WorldEditor (world;pos;angles;time;entity), ResourceManager (~addon:path), ScriptEditor (path;line), editor-only links, the web redirect prefix. fromView: the open World Editor view as a link. open: dispatch a link through wb_module, wb_view and wb_script_editor (dry run; confirm GATED). Web links are answered, never opened.
 ```
 
 | Field | Value |
@@ -31,7 +31,7 @@ enfusion:// links. parse and build: WorldEditor (world;pos;angles;time;entity), 
 | `entity` | string | no | build world: EntityID |
 | `line` | integer | no | build script |
 | `webPrefix` | boolean | no | build, fromView: add the redirect prefix |
-| `confirm` | boolean | no | open: dispatch (else dry run) |
+| `confirm` | boolean | no | open: dispatch (else dry run); answers GATED until probe P-W8-11 |
 
 ## Linked census rows
 
@@ -39,7 +39,7 @@ Ledger rows whose `mcp` links name `mcp:action/wb_link.<action>`. A row that lin
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `build` | 17 | T0 5, T1 11, T3 1 | `link:Editor-only-links`, `link:Resource-Manager-link`, `link:Script-Editor-link` |
-| `fromView` | 3 | T0 1, T1 1, T3 1 | `link:World-Editor-link`, `link:enfusion://WorldEditor`, `mcp:action/wb_link.fromView` |
-| `open` | 16 | T0 5, T1 10, T3 1 | `link:Editor-only-links`, `link:Resource-Manager-link`, `link:Script-Editor-link` |
-| `parse` | 17 | T0 5, T1 11, T3 1 | `link:Editor-only-links`, `link:Resource-Manager-link`, `link:Script-Editor-link` |
+| `build` | 17 | T0 5, T1 8, T2 3, T3 1 | `link:Editor-only-links`, `link:Resource-Manager-link`, `link:Script-Editor-link` |
+| `fromView` | 3 | T0 1, T2 1, T3 1 | `link:World-Editor-link`, `link:enfusion://WorldEditor`, `mcp:action/wb_link.fromView` |
+| `open` | 16 | T0 5, T1 8, T2 2, T3 1 | `link:Editor-only-links`, `link:Resource-Manager-link`, `link:Script-Editor-link` |
+| `parse` | 17 | T0 5, T1 8, T2 3, T3 1 | `link:Editor-only-links`, `link:Resource-Manager-link`, `link:Script-Editor-link` |

@@ -4,7 +4,7 @@
  *
  *   npx --no tsx scripts/census/live/L03-chrome.ts [--out <plan.json>] [--outline <file>] [--module <Id>]
  *   npx --no tsx scripts/census/live/L03-chrome.ts --really --id <lane> --sandbox <dir> --run-dir <dir>
- *       --module WorldEditor [--state mode=edit,selection=none] --from p4-l03-chrome
+ *       --build <tag> --module WorldEditor [--state mode=edit,selection=none] --from p4-l03-chrome
  *
  * Steps, in queue order (read-only, then reversible):
  *   p4-l03-chrome        one passive walk (`uia-read`, tools/uia/walk.ts) of the module's main window;
@@ -51,10 +51,13 @@ import {
   laneArgv,
   normalizeLabel,
   objectNameOf,
+  registeredKinds,
   runWalker,
+  stableKeyName,
   stateFor,
   stateKey,
   stateTag,
+  volatileKeyNote,
   type LiveKind,
   type LiveObservation,
   type ObservedState,
@@ -63,6 +66,7 @@ import {
   type WalkerLane,
   type WalkerStepContext,
 } from "./common.js";
+import { snapshotLines, type WalkDoc as L01WalkDoc } from "./L01-snapshot.js";
 
 export const SCRIPT = "scripts/census/live/L03-chrome.ts";
 
@@ -162,6 +166,7 @@ type Role =
   | "tool"
   | "statusbar"
   | "status-item"
+  | "adopted"
   | "skip";
 
 const KIND_OF_ROLE: Partial<Record<Role, LiveKind>> = {
@@ -224,8 +229,20 @@ interface Found {
   rowChildren: Found[];
 }
 
+/**
+ * F4 C3(b): how a toolbar child that is not a QToolButton fares. `row`: L01 emits it as a row of a
+ * kind L03 may emit, so L03 emits the same line (role `adopted`); `none`: it is no row in either
+ * walker (a Text folded into its control's label, a childless dismissed node); `missing`: anything
+ * else (a deferred node, a dismissed wrapper with rows below it, a kind L03 is not registered for),
+ * and the toolbar claims no children_count.
+ */
+export type AdoptVerdict = "row" | "none" | "missing";
+
 /** Collect the chrome nodes of one walk, with their tree paths (`0/4/0`). */
-export function collectChrome(tree: WalkNode): Found[] {
+export function collectChrome(
+  tree: WalkNode,
+  adopt?: (n: WalkNode, path: string) => AdoptVerdict,
+): Found[] {
   const out: Found[] = [];
   const root: Found = { node: tree, path: "0", role: "window", parent: null, rowChildren: [] };
   out.push(root);
@@ -237,6 +254,24 @@ export function collectChrome(tree: WalkNode): Found[] {
       const r = roleOf(c, role);
       if (r === "separator") return;
       if (r === "skip") {
+        // F4 C3(b): a toolbar's value control (ComboBox, Spinner, Edit, Slider, a QPushButton or
+        // QCheckBox) is L01's row; L03 emits the same line so the count matches its rows.
+        if (role === "toolbar" && adopt) {
+          const v = adopt(c, cpath);
+          if (v === "none") return;
+          if (v === "row") {
+            const f: Found = {
+              node: c,
+              path: cpath,
+              role: "adopted",
+              parent: row,
+              rowChildren: [],
+            };
+            out.push(f);
+            row.rowChildren.push(f);
+            return;
+          }
+        }
         // a toolbar or tab strip with a child that is not a row has no children_count
         if (role === "toolbar" || role === "tabstrip") {
           complete = false;
@@ -312,9 +347,33 @@ export interface ChromeResult {
  */
 export function chromeLines(
   tree: WalkNode,
-  o: { module: string; state: ObservedState; ref: (path: string) => string },
+  o: {
+    module: string;
+    state: ObservedState;
+    ref: (path: string) => string;
+    /**
+     * F4 C3: L01's lines of the same walk by tree path (`l01LinesByPath`). With them, a QTabBar
+     * strip and its tabs take L01's keys (the strip's name follows the selected tab: D3's 13
+     * duplicate ids) and a toolbar's value controls are emitted as L01 emits them.
+     */
+    l01?: ReadonlyMap<string, LiveObservation>;
+    /** The kinds L03 may emit (universes.json; tests pass their own). */
+    kinds?: readonly string[];
+  },
 ): ChromeResult {
-  const found = collectChrome(tree);
+  const kinds = new Set(o.kinds ?? registeredKinds()["L03"] ?? []);
+  const l01 = o.l01;
+  const adopt = l01
+    ? (n: WalkNode, path: string): AdoptVerdict => {
+        if (cls(n) === "QToolBarSeparator") return "none";
+        const l = l01.get(path);
+        if (!l) return n.controlType === "Text" ? "none" : "missing";
+        if (l.dismissed_by !== undefined)
+          return (n.children ?? []).length === 0 ? "none" : "missing";
+        return kinds.has(l.kind) ? "row" : "missing";
+      }
+    : undefined;
+  const found = collectChrome(tree, adopt);
   const candCount = new Map<string, number>();
   for (const f of found) {
     const kind = KIND_OF_ROLE[f.role];
@@ -328,7 +387,7 @@ export function chromeLines(
   const lines: LiveObservation[] = [];
   for (const f of found) {
     const kind = KIND_OF_ROLE[f.role];
-    if (!kind) continue;
+    if (!kind && f.role !== "adopted") continue;
     const parentLine = f.parent ? lineOf.get(f.parent) : undefined;
     if (f.parent && !parentLine) continue;
     const ancestors: string[] = [];
@@ -336,22 +395,78 @@ export function chromeLines(
       const l = lineOf.get(p);
       if (l) ancestors.unshift(segmentOf(l));
     }
+    if (f.role === "adopted") {
+      const src = l01?.get(f.path);
+      const parentId = parentLine ? deriveId(parentLine) : null;
+      if (
+        !src ||
+        !parentLine ||
+        !src.parent_key ||
+        deriveId(src.parent_key as LiveObservation) !== parentId
+      ) {
+        // L01 files it under another parent: emitting it here would disagree on the parent
+        if (f.parent) f.parent.complete = false;
+        continue;
+      }
+      const rest: LiveObservation = { ...src };
+      delete rest.children_count;
+      delete rest.control_type;
+      delete rest.dismissed_by;
+      const line: LiveObservation = {
+        ...rest,
+        parent_key: {
+          dim: parentLine.dim,
+          kind: parentLine.kind,
+          module: parentLine.module,
+          key: parentLine.key,
+        },
+        observed_state: stateFor(o.module, src.kind, o.state),
+        ref: o.ref(f.path),
+      };
+      const lid = `${deriveId(line)}|${JSON.stringify(line.observed_state)}`;
+      if (seen.has(lid)) {
+        duplicates.push(`${deriveId(line)} at n/${f.path}`);
+        if (f.parent) f.parent.complete = false;
+        continue;
+      }
+      seen.add(lid);
+      lineOf.set(f, line);
+      lines.push(line);
+      counts[line.kind] = (counts[line.kind] ?? 0) + 1;
+      continue;
+    }
+    if (!kind) continue;
     const unverified: string[] = [];
     let label = nm(f.node);
     let confidence: LiveObservation["confidence"] = "high";
     let key: LiveObservation["key"];
-    if (f.role === "tool") {
+    // F4 C3: a QTabBar strip and its tabs take L01's key from the same walk (the strip's name is
+    // its selected tab's label, so a name key changes with the selection).
+    const qtTabBar =
+      (f.role === "tabstrip" && cls(f.node) === "QTabBar") ||
+      (f.role === "tab" && f.parent !== null && cls(f.parent.node) === "QTabBar");
+    const l01Key = qtTabBar ? l01?.get(f.path) : undefined;
+    if (l01Key && l01Key.kind === kind && l01Key.dismissed_by === undefined) {
+      key = l01Key.key;
+      if (l01Key.confidence !== "high") confidence = l01Key.confidence;
+      unverified.push(
+        "keyed as L01 keys the same node (F4 C3: a strip's name follows its selected tab)",
+      );
+    } else if (f.role === "tool") {
       label = nm(f.dock!);
       key = { path: [...ancestors, label] };
       confidence = "medium";
       unverified.push(`tool named by its dock's title; panel class ${cls(f.node)}`);
     } else {
+      // F4 C3(c): a build string, an item count or coordinates key by their stable part.
+      const stable = stableKeyName(normalizeLabel(label));
+      if (stable.rule) unverified.push(volatileKeyNote(stable.rule));
       const id = chooseKey(
         {
           automationId: aid(f.node) || undefined,
           className: cls(f.node) || undefined,
           ancestorLabels: ancestors,
-          name: label,
+          name: stable.rule ? stable.name : label,
           unnamedOrdinal: f.ordinal,
           moduleWindow: f.role === "window",
         },
@@ -413,6 +528,27 @@ export function chromeLines(
       l.children_count = kids.length;
   }
   return { lines, duplicates, counts };
+}
+
+/**
+ * F4 C3: L01's lines of a walk by tree path (the `#n/<path>` of their ref), for chromeLines.
+ * Undefined when L01 cannot read the document: L03 then keys and counts as before.
+ */
+export function l01LinesByPath(
+  doc: WalkDoc,
+  o: { module: string; state: ObservedState; sha256: string },
+): Map<string, LiveObservation> | undefined {
+  try {
+    const { lines } = snapshotLines(doc as unknown as L01WalkDoc, o);
+    const out = new Map<string, LiveObservation>();
+    for (const l of lines) {
+      const i = l.ref.indexOf("#n/");
+      if (i >= 0) out.set(l.ref.slice(i + 3), l);
+    }
+    return out;
+  } catch {
+    return undefined;
+  }
 }
 
 // ── Window menu toggles (passive read) ─────────────────────────────────────────
@@ -606,6 +742,7 @@ function chromeStep(module: string, kernel: () => L03Kernel): WalkerStep {
         module,
         state: ctx.opts.state,
         ref: refOf(w.sha256),
+        l01: l01LinesByPath(w.doc, { module, state: ctx.opts.state, sha256: w.sha256 }),
       });
       const lines = fresh(k, ctx.obsPath, r.lines);
       ctx.emit(lines);

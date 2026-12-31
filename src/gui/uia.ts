@@ -33,6 +33,8 @@
  */
 
 import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -77,6 +79,27 @@ export function powershellArgs(script: string): string[] {
 export const UTF8_OUTPUT_PRELUDE =
   "try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}";
 
+/**
+ * Longest script text sent as -EncodedCommand. Windows caps a command line at 32,767 characters and
+ * base64 of UTF-16 takes 8 characters for every 3 of script. The snapshot script grew past that in
+ * the 2026-11-30 audit fixes and every snapshot and find failed with `spawn ENAMETOOLONG` (seen live
+ * on 2026-12-01). A longer script is written to a temp file and run by a short bootstrap that reads
+ * it as a script block: the same trust as -EncodedCommand, and no execution-policy change.
+ */
+export const MAX_ENCODED_SCRIPT_CHARS = 10_000;
+
+/** Environment variable the bootstrap reads the script path from. */
+export const SCRIPT_FILE_ENV = "EMCP_GUI_SCRIPT_FILE";
+
+/** The bootstrap run in place of a script that is too long for the command line. */
+export const FILE_BOOTSTRAP = `. ([scriptblock]::Create([System.IO.File]::ReadAllText($env:${SCRIPT_FILE_ENV}, [System.Text.Encoding]::UTF8)))`;
+
+/** How `script` is started: its full text, and whether it travels in a temp file instead of argv. */
+export function planPowerShellStart(script: string): { viaFile: boolean; text: string } {
+  const text = `${UTF8_OUTPUT_PRELUDE}\n${script}`;
+  return { viaFile: text.length > MAX_ENCODED_SCRIPT_CHARS, text };
+}
+
 export const runPowerShell: PowerShellRunner = (script, opts) => {
   if (process.platform !== "win32") {
     return Promise.resolve({
@@ -86,18 +109,47 @@ export const runPowerShell: PowerShellRunner = (script, opts) => {
       error: "the GUI layer is Windows-only",
     });
   }
+  const start = planPowerShellStart(script);
+  let dir: string | null = null;
+  const extraEnv: Record<string, string> = {};
+  let args: string[];
+  if (start.viaFile) {
+    try {
+      dir = mkdtempSync(join(tmpdir(), "emcp-gui-"));
+      const file = join(dir, "script.ps1");
+      writeFileSync(file, start.text, "utf-8");
+      extraEnv[SCRIPT_FILE_ENV] = file;
+    } catch {
+      if (dir) rmSync(dir, { recursive: true, force: true });
+      return Promise.resolve({
+        ok: false,
+        stdout: "",
+        stderr: "",
+        error: "could not write the script to the temp folder",
+      });
+    }
+    args = powershellArgs(FILE_BOOTSTRAP);
+  } else args = powershellArgs(start.text);
+  const cleanup = (): void => {
+    try {
+      if (dir) rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // a leftover temp script holds no caller value
+    }
+  };
   return new Promise((resolvePromise) => {
     execFile(
       powershellExe(),
-      powershellArgs(`${UTF8_OUTPUT_PRELUDE}\n${script}`),
+      args,
       {
         encoding: "utf8",
         timeout: opts.timeoutMs,
         windowsHide: true,
         maxBuffer: 16 * 1024 * 1024,
-        env: { ...process.env, ...opts.env },
+        env: { ...process.env, ...opts.env, ...extraEnv },
       },
       (err, stdout, stderr) => {
+        cleanup();
         resolvePromise({
           ok: !err,
           stdout: String(stdout),

@@ -34,7 +34,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_Validate"
  */
 
-class EMCP_WB_ValidateRequest : JsonApiStruct
+class EMCP_WB_ValidateRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! material: the .emat; texture, fixTexture: the source texture (its meta's resource)
@@ -56,7 +56,7 @@ class EMCP_WB_ValidateRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ValidateResponse : JsonApiStruct
+class EMCP_WB_ValidateResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -184,19 +184,23 @@ class EMCP_WB_Validate : NetApiHandler
 		ResourceManager resourceManager = Workbench.GetModule(ResourceManager);
 		if (!resourceManager)
 			return "the Resource Manager is not open: GetModule returned null";
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.TextureHazard#7fc95492|else");
 		int varCount = mat.GetNumVars();
 		for (int i = 0; i < varCount; i++)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.TextureHazard#3bc9146d|then");
 			string varName = mat.GetVarName(i);
 			ResourceName texture = "";
 			mat.Get(varName, texture);
 			if (!texture.Contains(".edds"))
 				continue;
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.TextureHazard#e3aec693|else");
 			string texturePath = texture;
 			if (texturePath.EndsWith(" 0"))
 				texturePath = texturePath.Substring(0, texturePath.Length() - 2);
 			if (texturePath.Length() < 18)
 				return varName + ": the texture value is shorter than a GUID: " + texturePath;
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.TextureHazard#c0735cfb|else");
 			string guid = texturePath.Substring(0, 18);
 			// CheckTextures reports a wrong GUID and returns there: nothing past it runs.
 			if (Workbench.GetResourceName(guid) == guid)
@@ -234,16 +238,20 @@ class EMCP_WB_Validate : NetApiHandler
 		string why = "";
 		if (!EMCP_WB_Meta.SourcePath(req.path, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#afda3275|then");
 			Answer(resp, "error", INVALID_ARGUMENT, why, "the .emat's project-relative path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#afda3275|else");
 		string lowerPath = clean;
 		lowerPath.ToLower();
 		if (!lowerPath.EndsWith(".emat"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#0eacc77e|then");
 			Answer(resp, "error", UNSUPPORTED_TYPE, "material validates an .emat, got " + clean, "a material file (.emat)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#0eacc77e|else");
 		// BI's MaterialValidator loads a "{GUID}path" name; the registered name is used when the
 		// resource database knows one, else the path (review V2).
 		ResourceName materialName = clean;
@@ -254,21 +262,27 @@ class EMCP_WB_Validate : NetApiHandler
 		Resource holder = BaseContainerTools.LoadContainer(materialName);
 		if (!holder || !holder.IsValid())
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#936fe01a|then");
 			Answer(resp, "error", PATH_NOT_FOUND, "LoadContainer found no valid resource at " + clean, "an existing .emat");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#936fe01a|else");
 		BaseResourceObject resourceObject = holder.GetResource();
 		if (!resourceObject)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#6e9f871a|then");
 			Answer(resp, "error", PATH_NOT_FOUND, "GetResource returned null for " + clean, "an existing .emat");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#6e9f871a|else");
 		BaseContainer mat = resourceObject.ToBaseContainer();
 		if (!mat)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#3b57d156|then");
 			Answer(resp, "error", UNSUPPORTED_TYPE, "the resource is not a BaseContainer: " + clean, "a material file (.emat)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#3b57d156|else");
 
 		MaterialValidatorUtils utils = new MaterialValidatorUtils();
 		MaterialValidatorResponse report = new MaterialValidatorResponse();
@@ -278,7 +292,10 @@ class EMCP_WB_Validate : NetApiHandler
 		utils.CheckDependencies(mat, report);
 		string hazard = TextureHazard(mat);
 		if (hazard == "")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateMaterial#053db2f1|then");
 			utils.CheckTextures(mat, report);
+		}
 
 		int highest = 0;
 		int reportCount = report.reports.Count();
@@ -404,6 +421,7 @@ class EMCP_WB_Validate : NetApiHandler
 		done = 1;
 		if (!stop)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.RunChecks#0f790715|then");
 			result = types.CheckAncestors(op, resourceName, meta, texType);
 			if (result == TextureCheckResult.SomethingChanged)
 				changed = true;
@@ -412,6 +430,7 @@ class EMCP_WB_Validate : NetApiHandler
 		}
 		if (!stop)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.RunChecks#0f790715|then");
 			result = types.CheckUnnecessarySettingInPc(op, resourceName, meta);
 			if (result == TextureCheckResult.SomethingChanged)
 				changed = true;
@@ -420,6 +439,7 @@ class EMCP_WB_Validate : NetApiHandler
 		}
 		if (!stop)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.RunChecks#0f790715|then");
 			result = types.CheckSuspiciousNonPcSetting(op, resourceName, meta);
 			if (result == TextureCheckResult.SomethingChanged)
 				changed = true;
@@ -428,6 +448,7 @@ class EMCP_WB_Validate : NetApiHandler
 		}
 		if (!stop)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.RunChecks#0f790715|then");
 			result = types.CheckWrongPropertyValues(op, resourceName, meta, texType);
 			if (result == TextureCheckResult.SomethingChanged)
 				changed = true;
@@ -497,16 +518,20 @@ class EMCP_WB_Validate : NetApiHandler
 		EMCP_WB_MetaTarget t = new EMCP_WB_MetaTarget();
 		if (!t.OpenRead(req.path))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateTexture#08b09da8|then");
 			OpenFailed(t, resp);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateTexture#08b09da8|else");
 		TextureTypes types = new TextureTypes();
 		TextureType texType = Prepare(req, resp, t, types);
 		if (!texType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateTexture#785054cf|then");
 			t.Close();
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.ValidateTexture#785054cf|else");
 		ResourceName resourceName = Workbench.GetResourceName(t.m_Rel);
 		RunChecks(types, TextureIssueOp.Ignore, resourceName, t.m_Meta, texType, resp);
 		t.Close();
@@ -521,22 +546,29 @@ class EMCP_WB_Validate : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, "ProjectRefused: mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#77eb97e2|then");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, "ProjectRefused: mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#77eb97e2|else");
 		EMCP_WB_MetaTarget t = new EMCP_WB_MetaTarget();
 		if (!t.OpenWrite(req.path))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#3d3bde6d|then");
 			OpenFailed(t, resp);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#3d3bde6d|else");
 		TextureTypes types = new TextureTypes();
 		TextureType texType = Prepare(req, resp, t, types);
 		if (!texType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#785054cf|then");
 			t.Close();
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#785054cf|else");
 		ResourceName resourceName = Workbench.GetResourceName(t.m_Rel);
 		array<string> beforeLines = {};
 		Snapshot(t.m_Meta, beforeLines);
@@ -556,16 +588,20 @@ class EMCP_WB_Validate : NetApiHandler
 		// A fatal check the fixer cannot repair is not "nothing to fix": name it.
 		if (!changed && resp.fatal)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#d9d6dcd4|then");
 			t.Close();
 			Answer(resp, "ok", "", "a check found an issue it cannot fix (UnfixedFatalIssue, see checks); nothing was fixed and the meta was not written", "fix that issue by hand in the meta (wb_meta), then run wb_validate texture");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#d9d6dcd4|else");
 		if (!changed)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#5d0b7fe6|then");
 			t.Close();
 			Answer(resp, "ok", "", "nothing to fix; the meta was not written", "");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Validate.FixTexture#5d0b7fe6|else");
 		array<string> afterLines = {};
 		Snapshot(t.m_Meta, afterLines);
 		foreach (string had : beforeLines)

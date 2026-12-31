@@ -39,8 +39,8 @@ Ledger rows whose `mcp` links name `mcp:action/meta_file.<action>`. A row that l
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `clear` | 2 | T2 1, T5 1 | `file:.meta`, `mcp:action/meta_file.clear` |
-| `read` | 2 | T2 1, T5 1 | `file:.meta`, `mcp:action/meta_file.read` |
-| `scan` | 2 | T2 1, T5 1 | `file:.meta`, `mcp:action/meta_file.scan` |
-| `set` | 2 | T2 1, T5 1 | `file:.meta`, `mcp:action/meta_file.set` |
-| `setAncestor` | 2 | T2 1, T5 1 | `file:.meta`, `mcp:action/meta_file.setAncestor` |
+| `clear` | 2 | T3 1, T5 1 | `file:.meta`, `mcp:action/meta_file.clear` |
+| `read` | 2 | T3 1, T5 1 | `file:.meta`, `mcp:action/meta_file.read` |
+| `scan` | 2 | T3 1, T5 1 | `file:.meta`, `mcp:action/meta_file.scan` |
+| `set` | 2 | T3 1, T5 1 | `file:.meta`, `mcp:action/meta_file.set` |
+| `setAncestor` | 2 | T3 1, T5 1 | `file:.meta`, `mcp:action/meta_file.setAncestor` |

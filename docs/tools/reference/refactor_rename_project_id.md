@@ -26,4 +26,4 @@ Ledger rows whose `mcp` links name `mcp:action/refactor_rename_project_id.<actio
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T2 2 | `file:.gproj`, `mcp:action/refactor_rename_project_id.run` |
+| `run` | 2 | T3 2 | `file:.gproj`, `mcp:action/refactor_rename_project_id.run` |

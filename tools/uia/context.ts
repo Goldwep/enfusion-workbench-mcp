@@ -210,8 +210,9 @@ export interface ContextDoc {
   } | null;
   items?: ContextItem[];
   collapsed?: boolean | null;
+  /** false: collapsed; true: known open; absent: no answer. */
   leftOpen?: boolean;
-  selectionChanged?: boolean;
+  selectionChanged?: boolean | null;
   collapseSkipped?: string;
   reason?: string;
   calls?: Array<{ call: string }>;
@@ -234,7 +235,8 @@ export interface ContextSummary {
   popup: boolean;
   items: number;
   collapsed: boolean | null;
-  leftOpen: boolean;
+  /** null (unknown) when no document came back: the popup may still be open. */
+  leftOpen: boolean | null;
   selectionChanged: boolean | null;
   second_pass_changed: boolean;
   passive: boolean;
@@ -254,7 +256,7 @@ export function summarize(
     popup: Boolean(doc?.popup),
     items: (doc?.items ?? []).length,
     collapsed: doc?.collapsed ?? null,
-    leftOpen: Boolean(doc?.leftOpen),
+    leftOpen: doc ? Boolean(doc.leftOpen) : null,
     selectionChanged: doc?.selectionChanged ?? null,
     second_pass_changed: changed,
     passive: Boolean(doc?.passive),

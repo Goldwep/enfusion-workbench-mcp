@@ -26,4 +26,4 @@ Ledger rows whose `mcp` links name `mcp:action/refactor_move_resource_path.<acti
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 7 | T2 7 | `file:.conf`, `file:.ent`, `file:.et` |
+| `run` | 7 | T2 1, T3 6 | `file:.conf`, `file:.ent`, `file:.et` |

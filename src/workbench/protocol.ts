@@ -131,3 +131,52 @@ export function decodeResponse<T = Record<string, unknown>>(
   if (opts.allowEmptyPayload) return {} as T;
   throw new Error("Workbench error: Ok status with no payload — possible truncated response");
 }
+
+// ── Handler branch trace (FINISH-PLAN.md section 10) ──────────────────────────
+
+/**
+ * Key of the branch trace an EMCP handler answer carries: an array of strings, the guard sides the
+ * call ran (EMCP_WB_TracedResponse in EMCP_WB_Common.c). Handler sets built before the trace
+ * answer without it.
+ */
+export const HANDLER_TRACE_KEY = "trace";
+
+/** One trace entry: `<Class>.<Method>#<8 hex>|then` or `|else`. */
+export interface HandlerTraceEntry {
+  /** `<Class>.<Method>` of the method holding the guard. */
+  member: string;
+  /** First 8 hex digits of the SHA-256 of the guard's trimmed line. */
+  hash: string;
+  side: "then" | "else";
+}
+
+const TRACE_ENTRY = /^([A-Za-z_]\w*\.[A-Za-z_]\w*)#([0-9a-f]{8})\|(then|else)$/;
+
+/** One trace entry parsed, or null when it is not of the entry form. */
+export function parseTraceEntry(entry: string): HandlerTraceEntry | null {
+  const m = TRACE_ENTRY.exec(entry);
+  return m ? { member: m[1], hash: m[2], side: m[3] as "then" | "else" } : null;
+}
+
+/**
+ * The trace of a handler answer: its entries that parse, or null when the answer carries no trace
+ * array of strings (no answer, an older handler set, a native function).
+ */
+export function handlerTrace(response: unknown): HandlerTraceEntry[] | null {
+  if (response === null || typeof response !== "object" || Array.isArray(response)) return null;
+  const raw = (response as Record<string, unknown>)[HANDLER_TRACE_KEY];
+  if (!Array.isArray(raw) || !raw.every((e) => typeof e === "string")) return null;
+  return raw.map((e) => parseTraceEntry(e)).filter((e): e is HandlerTraceEntry => e !== null);
+}
+
+/**
+ * The answer of an EMCP handler (`apiFunc` EMCP_WB_*) without its trace array, so callers see the
+ * fields they saw before the trace existed. Any other answer, or one whose `trace` is not an array
+ * of strings, comes back unchanged.
+ */
+export function withoutHandlerTrace<T>(apiFunc: string, response: T): T {
+  if (!apiFunc.startsWith("EMCP_WB_") || handlerTrace(response) === null) return response;
+  const copy = { ...(response as Record<string, unknown>) };
+  delete copy[HANDLER_TRACE_KEY];
+  return copy as T;
+}

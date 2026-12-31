@@ -498,14 +498,45 @@ describe("the ports (engine calls of the spec's action table)", () => {
         "src.GetNumChildren()",
         "src.GetChild(k)",
         "api.ParentEntity(created, kids.Get(r), true)",
+        "api.DeleteEntities(discard)",
         "api.DeleteEntities(toDelete)",
         "api.RenameEntity(done.m_New, done.m_Name)",
         "api.EndEntityAction();",
       ],
       "ReplaceEntities",
     );
-    expect(body.split("api.DeleteEntities(").length - 1).toBe(1);
+    expect(body.split("api.DeleteEntities(").length - 1).toBe(2);
     expect(body).not.toContain("api.ParentEntity(src,");
+  });
+
+  it("replaceEntities never deletes an old entity whose children did not all move (A032)", () => {
+    const body = method(src, "ReplaceEntities");
+    // No child moved: the replacement goes, the old entity stays.
+    expect(body).toMatch(
+      /if \(childFailed && !childMoved\)\s*\{\s*discard\.Insert\(created\);[^}]*continue;\s*\}/,
+    );
+    // Some moved: both stay, so the replacement is not in discard.
+    const some = /if \(childFailed\)\s*\{([^}]*)continue;\s*\}/.exec(body);
+    expect(some).not.toBeNull();
+    expect(some![1]).not.toMatch(/discard|toDelete/);
+    expect(body.split("toDelete.Insert(").length - 1).toBe(1);
+    expect(body.indexOf("toDelete.Insert(src);")).toBeGreaterThan(some!.index);
+  });
+
+  it("the stats grid tests the offsets for below zero before the int conversion (A035)", () => {
+    const body = method(src, "Stats");
+    inOrder(
+      body,
+      [
+        "float offX = pos[0] - terrainMin[0];",
+        "float offZ = terrainMax[2] - pos[2];",
+        "if (offX >= 0 && offZ >= 0)",
+        "int cx = offX / cellX;",
+        "int cz = offZ / cellZ;",
+        "if (cx < cells && cz < cells)",
+      ],
+      "Stats",
+    );
   });
 
   it("goToCoords is the TS tool's: the handler changes nothing", () => {

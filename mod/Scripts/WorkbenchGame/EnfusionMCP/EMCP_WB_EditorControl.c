@@ -6,7 +6,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_EditorControl"
  */
 
-class EMCP_WB_EditorControlRequest : JsonApiStruct
+class EMCP_WB_EditorControlRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	bool debugMode;
@@ -22,7 +22,7 @@ class EMCP_WB_EditorControlRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_EditorControlResponse : JsonApiStruct
+class EMCP_WB_EditorControlResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string action;
@@ -52,19 +52,23 @@ class EMCP_WB_EditorControl : NetApiHandler
 		WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 		if (!worldEditor)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_EditorControl.GetResponse#3d79f999|then");
 			resp.status = "error";
 			resp.message = "WorldEditor module not available";
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_EditorControl.GetResponse#3d79f999|else");
 
 		// undo and redo edit the open world: the guard of the W-wave edit handlers (DEC-058, EditApi
 		// of EMCP_WB_Entity.c): the project is found, the editor is not in play mode.
 		if (req.action == "undo" || req.action == "redo")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_EditorControl.GetResponse#3f483a0b|then");
 			if (!EMCP_WB_Guard.IsProjectFound())
 			{
 				resp.status = "error";
-				resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project; nothing was changed";
+				string projectWhy = EMCP_WB_Guard.ProjectWhy();
+				resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed - " + EMCP_WB_Guard.ProjectNextStep(projectWhy);
 				return resp;
 			}
 			WorldEditorAPI api = worldEditor.GetApi();
@@ -88,6 +92,10 @@ class EMCP_WB_EditorControl : NetApiHandler
 				resp.message = "WRONG_MODE: the World Editor is in play mode; nothing was changed - stop play first (wb_world stop)";
 				return resp;
 			}
+		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_EditorControl.GetResponse#3f483a0b|else");
 		}
 
 		if (req.action == "play")

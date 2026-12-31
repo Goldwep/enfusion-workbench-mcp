@@ -200,7 +200,7 @@ describe("cloneArea", () => {
   });
 
   it("refuses a source the CST cannot parse cleanly", () => {
-    expect(() => cloneArea('GenericEntity {\n coords 1 0 1\n', ALL)).toThrow(/does not parse cleanly/);
+    expect(() => cloneArea("GenericEntity {\n coords 1 0 1\n", ALL)).toThrow(/does not parse cleanly/);
   });
 });
 

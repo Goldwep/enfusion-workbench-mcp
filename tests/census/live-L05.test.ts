@@ -22,6 +22,7 @@ import {
   deriveId,
   runWalkerSteps,
   validateLine,
+  type LiveObservation,
   type WalkerDeps,
   type WalkerOptions,
 } from "../../scripts/census/live/common.js";
@@ -34,8 +35,13 @@ import {
   menuParent,
   PROBE_ID,
   deriveTargets,
+  deriveL01PaneTargets,
   e09Extensions,
+  handWhere,
+  l01ContainerFor,
+  l01RowsOf,
   l05Steps,
+  resolveInWalk,
   liveNameNote,
   main,
   realEnv,
@@ -318,7 +324,11 @@ describe("L05 targets from the run's walk (P4-5)", () => {
         ],
       },
       { controlType: "Group", className: "WorldRenderWindowQt" },
-      { controlType: "Window", name: "Layers", children: [{ controlType: "TreeItem", name: "x*" }] },
+      {
+        controlType: "Window",
+        name: "Layers",
+        children: [{ controlType: "TreeItem", name: "x*" }],
+      },
     ],
   };
   const P45 = policyWith([
@@ -400,10 +410,10 @@ describe("L05 steps on a fake tree", () => {
     const r = await runWalkerSteps(l05Steps(WE, POLICY, f.env), fakeDeps(files), opts("/run"));
     expect(r.exit).toBe(EXIT.done);
     expect(f.calls).toEqual([
-      `show Hierarchy>unnamed Qt683QWindowIcon`,
+      "show Hierarchy>unnamed Qt683QWindowIcon",
       "read",
       "collapse",
-      `show Hierarchy>default Qt683QWindowIcon`,
+      "show Hierarchy>default Qt683QWindowIcon",
       "read",
       "collapse",
     ]);
@@ -792,11 +802,53 @@ describe("L05 --passive (the sf-15 route: the hand right-clicks, the tool reads)
     );
     expect(r.tree?.children?.length).toBeGreaterThan(0);
     expect(r.artifact?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(r.record).toEqual(r.artifact);
     const out = readdirSync(join(TMP, "hand-out"));
     expect(out).toHaveLength(1);
     const doc = JSON.parse(readFileSync(join(TMP, "hand-out", out[0]), "utf-8"));
     expect(doc).toMatchObject({ result: "ok", passive: true, openedBy: "hand", calls: [] });
     expect(doc.fakeCalls).toEqual([]);
+  });
+
+  it("the real kernel --passive with no popup: no tree, but the kernel's document is the record (F4 C5)", async () => {
+    const tree = join(TMP, "hand-tree-none.json");
+    writeFileSync(
+      tree,
+      JSON.stringify({
+        foreground: 999,
+        windows: [
+          {
+            hwnd: 100,
+            pid: 4242,
+            className: "Qt683QWindowIcon",
+            title: "Enfusion Workbench - test",
+            tree: { controlType: "Window", name: "Enfusion Workbench - test", children: [] },
+          },
+        ],
+      }),
+    );
+    const kernel = makeRealKernel({
+      provider: "fake",
+      fakeTree: tree,
+      outDir: join(TMP, "hand-out-none"),
+    });
+    const r = await kernel.readPassive!(
+      4242,
+      { className: "Qt683QWindowIcon", titlePattern: "^Enfusion Workbench( - .+)?$" },
+      ["@PropertyGridBC.1", "Actions"],
+      300,
+    );
+    expect(r.tree).toBeNull();
+    expect(r.artifact).toBeNull();
+    expect(r.detail).toMatch(/no popup window of the pid appeared/);
+    expect(r.record?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    // the record path is the placeholder form artifacts carry; the file is the one in outDir
+    const out = readdirSync(join(TMP, "hand-out-none"));
+    expect(out).toHaveLength(1);
+    expect(r.record!.path.endsWith(out[0])).toBe(true);
+    const text = readFileSync(join(TMP, "hand-out-none", out[0]), "utf-8");
+    expect(createHash("sha256").update(text).digest("hex")).toBe(r.record!.sha256);
+    expect(JSON.parse(text)).toMatchObject({ result: "no-popup", passive: true, calls: [] });
   });
 
   it("the CLI: --passive dry run prints the hand steps and PASS", async () => {
@@ -829,5 +881,435 @@ describe("L05 menu parents (P4-FIX-K)", () => {
     expect(menuParent({ path: ["Dock", "x"] }, "ScriptEditor").parent_key?.key).toEqual({
       path: ["Dock", "x"],
     });
+  });
+});
+
+describe("L05 target choice (F4 C5: EV-P4-9-044 ambiguous name, EV-P4-9-045 no popup)", () => {
+  // A synthetic Resource Manager window for the kernel's resolve rule (R-C5: each expectation below
+  // was checked against tools/uia/context.py resolve_target with a dict provider). A list item's own
+  // Text child and the open file's TabItem under its Tab are never counted (_find does not search
+  // below a match); dup.conf and twice.layout are listed twice as items, which the kernel refuses.
+  // What the kernel saw at EV-P4-9-044 ("2 elements named 'inputCommon.conf' at path step 2") is
+  // undiagnosed: the probe left no kernel document.
+  const RB_WALK: WalkNode = {
+    controlType: "Window",
+    name: "Enfusion Workbench - EMCP2 sandbox",
+    children: [
+      {
+        controlType: "Tab",
+        className: "DockingTabBar",
+        name: "inputCommon.conf",
+        children: [{ controlType: "TabItem", name: "inputCommon.conf" }],
+      },
+      {
+        controlType: "Window",
+        name: "Resource Browser",
+        className: "QDockWidget",
+        children: [
+          {
+            controlType: "List",
+            className: "ResourceListView",
+            children: [
+              {
+                controlType: "ListItem",
+                name: "inputCommon.conf",
+                children: [{ controlType: "Text", name: "inputCommon.conf" }],
+              },
+              { controlType: "ListItem", name: "chimera.conf" },
+              {
+                controlType: "ListItem",
+                name: "twice.layout",
+                children: [{ controlType: "Text", name: "twice.layout" }],
+              },
+              { controlType: "ListItem", name: "twice.layout" },
+              { controlType: "ListItem", name: "dup.conf" },
+              { controlType: "ListItem", name: "dup.conf" },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it("resolveInWalk follows context.py resolve_target: final step unique, non-final takes the first container", () => {
+    // the ListItem's Text child is below a match, so not counted: the kernel resolves the ListItem
+    expect(resolveInWalk(RB_WALK, ["Resource Browser", "inputCommon.conf"]).unique).toBe(true);
+    expect(resolveInWalk(RB_WALK, ["Resource Browser", "dup.conf"])).toEqual({
+      unique: false,
+      step: 2,
+      count: 2,
+    });
+    // the Tab's TabItem is below a match too; the ListItem under the dock is a second hit
+    expect(resolveInWalk(RB_WALK, ["inputCommon.conf"])).toEqual({
+      unique: false,
+      step: 1,
+      count: 2,
+    });
+    expect(
+      resolveInWalk(
+        {
+          controlType: "Window",
+          children: [
+            {
+              controlType: "Tab",
+              className: "DockingTabBar",
+              name: "inputCommon.conf",
+              children: [{ controlType: "TabItem", name: "inputCommon.conf" }],
+            },
+          ],
+        },
+        ["inputCommon.conf"],
+      ).unique,
+    ).toBe(true);
+    expect(resolveInWalk(RB_WALK, ["Resource Browser", "chimera.conf"]).unique).toBe(true);
+    expect(resolveInWalk(RB_WALK, ["Resource Browser", "nope.conf"])).toEqual({
+      unique: false,
+      step: 2,
+      count: 0,
+    });
+    // non-final: several hits keep the first container (the ListItem is not one, so the step refuses)
+    expect(resolveInWalk(RB_WALK, ["inputCommon.conf", "x"]).count).toBe(0);
+    expect(resolveInWalk(RB_WALK, ["@ResourceListView.1"]).unique).toBe(true);
+    expect(resolveInWalk(RB_WALK, ["@ResourceListView.2"]).unique).toBe(false);
+  });
+
+  it("resolveInWalk keeps the kernel's _find bounds (depth 40, 20000 nodes) and class-step rule", () => {
+    // context.py checked with a dict provider: a match at depth 40 resolves, at depth 41 is unseen,
+    // and a search past 20000 nodes is refused.
+    const chain = (depth: number): WalkNode => {
+      let node: WalkNode = { controlType: "Pane", name: "deep" };
+      for (let i = 1; i < depth; i++) node = { controlType: "Pane", children: [node] };
+      return { controlType: "Window", children: [node] };
+    };
+    expect(resolveInWalk(chain(40), ["deep"]).unique).toBe(true);
+    expect(resolveInWalk(chain(41), ["deep"])).toEqual({ unique: false, step: 1, count: 0 });
+    const wide: WalkNode = {
+      controlType: "Window",
+      children: Array.from({ length: 20001 }, () => ({ controlType: "Pane" })),
+    };
+    expect(resolveInWalk(wide, ["x"])).toEqual({
+      unique: false,
+      step: 1,
+      count: 0,
+      overflow: true,
+    });
+    // a class match is not searched below either: the nested ResourceListView is not the 2nd
+    const nested: WalkNode = {
+      controlType: "Window",
+      children: [
+        {
+          controlType: "List",
+          className: "ResourceListView",
+          children: [{ controlType: "List", className: "ResourceListView" }],
+        },
+      ],
+    };
+    expect(resolveInWalk(nested, ["@ResourceListView.2"]).unique).toBe(false);
+    // `@X.0` is not a class step (context.py _class_step needs n >= 1): a plain name
+    expect(resolveInWalk(RB_WALK, ["@ResourceListView.0"])).toEqual({
+      unique: false,
+      step: 1,
+      count: 0,
+    });
+  });
+
+  it("realEnv.l01Rows reads the run's --build L01 file, not current-build.json's", () => {
+    expect(realEnv.l01Rows?.("1.9.0.42").length).toBeGreaterThan(0);
+    expect(realEnv.l01Rows?.("0.0.0-no-such-build")).toEqual([]);
+    expect(realEnv.l01Rows?.("../x")).toEqual([]);
+  });
+
+  it("--propose takes the first uniquely resolvable item per file type and lists the rest as ambiguous", () => {
+    const exts = new Map([
+      ["conf", "ResourceManager.Config"],
+      ["layout", "ResourceManager.Layout"],
+    ]);
+    const p = deriveTargets(RB_WALK, "ResourceManager", exts);
+    expect(p.targets).toEqual([
+      {
+        module: "ResourceManager",
+        path: ["Resource Browser", "inputCommon.conf"],
+        source: "file-type",
+        resource_type: "conf",
+      },
+      {
+        module: "ResourceManager",
+        path: ["Resource Browser", "twice.layout"],
+        source: "file-type",
+        resource_type: "layout",
+      },
+    ]);
+    expect(p.ambiguous).toEqual([
+      { path: ["Resource Browser", "twice.layout"], step: 2, count: 2 },
+    ]);
+  });
+
+  it("an active run with the walk never plans a target the kernel would refuse", () => {
+    const pol = policyWith([
+      { module: "ResourceManager", path: ["Resource Browser", "dup.conf"] },
+      { module: "ResourceManager", path: ["Resource Browser", "chimera.conf"] },
+    ]);
+    const sel = { module: "ResourceManager", state: { resource_type: "conf" }, allowOwned: false };
+    expect(l05Steps(sel, pol, realEnv, { walk: RB_WALK }).map((s) => s.title)).toEqual([
+      "probe: does Qt answer ShowContextMenu? one target, Resource Browser > chimera.conf",
+    ]);
+    // the hand route is not filtered: the path is a label there
+    expect(l05Steps(sel, pol, realEnv, { passive: true, walk: RB_WALK })).toHaveLength(2);
+  });
+
+  const L01_42 = l01RowsOf(
+    join(REPO_ROOT, "data", "census", "observations", "L01", "1.9.0.42.jsonl"),
+  );
+  const SUBS = [
+    "Config",
+    "Font",
+    "Imageset",
+    "Layout",
+    "Material",
+    "Model",
+    "Styles",
+    "Texture",
+  ].map((s) => `ResourceManager.${s}`);
+
+  it("pane targets come from L01 item views: the container's key path plus its first named row", () => {
+    const row = (o: Partial<LiveObservation>): LiveObservation =>
+      ({
+        dim: "ui",
+        origin: "vanilla",
+        observed_state: {},
+        ref: "ev:EV-X",
+        confidence: "high",
+        parent_key: null,
+        ...o,
+      }) as LiveObservation;
+    const M = "ResourceManager.Config";
+    const grid = row({
+      module: M,
+      kind: "property-group",
+      key: { path: ["@PropertyGridBC.1"] },
+      locator: { controlType: "Tree" },
+    });
+    const rows = [
+      grid,
+      row({
+        module: M,
+        kind: "property-group",
+        key: { path: ["@PropertyGridBC.1", "@TreeItem.1"] },
+        label: "@TreeItem.1",
+        locator: { controlType: "TreeItem" },
+        parent_key: { dim: "ui", kind: "property-group", module: M, key: grid.key },
+      }),
+      row({
+        module: M,
+        kind: "property-group",
+        key: { path: ["@PropertyGridBC.1", "Actions"] },
+        label: "Actions",
+        locator: { controlType: "TreeItem" },
+        parent_key: { dim: "ui", kind: "property-group", module: M, key: grid.key },
+      }),
+      row({
+        module: M,
+        kind: "control",
+        key: { object_name: "widgetsTree" },
+        locator: { controlType: "Tree" },
+      }),
+      // a key with neither a path nor an object name (not a valid LiveKey: the guard's case)
+      row({
+        module: M,
+        kind: "control",
+        key: {} as unknown as LiveObservation["key"],
+        locator: { controlType: "List" },
+      }),
+      row({
+        module: "ResourceManager.Font",
+        kind: "control",
+        key: { path: ["@QListView.1"] },
+        locator: { controlType: "List" },
+      }),
+    ];
+    const p = deriveL01PaneTargets(rows, M);
+    expect(p.targets.map((t) => [t.path, t.item ?? null])).toEqual([
+      [["@PropertyGridBC.1", "Actions"], "Actions"],
+      [["widgetsTree"], null],
+    ]);
+    expect(p.unkeyed).toBe(1);
+    // the menu hangs under the L01 row the path starts with (the longest key prefix)
+    expect(l01ContainerFor({ path: ["@PropertyGridBC.1", "Contexts"] }, M, rows)?.key).toEqual(
+      grid.key,
+    );
+    expect(l01ContainerFor({ path: ["widgetsTree"] }, M, rows)?.key).toEqual({
+      object_name: "widgetsTree",
+    });
+    expect(l01ContainerFor({ path: ["elsewhere"] }, M, rows)).toBeNull();
+  });
+
+  it("on the 1.9.0.42 L01 file every sub-editor has a pane target whose menu parent is an L01 row", () => {
+    expect(L01_42.length).toBeGreaterThan(1000);
+    const ids = new Set(L01_42.map((o) => deriveId(o)));
+    for (const m of SUBS) {
+      const p = deriveL01PaneTargets(L01_42, m);
+      expect(p.targets.length, m).toBeGreaterThan(0);
+      for (const t of p.targets) {
+        const parent = menuParent(t, m, L01_42);
+        expect(parent.parent_key?.module).toBe(m);
+        expect(ids.has(deriveId({ ...parent.parent_key!, observed_state: {} } as never)), m).toBe(
+          true,
+        );
+      }
+    }
+    const cfg = deriveL01PaneTargets(L01_42, "ResourceManager.Config").targets.map((t) => t.path);
+    // the group names depend on which .conf the walk had open: only the shape is pinned
+    expect(cfg.some((q) => q.length === 2 && q[0] === "@PropertyGridBC.1")).toBe(true);
+    const lay = deriveL01PaneTargets(L01_42, "ResourceManager.Layout").targets.map((t) => t.path);
+    expect(lay).toContainEqual(["widgetsTree"]);
+    // the Resource Manager's Resource Browser menus hang under its 1.9.0.42 L01 item view
+    const rb = menuParent({ path: ["Resource Browser", "inputCommon.conf"] }, "ResourceManager");
+    expect(ids.has(deriveId({ ...rb.parent_key!, observed_state: {} } as never))).toBe(true);
+  });
+
+  const CFG = "ResourceManager.Config";
+  const CFG_TARGETS = [
+    { module: CFG, path: ["@PropertyGridBC.1", "Actions"] },
+    { module: CFG, path: ["@PropertyGridBC.1", "Contexts"] },
+  ];
+  const CFG_POLICY = policyWith(CFG_TARGETS);
+  const CFG_SEL = { module: CFG, state: {}, allowOwned: false } as const;
+
+  it("a hand step on a sub-editor pane: lines conform, the menu hangs under the L01 row, the OWNER line says where", async () => {
+    const files = new Map<string, string>();
+    const f = fakeEnv(files);
+    // the real grid row, with the two groups this step names added: which groups the 1.9.0.42
+    // file holds depends on the .conf the walk had open
+    const grid42 = L01_42.find(
+      (o) => o.module === CFG && JSON.stringify(o.key) === '{"path":["@PropertyGridBC.1"]}',
+    )!;
+    const group = (name: string): LiveObservation =>
+      ({
+        ...grid42,
+        key: { path: ["@PropertyGridBC.1", name] },
+        label: name,
+        parent_key: { dim: "ui", kind: "property-group", module: CFG, key: grid42.key },
+      }) as LiveObservation;
+    const cfgRows = [...L01_42, group("Actions"), group("Contexts")];
+    const env: L05Env = { ...f.env, l01Rows: () => cfgRows };
+    const logs: string[] = [];
+    let n = 0;
+    const deps = {
+      ...fakeDeps(files, () =>
+        n++ < 2
+          ? [win("Arma Reforger Workbench", 7, POPUP_WINDOW_CLASS), win("", 8, POPUP_SHADOW_CLASS)]
+          : [],
+      ),
+      log: (l: string) => logs.push(l),
+    };
+    const steps = l05Steps(CFG_SEL, CFG_POLICY, env, { passive: true });
+    expect(steps.map((s) => s.id)).toEqual([
+      `${HAND_PREFIX}-00-propertygridbc-1-actions`,
+      `${HAND_PREFIX}-01-propertygridbc-1-contexts`,
+    ]);
+    const r = await runWalkerSteps(
+      steps.slice(0, 1),
+      deps,
+      opts("/run", { module: CFG, state: {} }),
+    );
+    expect(r.exit).toBe(EXIT.done);
+    expect(logs.some((l) => l.includes("in the Config sub-editor tab"))).toBe(true);
+    expect(handWhere({ path: ["Hierarchy", "x"] }, "WorldEditor")).toBe("");
+    const obs = [...files.entries()].find(([k]) => k.endsWith(".obs.jsonl"))![1];
+    const lines = obs
+      .trimEnd()
+      .split("\n")
+      .map((l) => JSON.parse(l));
+    for (const l of lines) expect(validateLine(l, "L05")).toEqual([]);
+    const menu = lines.find((l) => l.kind === "context-menu");
+    expect(deriveId(menu)).toBe(`ui:${CFG}/context-menu/@PropertyGridBC.1/Actions`);
+    // the right-clicked item is itself an L01 row: the menu hangs under it
+    expect(menu.parent_key).toEqual({
+      dim: "ui",
+      kind: "property-group",
+      module: CFG,
+      key: { path: ["@PropertyGridBC.1", "Actions"] },
+    });
+    expect(lines.filter((l) => l.kind === "context-item").length).toBe(13);
+  });
+
+  it("--no-popup-observed: no popup on a pane is an observed step (no line) and the block goes on", async () => {
+    const files = new Map<string, string>();
+    const f = fakeEnv(files, { hand: null });
+    const record = { path: "<artifacts>/no-popup.json", sha256: "a".repeat(64) };
+    const env: L05Env = {
+      ...f.env,
+      kernel: {
+        ...f.env.kernel,
+        readPassive: async (...a) => ({ ...(await f.env.kernel.readPassive!(...a)), record }),
+      },
+    };
+    const steps = l05Steps(CFG_SEL, CFG_POLICY, env, { passive: true, noPopupObserved: true });
+    expect(steps[0].kill_criterion).toMatch(
+      /observed: no popup, .*\[unverified\] that the right-click landed/,
+    );
+    const r = await runWalkerSteps(
+      steps,
+      fakeDeps(files),
+      opts("/run", { module: CFG, state: {} }),
+    );
+    expect(r.exit).toBe(EXIT.done);
+    expect(f.calls).toHaveLength(2);
+    const recs = [...files.entries()]
+      .filter(([k]) => /p4-l05-hand-\d+-[^/]*\.json$/.test(k))
+      .map(([, v]) => JSON.parse(v));
+    expect(recs).toHaveLength(2);
+    for (const rec of recs) {
+      expect(rec.status).toBe("observed");
+      // R-C5: the record says only that no popup came, never "no context menu" by itself
+      expect(rec.summary).toMatch(
+        /no popup within the wait .*\[unverified\] that the hand's right-click/,
+      );
+      expect(rec.summary).toMatch(
+        /not evidence of "no context menu" without main's computer-use record/,
+      );
+      expect(rec.artifacts).toEqual([record]);
+    }
+    expect([...files.keys()].some((k) => k.endsWith(".obs.jsonl"))).toBe(false);
+    // without the flag the same step stops the block, as before
+    const files2 = new Map<string, string>();
+    const f2 = fakeEnv(files2, { hand: null });
+    const r2 = await runWalkerSteps(
+      l05Steps(CFG_SEL, CFG_POLICY, f2.env, { passive: true }),
+      fakeDeps(files2),
+      opts("/run", { module: CFG, state: {} }),
+    );
+    expect(r2.exit).toBe(EXIT.stopped);
+    expect(f2.calls).toHaveLength(1);
+  });
+
+  it("the CLI: --propose-l01 writes the pane proposal; --no-popup-observed needs --passive", async () => {
+    const out = join(TMP, "pane-proposal.json");
+    const said: string[] = [];
+    expect(
+      await main(["--propose-l01", "current", "--module", SUBS.join(","), "--propose-out", out], {
+        out: (l) => said.push(l),
+      }),
+    ).toBe(EXIT.done);
+    const doc = JSON.parse(readFileSync(out, "utf-8")) as {
+      modules: Array<{ module: string; targets: Array<{ module: string; path: string[] }> }>;
+    };
+    expect(doc.modules.map((m) => m.module)).toEqual(SUBS);
+    expect(doc.modules.every((m) => m.targets.every((t) => t.module === m.module))).toBe(true);
+    expect(said).toHaveLength(SUBS.length);
+    expect(await main(["--propose-l01", "current"], { out: () => undefined })).toBe(EXIT.usage);
+    const said2: string[] = [];
+    expect(
+      await main(["--no-popup-observed"], { out: (l) => said2.push(l), policy: CFG_POLICY }),
+    ).toBe(EXIT.usage);
+    expect(said2.join("\n")).toMatch(/hand steps only/);
+    const said3: string[] = [];
+    expect(
+      await main(["--passive", "--no-popup-observed", "--module", CFG, "--state", "none"], {
+        out: (l) => said3.push(l),
+        policy: CFG_POLICY,
+      }),
+    ).toBe(EXIT.done);
+    expect(said3[said3.length - 1]).toBe("PASS");
   });
 });

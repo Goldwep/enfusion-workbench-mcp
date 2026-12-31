@@ -1,6 +1,6 @@
 # Enfusion Workbench MCP
 
-MCP server for Arma Reforger / Enfusion Workbench modding. Describe what you want to build, and Claude handles the rest — API research (9,012 indexed classes), code generation, project scaffolding, project-wide indexing and refactoring, live Workbench control, and in-editor testing.
+MCP server for Arma Reforger / Enfusion Workbench modding. Describe what you want to build, and Claude handles the rest — API research (9,227 indexed classes), code generation, project scaffolding, project-wide indexing and refactoring, live Workbench control, and in-editor testing.
 
 Originally derived from [`steffenbk/enfusion-mcp-BK`](https://github.com/steffenbk/enfusion-mcp-BK) (MIT) and since grown into a standalone project — see [Credits](#credits) and [docs/FORK-NOTES.md](./docs/FORK-NOTES.md) for lineage.
 
@@ -10,7 +10,7 @@ Originally derived from [`steffenbk/enfusion-mcp-BK`](https://github.com/steffen
 
 <!-- counts:end -->
 
-**4 guided prompts · 3 MCP resources · 9,757 tests** (7,485 in a public clone, where the live-battery harness tests are not collected)
+**4 guided prompts · 3 MCP resources**
 
 ## Install
 
@@ -55,7 +55,17 @@ Restart Claude Desktop. Verify with `/mcp`.
 
 The live Workbench tools (`wb_*`) require handler scripts running inside Workbench. These ship in `mod/Scripts/WorkbenchGame/EnfusionMCP/` and are installed automatically when Claude launches Workbench via `wb_launch`. After an upgrade, close Workbench and start it again through `wb_launch` so the new handler scripts replace the old ones; `wb_launch` does not reinstall into a Workbench that is already running.
 
-The `EMCP_WB_*.c` handlers use the documented Arma Reforger / Enfusion Workbench plugin API surface only (`JsonApiStruct`, `NetApiHandler`, `Workbench.GetModule`, etc.) and ship as dev-time scaffolding — `wb_cleanup` removes them before publish, and `workshop_validate_manifest` refuses publish if they're still present. See [docs/FORK-NOTES.md](./docs/FORK-NOTES.md) for the Bohemia Interactive tools-EULA compliance review.
+### Connecting to a Workbench you opened yourself
+
+If you start Workbench by hand instead of through `wb_launch`, the first `wb_*` call that sends a command to Workbench (for example `wb_state`) finds no handlers and installs them into the addon Workbench has open, under `<addon>/Scripts/WorkbenchGame/EnfusionMCP/`. It then waits about 30 seconds for Workbench to compile them. `wb_connect` and `wb_diagnose` only report that the handlers are missing; they do not install.
+
+- **Reload once.** Workbench often does not pick up the new scripts by itself. Run Plugins > Settings > Reload WB Scripts in the Resource Manager (or restart Workbench), then retry the call. A compile error in your own scripts also stops the handlers from loading, so fix those first.
+- **Project path.** The server finds your addon by name under `ENFUSION_PROJECT_PATH` (default `~/Documents/My Games/ArmaReforgerWorkbench/addons`; if Windows has your Documents folder in OneDrive or on another drive, that folder is used). If your addon lives somewhere else, point `ENFUSION_PROJECT_PATH` at the folder that contains it. If the name cannot be matched, nothing is installed and the error names the folder it searched.
+- **NET API.** The server talks to Workbench over its NET API. Turn it on in File > Options > General > Net API. If Workbench listens somewhere other than `127.0.0.1:5775`, set `ENFUSION_WORKBENCH_HOST` and `ENFUSION_WORKBENCH_PORT` to match.
+
+If it still does not connect, open an issue with: the first error text you got, the full path of your addon folder, the `ENFUSION_*` variables you set, and the output of `wb_diagnose`.
+
+The `EMCP_WB_*.c` handlers use the documented Arma Reforger / Enfusion Workbench plugin API surface only (`JsonApiStruct`, `NetApiHandler`, `Workbench.GetModule`, etc.) and ship as dev-time scaffolding — `wb_cleanup` removes them before publish, and `workshop_validate_manifest` refuses publish if they're still present. Both are in the extended tier: under the default core toolset, enable them with `ENFUSION_TOOLS=+wb_cleanup,+workshop_validate_manifest` (or `ENFUSION_TOOLSET=extended`). See [docs/FORK-NOTES.md](./docs/FORK-NOTES.md) for the Bohemia Interactive tools-EULA compliance review.
 
 ## Usage
 
@@ -82,7 +92,7 @@ Or use the guided prompts:
 
 | Tool                        | What it does                                                                                                                                                   |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api_search`                | Search 9,012 Enfusion/Arma Reforger API classes and methods — inherited members, enum-like class detection, related siblings, `format: 'tree'` ASCII hierarchy |
+| `api_search`                | Search 9,227 Enfusion/Arma Reforger API classes and methods — inherited members, enum-like class detection, related siblings, `format: 'tree'` ASCII hierarchy |
 | `component_search`          | Search ScriptComponent descendants — filter by category (character, vehicle, weapon, damage, inventory, ai, ui, …) and event handlers                          |
 | `wiki_search` / `wiki_read` | Search and read 274 pre-downloaded tutorials and guides from the Enfusion docs and BI Community Wiki                                                           |
 | `wb_knowledge`              | Search the bundled modding knowledge base — distilled patterns for scripting, audio, weapons, vehicles, AI, UI, game modes, animation, and more                |
@@ -93,6 +103,9 @@ Or use the guided prompts:
 | `layout_create`             | Generate UI layout (`.layout`) files — hud, menu, dialog, list, custom                                                                                         |
 | `config_create`             | Generate config files — factions, mission headers, entity catalogs, editor placeables                                                                          |
 | `server_config`             | Generate a dedicated-server `server.json` for local testing                                                                                                    |
+
+`api_search` and `component_search` end every answer with the build the API index was scraped from
+(currently `Index: 1.9.0.42 scrape`), so an answer can be checked against the Workbench version in use.
 
 ### Base-game access
 
@@ -170,7 +183,7 @@ A hand-rolled Enforce Script parser drives static analysis without needing Workb
 | Tool                                                                 | What it does                                                                                     |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `scenario_create` / `scenario_create_conflict`                       | Author scenario elements live in Workbench, or generate a complete Conflict MP scenario file-set |
-| `scenario_clone_area`                                                | Clone a rectangular area of a layer with regenerated GUIDs                                       |
+| `scenario_clone_area`                                                | Clone an area of a layer with new GUIDs; may write duplicate component GUIDs (see release notes) |
 | `scenario_apply_template`                                            | Stamp curated templates (FOB, checkpoint, patrol grid) at a position                             |
 | `faction_create` / `faction_list_units`                              | Scaffold faction configs; group a project's units by faction                                     |
 | `gm_spawn_list_export`                                               | Export the Game Master spawn catalog as a per-faction table                                      |
@@ -212,18 +225,23 @@ Control a running Workbench over its NET API (TCP). Handler scripts are installe
 
 ## 2.0
 
-The current version is **2.0.0-rc.2**, a release candidate: the 2.0 tools are in, and a few release
-checks are still open (deny lists not yet signed off, terrain writes gated, live proof of the 11
-audit findings fixed offline in rc.2).
-The list is at the top of the release notes; 2.0.0 final follows when those are done.
+The current version is **2.0.0**, built and checked against Arma Reforger Tools 1.9.0.42. That version was
+run live in December 2026 with earlier builds of the handler scripts. The final handler scripts, a build
+through `wb_build_data` and a completed navmesh bake have not been proven live. Features without a live
+proof ship switched off: terrain writes, generator attach and regenerate, shapes, animation and audio
+edits, diag writes, module save and document read, container edits, entity-reference edits, plugin runs
+beyond the three allowed classes, GUI press and set, and navmesh baking.
 
 2.0 covers the Workbench module by module, adds a census of what each module exposes
 (`wb_census`), and wraps every call that writes or saves a file in a live safety layer: dry run unless
 `confirm: true`, writes only inside the project open in Workbench, allow-lists and deny lists for
 menus, plugins and CLI verbs. In-memory World Editor edits (`wb_entity`, `wb_layers`, `wb_component`,
-selection, camera) are not dry runs: they apply at once, as one undo step. It was built and checked against
-Arma Reforger Tools 1.9.0.37. The rc.2 fixes are offline-tested only; the live proof is on 1.9.0.37, and
-1.9.0.42 was compared offline only.
+selection, camera) are not dry runs: they apply at once, as one undo step. Every launch passes
+`-scriptAuthorizeAll` by default (`ENFUSION_NO_SCRIPT_AUTHORIZE_ALL=1` stops that). The handler build
+stamp is `bca78d950ec59bd76f4fe81a8e790a15dbd52683`.
+
+The optional pre-launch checks were not run. The [release notes](./docs/RELEASE-NOTES-2.0.md) list what
+was run live, on which build, and what is still unproven.
 
 - What changed, and what it means for a 1.x user: [docs/RELEASE-NOTES-2.0.md](./docs/RELEASE-NOTES-2.0.md)
 - The change list: [CHANGELOG.md](./CHANGELOG.md)
@@ -240,7 +258,7 @@ All optional — sensible defaults are used when nothing is set.
 
 | Environment variable               | Description                                                                                     | Default                                                                                         |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `ENFUSION_PROJECT_PATH`            | Mod projects directory (crawled as the `user` source)                                           | `~/Documents/My Games/ArmaReforgerWorkbench/addons`                                             |
+| `ENFUSION_PROJECT_PATH`            | Mod projects directory (crawled as the `user` source)                                           | `~/Documents/My Games/ArmaReforgerWorkbench/addons` (follows a moved Documents folder)          |
 | `ENFUSION_WORKBENCH_PATH`          | Arma Reforger Tools install                                                                     | `C:\Program Files (x86)\Steam\steamapps\common\Arma Reforger Tools`                             |
 | `ENFUSION_GAME_PATH`               | Arma Reforger game install (used for base-game data access and as CWD when launching Workbench) | Auto-derived as a sibling of the Tools path                                                     |
 | `ENFUSION_WORKSHOP_PATH`           | Workshop addons directory (crawled as the `workshop` source)                                    | Auto-derived from the project path                                                              |
@@ -293,7 +311,7 @@ cd enfusion-workbench-mcp
 npm install
 npm run scrape   # Rebuild the API index from your Workbench install's docs
 npm run build
-npx vitest run --pool=forks --poolOptions.forks.singleFork   # 7,485 tests in a public clone (counts: npm run build, then npx tsx scripts/count-inventory.ts)
+npx vitest run --pool=forks --poolOptions.forks.singleFork   # run the test suite
 ```
 
 See [contributing.md](./contributing.md) for contribution guidelines.

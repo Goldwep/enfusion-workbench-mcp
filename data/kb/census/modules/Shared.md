@@ -1,10 +1,10 @@
 # Census: Shared
 
-5347 rows (0 aggregate excluded).
+7394 rows (0 aggregate excluded).
 
 ## What it is
 
-Module Shared: api 1020, diag 1611, net 6, plugin 234, schema 2350, setting 23, ui 103. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module Shared: api 1020, diag 1611, net 6, plugin 234, schema 4384, setting 26, ui 113. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
@@ -26,13 +26,13 @@ Surfaces:
 
 | dim | T0 | T1 | T2 | T3 | T4 | T5 | total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| api | 0 | 53 | 903 | 64 | 0 | 0 | 1020 |
+| api | 0 | 53 | 900 | 67 | 0 | 0 | 1020 |
 | diag | 0 | 0 | 1443 | 168 | 0 | 0 | 1611 |
 | net | 0 | 0 | 6 | 0 | 0 | 0 | 6 |
 | plugin | 0 | 0 | 234 | 0 | 0 | 0 | 234 |
-| schema | 0 | 6 | 2344 | 0 | 0 | 0 | 2350 |
-| setting | 23 | 0 | 0 | 0 | 0 | 0 | 23 |
-| ui | 3 | 17 | 83 | 0 | 0 | 0 | 103 |
+| schema | 0 | 3 | 4381 | 0 | 0 | 0 | 4384 |
+| setting | 0 | 0 | 26 | 0 | 0 | 0 | 26 |
+| ui | 3 | 18 | 91 | 1 | 0 | 0 | 113 |
 
 ## By kind
 
@@ -47,7 +47,7 @@ Surfaces:
 - enum: 26
 - enum-value: 103
 - event: 5
-- hazard-dialog: 2
+- hazard-dialog: 3
 - method: 469
 - net-field: 5
 - net-handler: 1
@@ -58,17 +58,17 @@ Surfaces:
 - plugin-setting: 143
 - property-editor: 32
 - schema-class: 361
-- schema-key: 1989
-- setting-key: 21
-- shortcut: 38
+- schema-key: 4023
+- setting-key: 24
+- shortcut: 47
 - static-method: 62
 - tool: 15
 
 ## By risk
 
-- destructive: 16
-- mutating: 1846
-- safe: 3485
+- destructive: 20
+- mutating: 1854
+- safe: 5520
 
 ## Rows by kind
 
@@ -399,11 +399,12 @@ Surfaces:
 | api:WorkbenchPlugin.Run/0 | T3/T5 | candidate: net-api-handler | [wb_plugin.run](../tools/wb_plugin.md) drive |
 | api:WorkbenchPlugin.RunCommandline/0 | T2/T2 | candidate: net-api-handler | none |
 
-### hazard-dialog (2)
+### hazard-dialog (3)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | ui:Shared/hazard-dialog/Addon dependency can't be added | T1/T2 | candidate: gui-automation | none |
+| ui:Shared/hazard-dialog/Assertion | T1/T2 | candidate: gui-automation | none |
 | ui:Shared/hazard-dialog/Crash report result | T1/T2 | candidate: gui-automation | none |
 
 ### method (469)
@@ -473,8 +474,8 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| setting:Workbench/AutoRebuildScripts | T0/T5 | candidate: file-format, gui-automation | none |
-| setting:Workbench/NetAPI_Enabled | T0/T5 | candidate: file-format, gui-automation | none |
+| setting:Workbench/AutoRebuildScripts | T2/T5 | candidate: file-format, gui-automation | none |
+| setting:Workbench/NetAPI_Enabled | T2/T5 | candidate: file-format, gui-automation | none |
 
 ### plugin (11)
 
@@ -484,7 +485,7 @@ Surfaces:
 | plugin:GenerateFlowMaps | T2/T2 | candidate: plugin-run | none |
 | plugin:ResourceTestPlugin | T2/T2 | candidate: plugin-run | none |
 | plugin:SCR_AutotestPlugin | T2/T5 | candidate: plugin-run | none |
-| plugin:SCR_BIKIExportTerrainStatisticsPlugin | T2/T5 | candidate: plugin-run | none |
+| plugin:SCR_BIKIExportTerrainStatisticsPlugin | T2/T2 | candidate: plugin-run | none |
 | plugin:SCR_EditableEntityMaintenancePlugin | T2/T5 | candidate: plugin-run | none |
 | plugin:SCR_TracyPlugin | T2/T5 | candidate: plugin-run | none |
 | plugin:SCR_UpdateAllEditablePrefabsPlugin | T2/T2 | candidate: plugin-run | none |
@@ -623,7 +624,7 @@ Surfaces:
 | ui:Shared/property-editor/UIWidgets/FileNamePicker | T2/T3 | candidate: gui-automation | none |
 | ui:Shared/property-editor/UIWidgets/Flags | T2/T3 | candidate: gui-automation | none |
 | ui:Shared/property-editor/UIWidgets/Font | T2/T3 | candidate: gui-automation | none |
-| ui:Shared/property-editor/UIWidgets/GradientDialog | T2/T3 | candidate: gui-automation | none |
+| ui:Shared/property-editor/UIWidgets/GradientDialog | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:Shared/property-editor/UIWidgets/Graph | T1/T3 | candidate: gui-automation | none |
 | ui:Shared/property-editor/UIWidgets/Hidden | T2/T3 | candidate: gui-automation | none |
 | ui:Shared/property-editor/UIWidgets/LODFactorsEdit | T2/T3 | candidate: gui-automation | none |
@@ -687,7 +688,7 @@ Surfaces:
 
 321 more: wb_census find with module=Shared kind=schema-class.
 
-### schema-key (1989)
+### schema-key (4023)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
@@ -699,68 +700,71 @@ Surfaces:
 | schema:AmplitudeClass.AttenuationCurve | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.DirectivityCurve | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.EnableDirectivity | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.Metadata | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.comment | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.conns | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.ctl | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.curve | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.id | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.innerRange | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.ins | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.iops | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.name | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.outerRange | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.parent | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.pi | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.pu | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.res | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.signals | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.slopeFactor | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.swl | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.tl | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.varLocName | T2/T2 | candidate: file-format | none |
+| schema:AmplitudeClass.varLocalResource | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.varName | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.varResource | T2/T2 | candidate: file-format | none |
 | schema:AmplitudeClass.version | T2/T2 | candidate: file-format | none |
 | schema:AnimationAttachmentInfo.AnimGraph | T2/T2 | candidate: file-format | none |
 | schema:AnimationAttachmentInfo.AnimInstance | T2/T2 | candidate: file-format | none |
 | schema:AnimationAttachmentInfo.BindingName | T2/T2 | candidate: file-format | none |
-| schema:AuxSelectorClass.id | T2/T2 | candidate: file-format | none |
-| schema:AuxSelectorClass.ins | T2/T2 | candidate: file-format | none |
-| schema:AuxSelectorClass.name | T2/T2 | candidate: file-format | none |
-| schema:AuxSelectorClass.parent | T2/T2 | candidate: file-format | none |
-| schema:AuxSelectorClass.ports | T2/T2 | candidate: file-format | none |
-| schema:AuxSelectorClass.tl | T2/T2 | candidate: file-format | none |
-| schema:AuxSelectorClass.version | T2/T2 | candidate: file-format | none |
-| schema:AvailableActionLayoutBehavior.m_bOffsetFromDisplay | T2/T2 | candidate: file-format | none |
-| schema:AvailableActionLayoutBehavior.m_fAddOffset | T2/T2 | candidate: file-format | none |
-| schema:AvailableActionLayoutBehavior.m_fOffsetY | T2/T2 | candidate: file-format | none |
-| schema:AvailableActionLayoutBehavior.m_sCheckHUD | T2/T2 | candidate: file-format | none |
-| schema:BaseExplosionDamage.DamageDistance | T2/T2 | candidate: file-format | none |
-| schema:BaseExplosionDamage.DamageEffect | T2/T2 | candidate: file-format | none |
-| schema:BaseExplosionDamage.DamageFalloffCurve | T2/T2 | candidate: file-format | none |
-| schema:BaseExplosionDamage.DamageType | T2/T2 | candidate: file-format | none |
-| schema:BaseExplosionDamage.DamageValue | T2/T2 | candidate: file-format | none |
+| schema:AnimationAttachmentInfo.StartNode | T2/T2 | candidate: file-format | none |
+| schema:AttachPoint.Angles | T2/T2 | candidate: file-format | none |
+| schema:AttachPoint.Bone | T2/T2 | candidate: file-format | none |
+| schema:AttachPoint.Offset | T2/T2 | candidate: file-format | none |
+| schema:AuxSelectorClass.Metadata | T2/T2 | candidate: file-format | none |
 
-1949 more: wb_census find with module=Shared kind=schema-key.
+3983 more: wb_census find with module=Shared kind=schema-key.
 
-### setting-key (21)
+### setting-key (24)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| setting:Music Editor/legacyOptionsLoaded | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FFileDialog/splitterState | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FProjectSettingsGridCommon/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FProjectSettingsGridConf/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FanimEditorPropGrid/Node Properties | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FanimEditorPropGrid/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FanimEditorPropGridDebugControls/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FanimEditorPropGridIkTesting/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2Fcontrols/Commands | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2Fcontrols/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2Fcontrols/Variables | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FemitterPropGrid/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FentityPropGrid/General>editor | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FentityPropGrid/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FmaterialPropGrid/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FpropertyGridControlTemplate/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FPropertyGrid%2FtoolPropGrid/SplitterPos | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FScriptDialog%2FValidateFBXPlugin/geometry | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FWeatherTool/disableGeo | T0/T3 | candidate: file-format | none |
-| setting:Workbench%2FWeatherTool/geometry | T0/T3 | candidate: file-format | none |
-| setting:Workbench/legacyOptionsLoaded | T0/T3 | candidate: file-format | none |
+| setting:Music Editor/legacyOptionsLoaded | T2/T3 | candidate: file-format | none |
+| setting:Navmesh generator new%2FPerspectives%2Fdefault/Geometry | T2/T3 | candidate: file-format | none |
+| setting:Navmesh generator new%2FPerspectives%2Fdefault/State | T2/T3 | candidate: file-format | none |
+| setting:Navmesh generator new/currentPerspective | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FFileDialog/splitterState | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FProjectSettingsGridCommon/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FProjectSettingsGridConf/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FanimEditorPropGrid/Node Properties | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FanimEditorPropGrid/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FanimEditorPropGridDebugControls/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FanimEditorPropGridIkTesting/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2Fcontrols/Commands | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2Fcontrols/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2Fcontrols/Variables | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FemitterPropGrid/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FentityPropGrid/General>editor | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FentityPropGrid/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FmaterialPropGrid/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FpropertyGridControlTemplate/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FPropertyGrid%2FtoolPropGrid/SplitterPos | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FScriptDialog%2FValidateFBXPlugin/geometry | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FWeatherTool/disableGeo | T2/T3 | candidate: file-format | none |
+| setting:Workbench%2FWeatherTool/geometry | T2/T3 | candidate: file-format | none |
+| setting:Workbench/legacyOptionsLoaded | T2/T3 | candidate: file-format | none |
 
-### shortcut (38)
+### shortcut (47)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
@@ -798,10 +802,14 @@ Surfaces:
 | ui:Shared/shortcut/Compass Gizmo/X Plus 15 | T2/T2 | candidate: gui-automation | none |
 | ui:Shared/shortcut/Compass Gizmo/Y Minus 15 | T2/T2 | candidate: gui-automation | none |
 | ui:Shared/shortcut/Compass Gizmo/Y Plus 15 | T2/T2 | candidate: gui-automation | none |
-| ui:Shared/shortcut/Resource Browser/Navigate Back | T2/T2 | candidate: gui-automation | none |
-| ui:Shared/shortcut/Resource Browser/Navigate Forward | T2/T2 | candidate: gui-automation | none |
-| ui:Shared/shortcut/Resource Browser/Navigate Up | T2/T2 | candidate: gui-automation | none |
-| ui:Shared/shortcut/Resource Browser/New Folder | T2/T2 | candidate: gui-automation | none |
+| withheld (D4): 36 chars, sha256 f6298261397cd143 | T2/T2 | candidate: gui-automation | none |
+| withheld (D4): 35 chars, sha256 efda915ba5abd3fa | T2/T2 | candidate: gui-automation | none |
+| withheld (D4): 36 chars, sha256 7a7455a3fe68c3dd | T2/T2 | candidate: gui-automation | none |
+| withheld (D4): 35 chars, sha256 f482b227cdb43997 | T2/T2 | candidate: gui-automation | none |
+| withheld (D4): 36 chars, sha256 a55e2b931c8e1c7c | T2/T2 | candidate: gui-automation | none |
+| withheld (D4): 37 chars, sha256 44468cf9cf20028f | T2/T2 | candidate: gui-automation | none |
+
+7 more: wb_census find with module=Shared kind=shortcut.
 
 ### static-method (62)
 
@@ -868,19 +876,18 @@ Surfaces:
 | plugin:SCR_PrefabManagementTool | T2/T5 | candidate: gui-automation, plugin-run | none |
 | plugin:SCR_ShapeAreaTool | T2/T5 | candidate: gui-automation, plugin-run | none |
 | plugin:SCR_ShapeBrushTool | T2/T5 | candidate: gui-automation, plugin-run | none |
-| plugin:SCR_WorldMapExportTool | T2/T5 | candidate: gui-automation, plugin-run | none |
+| plugin:SCR_WorldMapExportTool | T2/T2 | candidate: gui-automation, plugin-run | none |
 
-## Below target (883)
+## Below target (881)
 
-- T0 to T3: 24
-- T0 to T5: 2
-- T1 to T2: 56
+- T0 to T3: 3
+- T1 to T2: 54
 - T1 to T3: 5
 - T1 to T5: 15
-- T2 to T3: 31
+- T2 to T3: 54
 - T2 to T4: 143
-- T2 to T5: 543
-- T3 to T5: 64
+- T2 to T5: 540
+- T3 to T5: 67
 
 | id | tier | path |
 | --- | --- | --- |
@@ -945,13 +952,35 @@ Surfaces:
 | api:EBT_HTTPErrorResponse.EBT_HTTPErrorResponse/0 | T1/T5 | candidate: net-api-handler |
 | api:EBT_HTTPRequest | T1/T2 | candidate: none-known |
 
-823 more: wb_census find with module=Shared.
+821 more: wb_census find with module=Shared.
 
-## Dispositions (189)
+## Dispositions (280)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
+| api:AnimationExportProfileChannelInfo.AnimationExportProfileChannelInfo/2 | subsumed-by | subsumed-by net:handler/GetAnimationExporProfileChannelsInfo: constructed only at ResourceInfo.c:1213 inside GetAnimationExporProfileChannelsInfo.GetResponse; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:AnimationProfileCollector.OnFound/2 | subsumed-by | subsumed-by net:handler/GetAnimationExportProfileInfosInProject: used only by FindAnimationProfilesInProject (ResourceInfo.c:1104), whose only caller is GetAnimationExportProfileInfosInProject.GetResponse (ResourceInfo.c:1136); runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:BakeXOBMlodRequest.BakeXOBMlodRequest/0 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L21); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:BaseContainerCustomTitleBlenderVersion | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:BaseContainerCustomTitleBlenderVersion.BaseContainerCustomTitleBlenderVersion/1 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BaseContainerCustomTitleBlenderVersion._WB_GetCustomTitle/2 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderOperatorDescription.AddParam/2 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderOperatorDescription.BlenderOperatorDescription/2 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderPathContainer | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:BlenderPathContainer#attr:m_sPath | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:BlenderPathContainer.GetTitleFromPath/2 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk safe); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderRestAPI.Create/1 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderRestAPI.Destroy/0 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderRestAPI.Get/2 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk safe); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderRestAPI.OnRestErrorCallback/1 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderRestAPI.OnRestSuccessCallback/1 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:BlenderRestAPI.Post/3 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
 | api:BuildShoreMap.RunCommandline/0 | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| api:EBTAddonInfo.EBTAddonInfo/0 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:EBTEmatUtils.GetMaterials/2 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk safe); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:EBTInfoDialog.OkButton/0 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:EBT_HTTPErrorResponse | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:EBT_HTTPRequest | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
 | api:ETerrainNoiseType | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
 | api:ETerrainNoiseType.PERLIN | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
 | api:ETerrainNoiseType.RANDOM | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
@@ -1034,6 +1063,11 @@ Surfaces:
 | api:EditablePrefabsSetting.Delete/3 | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | api:EditablePrefabsSetting.GetTarget/0 | subsumed-by | subsumed-by plugin:SCR_UpdateAllEditablePrefabsPlugin (a modal plugin: GUI path, OD-4) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:EditablePrefabsSetting.Move/4 | subsumed-by | subsumed-by plugin:SCR_UpdateAllEditablePrefabsPlugin (a modal plugin: GUI path, OD-4) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| api:ExportFBXResource.SetValidationModeTag/2 | subsumed-by | subsumed-by net:handler/ExportFBXResource: member of the ExportFBXResource handler class, called only at ResourceInfo.c:1372 in its own GetResponse; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:ExportSurfaceMasks.GetRequest/0 | subsumed-by | subsumed-by net:handler/ExportSurfaceMasks: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:ExportSurfaceMasks.GetResponse/1 | subsumed-by | subsumed-by net:handler/ExportSurfaceMasks: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:ExportSurfaceMasksRequest.ExportSurfaceMasksRequest/0 | subsumed-by | subsumed-by net:handler/ExportSurfaceMasks: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:ExportSurfaceMasksResponse.ExportSurfaceMasksResponse/0 | subsumed-by | subsumed-by net:handler/ExportSurfaceMasks: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
 | api:FilterMorphLerpFunc | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
 | api:FilterMorphLerpFunc.INV_COS | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
 | api:FilterMorphLerpFunc.INV_SPHERE | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
@@ -1083,14 +1117,65 @@ Surfaces:
 | api:GeoVertexCollection.Count/0 | subsumed-by | subsumed-by wb_shape.import (the TS shapefile reader replaces the engine reader, DEC-069 OD-7; P-W6-12 cross-checks) (proposal docs/v2/inbox/w8/remainder.jsonl; reference resolved as MCP tool action name; mcp:action/wb_shape.import at T5, target T5, on 1.9.0.37) | EV-P6-BK1-007 |
 | api:GeoVertexCollection.GeoVertexCollection/0 | subsumed-by | subsumed-by wb_shape.import (the TS shapefile reader replaces the engine reader, DEC-069 OD-7; P-W6-12 cross-checks) (proposal docs/v2/inbox/w8/remainder.jsonl; reference resolved as MCP tool action name; mcp:action/wb_shape.import at T5, target T5, on 1.9.0.37) | EV-P6-BK1-007 |
 | api:GeoVertexCollection.Get/1 | subsumed-by | subsumed-by wb_shape.import (the TS shapefile reader replaces the engine reader, DEC-069 OD-7; P-W6-12 cross-checks) (proposal docs/v2/inbox/w8/remainder.jsonl; reference resolved as MCP tool action name; mcp:action/wb_shape.import at T5, target T5, on 1.9.0.37) | EV-P6-BK1-007 |
+| api:GetAnimationExporProfileChannelsInfo.GetRequest/0 | subsumed-by | subsumed-by net:handler/GetAnimationExporProfileChannelsInfo: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetAnimationExporProfileChannelsInfo.GetResponse/1 | subsumed-by | subsumed-by net:handler/GetAnimationExporProfileChannelsInfo: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetAnimationExportProfileInfosInProject.GetRequest/0 | subsumed-by | subsumed-by net:handler/GetAnimationExportProfileInfosInProject: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetAnimationExportProfileInfosInProject.GetResponse/1 | subsumed-by | subsumed-by net:handler/GetAnimationExportProfileInfosInProject: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetAnimationExportProfilesChannelsInfoRequest.GetAnimationExportProfilesChannelsInfoRequest/0 | subsumed-by | subsumed-by net:handler/GetAnimationExporProfileChannelsInfo: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetAnimationExportProfilesChannelsInfoResponse.GetAnimationExportProfilesChannelsInfoResponse/3 | subsumed-by | subsumed-by net:handler/GetAnimationExporProfileChannelsInfo: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetAnimationExportProfilesResponse.GetAnimationExportProfilesResponse/1 | subsumed-by | subsumed-by net:handler/GetAnimationExportProfileInfosInProject: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetMaterialsByClass.GetRequest/0 | subsumed-by | subsumed-by net:handler/GetMaterialsByClass: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetMaterialsByClass.GetResponse/1 | subsumed-by | subsumed-by net:handler/GetMaterialsByClass: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetMaterialsByClassRequest.GetMaterialsByClassRequest/0 | subsumed-by | subsumed-by net:handler/GetMaterialsByClass: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetMaterialsByClassResponse.GetMaterialsByClassResponse/0 | subsumed-by | subsumed-by net:handler/GetMaterialsByClass: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetResourceValidity.GetRequest/0 | subsumed-by | subsumed-by net:handler/GetResourceValidity: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetResourceValidity.GetResponse/1 | subsumed-by | subsumed-by net:handler/GetResourceValidity: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetResourceValidityRequest.GetResourceValidityRequest/0 | subsumed-by | subsumed-by net:handler/GetResourceValidity: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetResourceValidityResponse.GetResourceValidityResponse/0 | subsumed-by | subsumed-by net:handler/GetResourceValidity: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetSelectedEntities.GetResponse/1 | subsumed-by | subsumed-by net:handler/GetSelectedEntities: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetSelectedEntitiesResponse.GetSelectedEntitiesResponse/0 | subsumed-by | subsumed-by net:handler/GetSelectedEntities: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetSurfaceMaterials.GetRequest/0 | subsumed-by | subsumed-by net:handler/GetSurfaceMaterials: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetSurfaceMaterials.GetResponse/1 | subsumed-by | subsumed-by net:handler/GetSurfaceMaterials: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetSurfaceMaterialsRequest.GetSurfaceMaterialsRequest/0 | subsumed-by | subsumed-by net:handler/GetSurfaceMaterials: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetSurfaceMaterialsResponse.GetSurfaceMaterialsResponse/0 | subsumed-by | subsumed-by net:handler/GetSurfaceMaterials: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetTerrainInfo.GetRequest/0 | subsumed-by | subsumed-by net:handler/GetTerrainInfo: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetTerrainInfo.GetResponse/1 | subsumed-by | subsumed-by net:handler/GetTerrainInfo: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetTerrainInfoRequest.GetTerrainInfoRequest/0 | subsumed-by | subsumed-by net:handler/GetTerrainInfo: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetTerrainInfoResponse.GetTerrainInfoResponse/0 | subsumed-by | subsumed-by net:handler/GetTerrainInfo: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetTileHeightmap.GetRequest/0 | subsumed-by | subsumed-by net:handler/GetTileHeightmap: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetTileHeightmap.GetResponse/1 | subsumed-by | subsumed-by net:handler/GetTileHeightmap: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetTileHeightmapRequest.GetTileHeightmapRequest/0 | subsumed-by | subsumed-by net:handler/GetTileHeightmap: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:GetTileHeightmapResponse.GetTileHeightmapResponse/0 | subsumed-by | subsumed-by net:handler/GetTileHeightmap: request/response plumbing (constructor, GetRequest or GetResponse) of the handler's own classes in 1.9.0.42 ResourceInfo.c, named under the handler by E04 1.9.0.42; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
+| api:MLODBakeSettingsDialog.BakeButton/0 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L181); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:MLODBakeSettingsDialog.CancelButton/0 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L187); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:MlodBakeJob.CreateTexturePathFromMaterialAbsolutePath/2 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L55); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:MlodBakeJob.GetTextureSavePath/2 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L61); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:MlodBakeJob.MlodBakeJob/2 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L44); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:MlodBakeJob.Run/0 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L106); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:MlodBakeJob.SaveBakedTexture/3 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L83); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:MlodBakeJob.SetFilePathExtension/2 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: declared in EnfusionBlenderTools/XobMlodBaker.c (L50); member or helper of the plugin's own call path (F4 D4, class E) | EV-F4D4-001 |
+| api:ResourceInfo.CreateSourceFileNotFoundmessage/1 | not-automatable | private static, callable only inside the class (proposed by W2; W8 keeps it) (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the not-automatable class, DEC-123 R3 | EV-DEC123-004 |
 | api:ResourceTestPlugin.MakeScreenshotMetafile/2 | subsumed-by | subsumed-by plugin:ResourceTestPlugin (CLI route, blocked:P-W6-08) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:ResourceTestPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:ResourceTestPlugin.MakeSummeryFile/1 | subsumed-by | subsumed-by plugin:ResourceTestPlugin (CLI route, blocked:P-W6-08) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:ResourceTestPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:ResourceTestPlugin.OpenResource/3 | subsumed-by | subsumed-by plugin:ResourceTestPlugin (CLI route, blocked:P-W6-08) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:ResourceTestPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:ResourceTestPlugin.RunCommandline/0 | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| api:ResourceUtils.GetAbsolutePathForResourceName/1 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: XobMlodBaker.c:68,75 (MlodBakeJob.GetTextureSavePath) and ResourceInfo.c:1924 (ResourceUtils.GetMetaFileForResourceName, itself called only from XobMlodBaker.c); MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:ResourceUtils.GetMaterialAssignsFromXOBMeta/1 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: ResourceInfo.c:1980 (ResourceUtils.GetMlodMaterialResourceFromXOBMeta, itself called only at XobMlodBaker.c:215); MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:ResourceUtils.GetMaterialClassName/1 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: XobMlodBaker.c:228 (NewMlodBakerPlugin.GetMlodMaterial); MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:ResourceUtils.GetMetaFileForPath/1 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: ResourceInfo.c:1929 (ResourceUtils.GetMetaFileForResourceName) and 1934 (ResourceUtils.GetResourceNameForAbsolutePath), both called only from XobMlodBaker.c; MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:ResourceUtils.GetMetaFileForResourceName/1 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: XobMlodBaker.c:212,221 (NewMlodBakerPlugin.GetMlodMaterial) and 241 (NewMlodBakerPlugin.ValidateXOBResource); MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:ResourceUtils.GetMlodMaterialResourceFromXOBMeta/2 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: XobMlodBaker.c:215 (NewMlodBakerPlugin.GetMlodMaterial); MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:ResourceUtils.GetResourceNameForAbsolutePath/1 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: XobMlodBaker.c:102 (MlodBakeJob.SaveBakedTexture); MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:ResourceUtils.GetTextureResourceFromMaterialSlot/2 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: XobMlodBaker.c:64 (MlodBakeJob.GetTextureSavePath); MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:ResourceUtils.WaitForResourceFile/2 | subsumed-by | subsumed-by plugin:NewMlodBakerPlugin: every caller in the 1.9.0.42 paks is on the NewMlodBakerPlugin call path: XobMlodBaker.c:98 (MlodBakeJob.SaveBakedTexture); MlodBakeJob is constructed only by NewMlodBakerPlugin (XobMlodBaker.c:307) (F4 D4, class F) | EV-F4D4-001 |
+| api:RestAPIHelper.Get/2 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk safe); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
+| api:RestAPIHelper.Post/3 | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); HTTP bridge to Blender, an external process (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
 | api:SCR_EditableEntityMaintenancePlugin.Run/0 | subsumed-by | subsumed-by plugin:SCR_UpdateAllEditablePrefabsPlugin (a modal plugin: GUI path, OD-4) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| api:SCR_TracyPlugin.Run/0 | excluded-policy | process-launching plugin, DEC-069 OD-14 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
 | api:SCR_UpdateAllEditablePrefabsPlugin.DeleteEmptyDirectories/1 | subsumed-by | subsumed-by plugin:SCR_UpdateAllEditablePrefabsPlugin (a modal plugin: GUI path, OD-4) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:SCR_UpdateAllEditablePrefabsPlugin.DeleteEmptyDirectoriesCallback/2 | subsumed-by | subsumed-by plugin:SCR_UpdateAllEditablePrefabsPlugin (a modal plugin: GUI path, OD-4) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:SCR_UpdateAllEditablePrefabsPlugin.Run/0 | subsumed-by | subsumed-by plugin:SCR_UpdateAllEditablePrefabsPlugin (a modal plugin: GUI path, OD-4) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| api:SelectedEntityInfo.SelectedEntityInfo/0 | subsumed-by | subsumed-by net:handler/GetSelectedEntities: constructed only at ResourceInfo.c:1650 inside GetSelectedEntities.GetResponse; runs only when the handler is called, so the handler row carries the drive (F4 D4, class C) | EV-F4D4-001 |
 | api:TerrainToolDesc | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
 | api:TerrainToolDesc_HeightAdd | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
 | api:TerrainToolDesc_HeightExact | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
@@ -1113,8 +1198,11 @@ Surfaces:
 | api:UserShapeFilter.BILINEAR | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
 | api:UserShapeFilter.NEAREST | absent-in-build | absent-in-build (last seen 1.8.0.13; 1.9.0.37 has no ModifyHeightMap, ModifyLayers, TerrainToolDesc, TerrainToolType or FilterMorph types; sculpt, flatten, smooth and noise are computed by wb_terrain_edit and written with SetTerrainSurfaceTile) (proposal docs/v2/inbox/w7/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
 | api:Workbench.Exit/1 | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| api:Workbench.FinishProcess/1 | excluded-policy | process calls are development-only, Appendix B (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| api:Workbench.KillProcess/1 | excluded-policy | process calls are development-only, Appendix B (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
 | api:Workbench.RunCmd/2 | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | api:Workbench.RunProcess/1 | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| api:Workbench.WaitProcess/2 | excluded-policy | process calls are development-only, Appendix B (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
 | api:Workbench.Workbench/0 | subsumed-by | subsumed-by api:Workbench (private constructor of a static class) (proposal docs/v2/inbox/w8/remainder.jsonl; api:Workbench at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:Workbench.~Workbench/0 | subsumed-by | subsumed-by api:Workbench (private constructor of a static class) (proposal docs/v2/inbox/w8/remainder.jsonl; api:Workbench at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:WorkbenchPlugin.RunCommandline/0 | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
@@ -1123,14 +1211,18 @@ Surfaces:
 | api:WorldTestPlugin.RunCommandline/0 | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | api:WorldTestPlugin.TestMap/2 | subsumed-by | subsumed-by plugin:WorldTestPlugin (CLI route, blocked:P-W6-08) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:WorldTestPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | api:WorldTestPlugin.WaitForGameMode/2 | subsumed-by | subsumed-by plugin:WorldTestPlugin (CLI route, blocked:P-W6-08) (proposal docs/v2/inbox/w8/remainder.jsonl; plugin:WorldTestPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| net:handler/OverrideMeshObjectMaterial | excluded-policy | Enfusion Blender Tools (pak scripts/WorkbenchGameCommon/EnfusionBlenderTools), a Blender plugin: excluded-policy by DEC-069 OD-14 (the process-launching plugins VCS, Tracy, WorldRun, Blender; plan Appendix B); re-pointed in round 4 from risk_overrides.external, which does not apply (row risk mutating); Blender bridge write or window open; wb_bi.callMutating stays GATED (wave proposal, DEC-069 OI-W6-2, docs/v2/inbox/w6/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-006 |
 | plugin:BuildShoreMap | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | plugin:GenerateFlowMaps | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | plugin:ResourceTestPlugin | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | plugin:ResourceTestPlugin#cli:-autotest-output-dir | blocked | blocked:P-W6-08 until the headless run passes (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | plugin:ResourceTestPlugin#cli:-resources | blocked | blocked:P-W6-08 until the headless run passes (DEC-087 ruling 3) | EV-P6-BK2-003 |
+| plugin:SCR_BIKIExportTerrainStatisticsPlugin | excluded-policy | Deny-list floor: the row's own label "Export Terrain Statistics" equals the label "Export Terrain Statistics" on policy deny_lists.local_destructive_confirmation_required.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| plugin:SCR_TracyPlugin | excluded-policy | starts an external process: Workbench.RunCmd, RunProcess or Blender; plan Appendix B (wave proposal, DEC-069 OI-W6-2, docs/v2/inbox/w6/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
 | plugin:SCR_UpdateAllEditablePrefabsPlugin | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | plugin:SCR_UpdateAllEditablePrefabsPlugin#button:ButtonClose | subsumed-by | subsumed-by plugin:SCR_UpdateAllEditablePrefabsPlugin (dialog button) (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | plugin:SCR_UpdateAllEditablePrefabsPlugin#button:ButtonRun | subsumed-by | subsumed-by plugin:SCR_UpdateAllEditablePrefabsPlugin (dialog button) (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:SCR_WorldMapExportTool | excluded-policy | Deny-list floor: the row's own label "Export Map data" equals the label "Export Map data" on policy deny_lists.local_destructive_confirmation_required.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
 | plugin:WorldDataExport | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | plugin:WorldDataExport#cli:-excludehills | blocked | blocked:P-W6-08 until the headless run passes (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | plugin:WorldDataExport#cli:-savedir | blocked | blocked:P-W6-08 until the headless run passes (DEC-087 ruling 3) | EV-P6-BK2-003 |
@@ -1139,4 +1231,10 @@ Surfaces:
 | plugin:WorldTestPlugin | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | plugin:WorldTestPlugin#cli:-wait | blocked | blocked:P-W6-08 until the headless run passes (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | plugin:WorldTestPlugin#cli:-world | blocked | blocked:P-W6-08 until the headless run passes (DEC-087 ruling 3) | EV-P6-BK2-003 |
+| schema:Pacejka.Aligning | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| schema:Pacejka.Lateral | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| schema:Pacejka.Longitudinal | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:Shared/hazard-dialog/Assertion | not-automatable | g9ui.md K05 / EXECUTION section 4 R3 default: an engine assertion prompt seen only in a launch log (E13 1.9.0.42); policy says hazard dialogs are never answered automatically and provoking an assertion on purpose is not a safe step; no F4 sitting caught one (L04 1.9.0.42 holds no hazard-dialog line). Owner signed the class: DEC-123 R3. | EV-F4R3RESTUI-003 |
 | ui:Shared/shortcut/Common/Reset Default Layouts | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| withheld (D4): 36 chars, sha256 7a7455a3fe68c3dd | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4; policy risk_overrides.destructive needs a disposition): documented and walked read-only, never committed by a tool; the owner signs the exclusion. Same disposition as every other destructive withheld (D4): 4 chars, sha256 d17d84a604994b72/Force Save All row (EV-P4-exit-002). Owner signed the class: DEC-123 R3. | EV-F4R3RESTUI-003 |
+| withheld (D4): 39 chars, sha256 33ffbea1602d2504 | excluded-policy | Deny-list floor: the row's own label "withheld (D4): 7 chars, sha256 088203b4cd88789e" equals the label "withheld (D4): 7 chars, sha256 088203b4cd88789e" on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |

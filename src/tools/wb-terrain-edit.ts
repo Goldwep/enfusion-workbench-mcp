@@ -27,10 +27,12 @@
  *     world in this server session (spec 1.2 rule 8). exportMasks writes into a new folder only
  *     and is not behind it (DEC-075 OD-5 groups it with backup).
  *
- * The backup file set is P-W7-03's question. Until it is answered the set is the world's `.ent`,
- * its sibling files `<name>.<ext>` (and their `.meta`), and every file under the sibling folders
- * `<name>` and `<name>_<word>`: wider than needed, never narrower. Nothing here names a sandbox or a
- * project (DEC-058). Not registered here: src/server.ts registers it.
+ * The backup file set (P-W7-03) is the world's `.ent`, its sibling files `<name>.<ext>` (and their
+ * `.meta`), every file under the sibling folders `<name>`, `<name>_<word>`, `.Shore` and `.Rivers`,
+ * and the whole folder of each `.terr` the world's terrain entities use, resolved inside the
+ * project (terrainFileSet): wider than needed, never narrower. A terrain that cannot be placed in
+ * the project makes backup answer TERRAIN_UNRESOLVED, so writes stay NO_BACKUP. Nothing here names
+ * a sandbox or a project (DEC-058). Not registered here: src/server.ts registers it.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -1419,10 +1421,171 @@ function toRel(root: string, abs: string): string {
   return relative(root, abs).split(sep).join("/");
 }
 
+/** The class of a terrain entity in an `.ent` or `.layer` file (GenericTerrainEntity, 1.9.0.42). */
+const TERRAIN_ENTITY_RE =
+  /^[ \t]*(?:\$grp[ \t]+)?([A-Za-z_]\w*TerrainEntity)\b[ \t]*([A-Za-z_]\w*)?[ \t]*(?::[ \t]*"[^"]*"[ \t]*)?\{/gm;
+/** A resource reference `"{GUID}path"`, or a GUID-only `"{GUID}"`. */
+const RESOURCE_REF_RE = /"\{([0-9A-Fa-f]{16})\}([^"]*)"/g;
+/** The parent of a sub-scene world (`SubScene { Parent "{GUID}path.ent" }`). */
+const SUBSCENE_PARENT_RE = /^\s*SubScene\s*\{[^}]*?\bParent\s+"\{([0-9A-Fa-f]{16})\}([^"]*)"/;
+/** Folders beside the `.ent` that BuildShoreMap and RegenerateFlowMaps fill (vanilla worlds/Eden). */
+const MAP_FOLDERS = [".Shore", ".Rivers"];
+const TERRAIN_UNRESOLVED = "TERRAIN_UNRESOLVED";
+
+function readText(abs: string): string {
+  try {
+    return readFileSync(abs, "utf8");
+  } catch {
+    // Silent swallow: an unreadable .meta names no GUID; a terrain reference it would have
+    // resolved then fails closed in terrainResources.
+    return "";
+  }
+}
+
+/** The text of the block that opens at `open` (a `{`), braces inside quoted strings ignored. */
+function blockAt(text: string, open: number): string {
+  let depth = 0;
+  let quoted = false;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') quoted = !quoted;
+    else if (quoted) continue;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return text.slice(open + 1, i);
+  }
+  return text.slice(open + 1);
+}
+
+/** The entry of `dir` named `name`, case-insensitively, or undefined. */
+function entryCi(dir: string, name: string): string | undefined {
+  if (!existsSync(dir)) return undefined;
+  const want = name.toLowerCase();
+  const hit = readdirSync(dir).find((e) => e.toLowerCase() === want);
+  return hit === undefined ? undefined : join(dir, hit);
+}
+
+/** Resolves a resource path inside the project, case-insensitively per segment. */
+function resourceInProject(projectRoot: string, path: string): string | undefined {
+  const clean = path.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!clean || clean.split("/").includes("..")) return undefined;
+  let at = resolve(projectRoot);
+  for (const seg of clean.split("/").filter(Boolean)) {
+    const next = entryCi(at, seg);
+    if (!next) return undefined;
+    at = next;
+  }
+  return isPathInsideRoot(at, projectRoot) && lstatSync(at).isFile() ? at : undefined;
+}
+
+/** GUID (upper case) -> resource file, from the `Name "{GUID}..."` line of every `.meta`. */
+function metaGuids(projectRoot: string): Map<string, string> {
+  const metas: string[] = [];
+  walkFiles(projectRoot, metas);
+  const out = new Map<string, string>();
+  for (const m of metas) {
+    if (!/\.meta$/i.test(m)) continue;
+    const hit = /\bName\s+"\{([0-9A-Fa-f]{16})\}/.exec(readText(m));
+    if (hit) out.set(hit[1].toUpperCase(), m.slice(0, -".meta".length));
+  }
+  return out;
+}
+
 /**
- * The terrain file set of a world (provisional until P-W7-03): the `.ent`, sibling files
- * `<name>.<ext>` and `<name>.<ext>.meta`, and every file under the sibling folders `<name>` and
- * `<name>_<word>`. Sorted by path; symbolic links are left out.
+ * The `.terr` files the terrain entities of a world use, absolute and inside the project. The
+ * `.ent` and every `.layer` under `<name>_Layers` are read; a sub-scene world follows its `Parent`.
+ * For each terrain entity: a `.terr` reference in its block wins (a GUID-only one resolved from the
+ * `.meta` files); else the folder the World Editor makes, `<entity name>/<entity name>.terr` beside
+ * the `.ent` ("Create new terrain...", P-W7-03 on 1.9.0.42), the world's name for an unnamed one.
+ * A world with no terrain entity in any of those files has no terrain data and answers [] (its
+ * world files are the whole set). Throws a Refusal TERRAIN_UNRESOLVED when a terrain cannot be
+ * placed inside the project, or when the .ent or a layer cannot be read (it may hold a terrain).
+ */
+function terrainResources(projectRoot: string, worldAbs: string, seen: Set<string>): string[] {
+  const key = worldAbs.toLowerCase();
+  if (seen.has(key)) return [];
+  seen.add(key);
+  const dir = dirname(worldAbs);
+  const name = basename(worldAbs).replace(/\.ent$/i, "");
+  const rel = toRel(projectRoot, worldAbs);
+  const sources = [worldAbs];
+  const layers = entryCi(dir, `${name}_Layers`);
+  if (layers && lstatSync(layers).isDirectory()) {
+    const all: string[] = [];
+    walkFiles(layers, all);
+    sources.push(...all.filter((f) => /\.layer$/i.test(f)).sort());
+  }
+  let guids: Map<string, string> | undefined;
+  const byGuid = (g: string) => (guids ??= metaGuids(projectRoot)).get(g.toUpperCase());
+  const refuse = (why: string): never => {
+    throw new Refusal(
+      TERRAIN_UNRESOLVED,
+      `the terrain of ${rel} cannot be placed inside the project: ${why}; nothing was backed up`,
+      "Terrain writes stay refused (NO_BACKUP). Open a world whose terrain folder is in this project, or back the files up by hand.",
+    );
+  };
+
+  // Fail closed: an unreadable source could hold a terrain entity, so it is not read as "none".
+  const readSource = (src: string): string => {
+    try {
+      return readFileSync(src, "utf8");
+    } catch (e) {
+      return refuse(
+        `${toRel(projectRoot, src)} cannot be read (${(e as NodeJS.ErrnoException).code ?? e})`,
+      );
+    }
+  };
+
+  const found: string[] = [];
+  const parent = SUBSCENE_PARENT_RE.exec(readSource(worldAbs));
+  if (parent) {
+    const p = parent[2] ? resourceInProject(projectRoot, parent[2]) : byGuid(parent[1]);
+    if (!p || !/\.ent$/i.test(p))
+      refuse(`its parent world {${parent[1]}}${parent[2]} is not a world of this project`);
+    found.push(...terrainResources(projectRoot, p!, seen));
+  }
+  for (const src of sources) {
+    const text = readSource(src);
+    for (const m of text.matchAll(TERRAIN_ENTITY_RE)) {
+      const body = blockAt(text, m.index! + m[0].length - 1);
+      const entity = m[2] || name;
+      const refs = [...body.matchAll(RESOURCE_REF_RE)];
+      const terrRefs = refs.filter((r) => /\.terr$/i.test(r[2]));
+      const guidOnly = refs.filter((r) => r[2] === "");
+      if (terrRefs.length) {
+        for (const r of terrRefs) {
+          const hit = resourceInProject(projectRoot, r[2]) ?? byGuid(r[1]);
+          if (!hit || !/\.terr$/i.test(hit))
+            refuse(`${m[1]} ${entity} names {${r[1]}}${r[2]}, which is not in the project`);
+          found.push(hit!);
+        }
+        continue;
+      }
+      const viaGuid = guidOnly.map((r) => byGuid(r[1])).filter((f) => f && /\.terr$/i.test(f));
+      if (viaGuid.length) {
+        found.push(...(viaGuid as string[]));
+        continue;
+      }
+      const folder = entryCi(dir, entity);
+      const terr = folder ? entryCi(folder, `${entity}.terr`) : undefined;
+      if (!terr || !isPathInsideRoot(terr, projectRoot))
+        refuse(
+          `${m[1]} ${entity} names no .terr and ${toRel(projectRoot, join(dir, entity, `${entity}.terr`))} does not exist`,
+        );
+      found.push(terr!);
+    }
+  }
+  // No terrain entity: the engine keeps no terrain data for this world, so there is none to leave
+  // out of the backup.
+  return found;
+}
+
+/**
+ * The terrain file set of a world (P-W7-03, 1.9.0.42): the `.ent`, sibling files `<name>.<ext>` and
+ * `<name>.<ext>.meta`, every file under the sibling folders `<name>`, `<name>_<word>`, `.Shore` and
+ * `.Rivers`, and every file (dot-folders `.Data` and `.EditorData` included) of the folder of each
+ * `.terr` the world's terrain entities use (terrainResources). Sorted by path; symbolic links are
+ * left out. A world with no terrain entity gets its world files only. Throws a Refusal
+ * TERRAIN_UNRESOLVED when a terrain cannot be placed in the project.
  */
 export function terrainFileSet(projectRoot: string, worldRel: string): FileEntry[] {
   const abs = resolve(projectRoot, worldRel);
@@ -1445,9 +1608,21 @@ export function terrainFileSet(projectRoot: string, worldRel: string): FileEntry
     if (e.isFile() && fileRe.test(e.name)) files.push(p);
     else if (e.isDirectory() && dirRe.test(e.name) && !otherWorlds.has(e.name.toLowerCase())) {
       walkFiles(p, files);
+    } else if (
+      e.isDirectory() &&
+      MAP_FOLDERS.some((m) => m.toLowerCase() === e.name.toLowerCase())
+    ) {
+      walkFiles(p, files);
     }
   }
-  return files
+  for (const terr of terrainResources(projectRoot, abs, new Set())) {
+    const folder = dirname(terr);
+    if (isPathInsideRoot(folder, projectRoot)) walkFiles(folder, files);
+  }
+  const keyOf = (f: string) =>
+    process.platform === "win32" ? resolve(f).toLowerCase() : resolve(f);
+  const unique = new Map(files.map((f) => [keyOf(f), f]));
+  return [...unique.values()]
     .filter((f) => isPathInsideRoot(f, projectRoot))
     .map((f) => ({ rel: toRel(projectRoot, f), abs: f }))
     .sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
@@ -1525,7 +1700,7 @@ function writeBackup(
     worldPath: world.worldPath,
     worldRel: world.rel,
     projectRoot: resolve(projectRoot),
-    fileSet: `provisional until ${FILE_SET_PROBE}: the .ent, <name>.<ext> siblings, and the <name> and <name>_<word> folders`,
+    fileSet: `${FILE_SET_PROBE}: the .ent, <name>.<ext> siblings, the <name>, <name>_<word>, .Shore and .Rivers folders, and the whole folder of each .terr the world's terrain entities use`,
     files: entries,
   };
   mkdirSync(dir, { recursive: true });
@@ -1548,7 +1723,14 @@ async function runBackup(
   const world = w.world;
   const target = `path:${world.rel}`;
   const root = options.projectPath!;
-  const files = terrainFileSet(root, world.rel);
+  let files: FileEntry[];
+  try {
+    files = terrainFileSet(root, world.rel);
+  } catch (e) {
+    // Fail closed: no backup, so no session record, so confirmed writes keep answering NO_BACKUP.
+    if (e instanceof Refusal) return fail(action, target, e.code, e.message, e.next);
+    throw e;
+  }
   if (files.length === 0)
     return fail(action, target, "PATH_NOT_FOUND", `no terrain files of ${world.rel} on disk`);
   if (files.length > BACKUP_MAX_FILES) {
@@ -1589,7 +1771,7 @@ async function runBackup(
     },
     next: `Confirmed terrain writes on ${world.rel} are open for this server session; restore with backupId "${made.manifest.backupId}".`,
     warnings: [
-      `the file set is provisional until ${FILE_SET_PROBE}: it is wider than the terrain files, never narrower`,
+      `the file set (${FILE_SET_PROBE}) is wider than the terrain files, never narrower: it holds the folder of every .terr the world's terrain entities use`,
       "backup copies the files on disk: save the world first if it holds unsaved edits",
     ],
   };
@@ -1752,9 +1934,17 @@ async function runRestore(
     stateError = st.error;
   }
 
-  const current = existsSync(dirname(resolve(root, manifest.worldRel)))
-    ? terrainFileSet(root, manifest.worldRel)
-    : [];
+  let current: FileEntry[] = [];
+  if (existsSync(dirname(resolve(root, manifest.worldRel)))) {
+    try {
+      current = terrainFileSet(root, manifest.worldRel);
+    } catch (e) {
+      // The extra-file listing is a report only: restore writes the manifest's files and deletes
+      // nothing, so an unresolvable terrain now is a warning, not a refusal.
+      if (!(e instanceof Refusal)) throw e;
+      warnings.push(`the current file set could not be listed (${e.code}): ${e.message}`);
+    }
+  }
   const listed = new Set(plan.map((p) => fold(p.rel)));
   const extra = current.filter((f) => !listed.has(fold(f.rel))).map((f) => f.rel);
   if (extra.length) {

@@ -355,6 +355,7 @@
       "summary": "Move entities into a prefab",
       "mutating": true,
       "projectOnly": true,
+      "refuses": "NOT_IN_PROJECT when the parent prefab is not a project file (game addon prefabs are read-only); copy it with wb_prefabs clone first",
       "params": [
         {
           "key": "parent",

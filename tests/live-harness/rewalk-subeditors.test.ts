@@ -152,6 +152,25 @@ describe("rewalk-subeditors: arguments and the walker command lines", () => {
     );
     expect(l03.argv[l03.argv.indexOf("--from") + 1]).toBe("p4-l03-chrome");
   });
+
+  it("gives L06 the same flags and plans its grid walk for every sub-editor (F4 C2)", () => {
+    for (const m of SUB_EDITORS) {
+      const runDir = join(ROOT, m);
+      const a = walkArgv("L06", m, {
+        lane: { id: "w8" },
+        sandbox: SB,
+        runDir,
+        build: "1.9.0.42",
+        port: 5775,
+      });
+      if ("refusal" in a) throw new Error(a.refusal);
+      expect(a.script).toBe("scripts/census/live/L06-grids.ts");
+      expect(a.argv[a.argv.indexOf("--module") + 1]).toBe(m);
+      expect(a.argv[a.argv.indexOf("--run-dir") + 1]).toBe(runDir);
+      expect(a.argv[a.argv.indexOf("--state") + 1]).toBe("none");
+      expect(a.argv[a.argv.indexOf("--from") + 1]).toBe("p4-l06-grids-walk");
+    }
+  });
 });
 
 describe("rewalk-subeditors: the gate", () => {
@@ -199,15 +218,12 @@ describe("rewalk-subeditors: the gate", () => {
 });
 
 describe("rewalk-subeditors: the eight sub-editors", () => {
-  it("opens, walks L01 then L03, and closes each; one result per sub-editor and a summary", async () => {
+  it("opens, walks L01, L03 then L06, and closes each; one result per sub-editor and a summary", async () => {
     const f = fake();
     expect(await run(f)).toBe(EXIT.done);
     expect(
-      f.walks.map(
-        (w) =>
-          `${w.script.includes("L01") ? "L01" : "L03"} ${w.argv[w.argv.indexOf("--module") + 1]}`,
-      ),
-    ).toEqual(SUB_EDITORS.flatMap((m) => [`L01 ${m}`, `L03 ${m}`]));
+      f.walks.map((w) => `${/L0\d/.exec(w.script)![0]} ${w.argv[w.argv.indexOf("--module") + 1]}`),
+    ).toEqual(SUB_EDITORS.flatMap((m) => [`L01 ${m}`, `L03 ${m}`, `L06 ${m}`]));
     for (const m of SUB_EDITORS) {
       const r = JSON.parse(f.files.get(join(ROOT, m, RESULT_FILE)) as string);
       expect(r.status).toBe("pass");
@@ -271,7 +287,8 @@ describe("rewalk-subeditors: the eight sub-editors", () => {
   it("ends the run when a walker hands off (a dialog may be up)", async () => {
     const f = fake({ walkExit: (s, m) => (m === "ResourceManager.Layout" ? EXIT.handoff : 0) });
     expect(await run(f)).toBe(EXIT.handoff);
-    expect(f.walks).toHaveLength(7);
+    // Config, Font and Imageset walked by L01, L03 and L06; Layout's L01 hands off.
+    expect(f.walks).toHaveLength(10);
     expect(summary(f).notReached).toEqual(SUB_EDITORS.slice(4));
   });
 

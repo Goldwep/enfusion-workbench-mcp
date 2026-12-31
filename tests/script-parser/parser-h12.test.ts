@@ -17,7 +17,7 @@ function inClass(body: string): string {
 
 describe("parseScript — H12 modifiers vs types", () => {
   it("static const string TAG — modifiers consumed, type is string", () => {
-    const ast = parseScript(inClass(`static const string TAG = "x";`));
+    const ast = parseScript(inClass("static const string TAG = \"x\";"));
     expect(ast.diagnostics).toEqual([]);
     const f = ast.classes[0].fields;
     expect(f).toHaveLength(1);
@@ -26,20 +26,20 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("const float m_f = 1.0;", () => {
-    const ast = parseScript(inClass(`const float m_f = 1.0;`));
+    const ast = parseScript(inClass("const float m_f = 1.0;"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].fields[0]).toMatchObject({ name: "m_f", type: "float", modifiers: ["const"], initializer: "1.0" });
   });
 
   it("ref map<string, int> m_Map; — generic kept as one type string", () => {
-    const ast = parseScript(inClass(`ref map<string, int> m_Map;`));
+    const ast = parseScript(inClass("ref map<string, int> m_Map;"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].fields).toHaveLength(1);
     expect(ast.classes[0].fields[0]).toMatchObject({ name: "m_Map", type: "map<string, int>", modifiers: ["ref"] });
   });
 
   it("array<ref map<string, ref array<int>>> m_Nested; — nested generics balanced", () => {
-    const ast = parseScript(inClass(`array<ref map<string, ref array<int>>> m_Nested;`));
+    const ast = parseScript(inClass("array<ref map<string, ref array<int>>> m_Nested;"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].fields).toHaveLength(1);
     expect(ast.classes[0].fields[0].name).toBe("m_Nested");
@@ -47,21 +47,21 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("generic initializer with comma does not split into phantom declarators", () => {
-    const ast = parseScript(inClass(`protected ref map<ResourceName, int> m_MagazinesToSpawn = new map<ResourceName, int>();`));
+    const ast = parseScript(inClass("protected ref map<ResourceName, int> m_MagazinesToSpawn = new map<ResourceName, int>();"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].fields).toHaveLength(1);
     expect(ast.classes[0].fields[0].initializer).toBe("new map < ResourceName , int > ( )");
   });
 
   it("multiple declarators share the type: int a, b = 2;", () => {
-    const ast = parseScript(inClass(`int a, b = 2;`));
+    const ast = parseScript(inClass("int a, b = 2;"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].fields.map((f) => f.name)).toEqual(["a", "b"]);
     expect(ast.classes[0].fields[1].initializer).toBe("2");
   });
 
   it("sealed class Foo {} — sealed is a class modifier", () => {
-    const ast = parseScript(`sealed class Foo {}`);
+    const ast = parseScript("sealed class Foo {}");
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes).toHaveLength(1);
     expect(ast.classes[0].name).toBe("Foo");
@@ -69,7 +69,7 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("class Tpl<Class T> {} — template header parsed with type params", () => {
-    const ast = parseScript(`class Tpl<Class T> { T m_Value; }\nclass Pair<Class K, Class V> : Base<K> {}`);
+    const ast = parseScript("class Tpl<Class T> { T m_Value; }\nclass Pair<Class K, Class V> : Base<K> {}");
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes).toHaveLength(2);
     expect(ast.classes[0].name).toBe("Tpl");
@@ -106,7 +106,7 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("[Attribute(...)] protected int m_i; — attribute attached, modifier consumed", () => {
-    const ast = parseScript(inClass(`[Attribute("1", UIWidgets.Slider, "desc")] protected int m_i;`));
+    const ast = parseScript(inClass("[Attribute(\"1\", UIWidgets.Slider, \"desc\")] protected int m_i;"));
     expect(ast.diagnostics).toEqual([]);
     const f = ast.classes[0].fields;
     expect(f).toHaveLength(1);
@@ -118,7 +118,7 @@ describe("parseScript — H12 modifiers vs types", () => {
 
   it("[Attribute(...), RplProp(...)] — comma-separated attribute list yields one node each", () => {
     const ast = parseScript(
-      inClass(`[Attribute(desc: "x", category: "Game Mode"), RplProp(onRplName: "OnChanged")]\nprotected ref array<EResourceType> m_aTypes;`),
+      inClass("[Attribute(desc: \"x\", category: \"Game Mode\"), RplProp(onRplName: \"OnChanged\")]\nprotected ref array<EResourceType> m_aTypes;"),
     );
     expect(ast.diagnostics).toEqual([]);
     const f = ast.classes[0].fields[0];
@@ -128,7 +128,7 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("typedef map<string, int> TStringIntMap; — parsed as typedef node, not a field", () => {
-    const ast = parseScript(`typedef map<string, int> TStringIntMap;\ntypedef func OnThing;\nclass Foo { typedef array<int> TInts; int m_x; }`);
+    const ast = parseScript("typedef map<string, int> TStringIntMap;\ntypedef func OnThing;\nclass Foo { typedef array<int> TInts; int m_x; }");
     expect(ast.diagnostics).toEqual([]);
     expect(ast.typedefs).toEqual([
       expect.objectContaining({ name: "TStringIntMap", type: "map<string, int>" }),
@@ -138,7 +138,7 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("override void EOnFrame(IEntity owner, float timeSlice) — modifier + params", () => {
-    const ast = parseScript(inClass(`override void EOnFrame(IEntity owner, float timeSlice) { super.EOnFrame(owner, timeSlice); }`));
+    const ast = parseScript(inClass("override void EOnFrame(IEntity owner, float timeSlice) { super.EOnFrame(owner, timeSlice); }"));
     expect(ast.diagnostics).toEqual([]);
     const m = ast.classes[0].methods[0];
     expect(m).toMatchObject({ name: "EOnFrame", returnType: "void", modifiers: ["override"] });
@@ -150,7 +150,7 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("proto native external void Foo(); — three modifiers, bodiless", () => {
-    const ast = parseScript(inClass(`proto native external void Foo();\nproto external int Bar(notnull IEntity e, out int result);`));
+    const ast = parseScript(inClass("proto native external void Foo();\nproto external int Bar(notnull IEntity e, out int result);"));
     expect(ast.diagnostics).toEqual([]);
     const [foo, bar] = ast.classes[0].methods;
     expect(foo).toMatchObject({ name: "Foo", returnType: "void", modifiers: ["proto", "native", "external"], bodyText: null });
@@ -162,7 +162,7 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("operator overload is parsed as a method named operator<op>", () => {
-    const ast = parseScript(inClass(`bool operator==(Foo other) { return true; }\nFoo operator[](int i) { return this; }`));
+    const ast = parseScript(inClass("bool operator==(Foo other) { return true; }\nFoo operator[](int i) { return this; }"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].methods.map((m) => m.name)).toEqual(["operator==", "operator[]"]);
     expect(ast.classes[0].methods[0].returnType).toBe("bool");
@@ -186,13 +186,13 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("destructor and constructor shapes", () => {
-    const ast = parseScript(inClass(`void Foo(IEntityComponentSource src, IEntity ent, IEntity parent) {}\nvoid ~Foo() {}\n~Foo();`));
+    const ast = parseScript(inClass("void Foo(IEntityComponentSource src, IEntity ent, IEntity parent) {}\nvoid ~Foo() {}\n~Foo();"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].methods.map((m) => m.name)).toEqual(["Foo", "~Foo", "~Foo"]);
   });
 
   it("modifier words used as parameter / field names are still names", () => {
-    const ast = parseScript(inClass(`int event;\nvoid Handle(SCR_Event event, int owned = 3) {}`));
+    const ast = parseScript(inClass("int event;\nvoid Handle(SCR_Event event, int owned = 3) {}"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].fields[0]).toMatchObject({ name: "event", type: "int", modifiers: [] });
     expect(ast.classes[0].methods[0].parameters).toEqual([
@@ -202,7 +202,7 @@ describe("parseScript — H12 modifiers vs types", () => {
   });
 
   it("static array declarators keep the suffix on the type", () => {
-    const ast = parseScript(inClass(`static const string NAMES[] = { "a", "b" };\nint m_arr[4];`));
+    const ast = parseScript(inClass("static const string NAMES[] = { \"a\", \"b\" };\nint m_arr[4];"));
     expect(ast.diagnostics).toEqual([]);
     expect(ast.classes[0].fields[0]).toMatchObject({ name: "NAMES", type: "string[]" });
     expect(ast.classes[0].fields[1]).toMatchObject({ name: "m_arr", type: "int[4]" });
@@ -244,7 +244,7 @@ class Real {}`);
   });
 
   it("recovers from a bad member without cascading and still reports it", () => {
-    const ast = parseScript(inClass(`int = 5;\nint m_ok;`));
+    const ast = parseScript(inClass("int = 5;\nint m_ok;"));
     expect(ast.diagnostics.length).toBeGreaterThan(0);
     expect(ast.diagnostics.length).toBeLessThanOrEqual(2);
     expect(ast.classes[0].fields.map((f) => f.name)).toEqual(["m_ok"]);

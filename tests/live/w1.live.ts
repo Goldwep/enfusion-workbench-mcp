@@ -88,6 +88,9 @@ import { runPrefabs } from "../../src/tools/wb-prefabs.js";
 import { runModule, type ModuleArgs } from "../../src/tools/wb-module.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { UPDATE_BASELINE_FLAG, applyBaselineGuard } from "./baseline.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
@@ -6451,8 +6454,10 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
   }
   const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
   // An evidence record without a build cannot be tied to the Tools build that answered (A277).
-  if (evidenceDir && !o.build) {
-    say("--really writes evidence and needs --build <the Tools build pre-flight step 2 read>");
+  // The build must also be the census build wb_gui drives on (DEC-119 item 5).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
     return EXIT.usage;
   }
   mkdirSync(runDir, { recursive: true });
@@ -6466,7 +6471,7 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       sandboxDir: resolve(o.sandbox),
       evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
     });
     for (const l of resultTable(r.records)) say(l);
     for (const l of applyBaselineGuard(r, {

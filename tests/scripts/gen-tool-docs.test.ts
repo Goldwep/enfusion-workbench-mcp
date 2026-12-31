@@ -115,6 +115,46 @@ describe("renderToolPage", () => {
   });
 });
 
+describe("removed actions", () => {
+  const withRemoved: DocInput = {
+    ...input,
+    rows: [
+      ...input.rows,
+      {
+        id: "mcp:action/wb_entity.oldVerb",
+        tier: "T0",
+        mcp: [{ action: "mcp:action/wb_entity.oldVerb", role: "drive" }],
+        disposition: { kind: "absent-in-build" },
+      },
+      {
+        id: "cli:-x",
+        tier: "T2",
+        mcp: [
+          { action: "mcp:action/wb_entity.oldVerb", role: "drive" },
+          { action: "mcp:action/wb_entity.list", role: "drive" },
+        ],
+      },
+    ],
+  };
+
+  it("leaves an absent-in-build action out of the table and the link count, and names it as removed", () => {
+    const page = renderToolPage(input.tools[0], withRemoved);
+    expect(page).not.toContain("| `oldVerb` |");
+    expect(page).toContain("| `list` | 2 | T2 2 | `api:A.C/1`, `cli:-x` |");
+    expect(page).toContain("(4 links in all)");
+    expect(page).toContain("Removed, no longer accepted (their links are left out): `oldVerb`.");
+  });
+
+  it("keeps an action with another disposition, and other tools' pages say nothing", () => {
+    const signed = structuredClone(withRemoved.rows);
+    signed[2].disposition = { kind: "excluded-policy" };
+    const page = renderToolPage(input.tools[0], { ...input, rows: signed });
+    expect(page).toContain("| `oldVerb` | 2 |");
+    expect(page).not.toContain("Removed, no longer accepted");
+    expect(renderToolPage(input.tools[1], withRemoved)).not.toContain("Removed");
+  });
+});
+
 describe("generateFiles", () => {
   it("makes one page per tool plus an index, deterministic, LF, no dates", () => {
     const a = generateFiles(input);

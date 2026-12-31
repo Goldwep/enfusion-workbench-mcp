@@ -4,7 +4,7 @@
 
 ## What it is
 
-Module none: net 57. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module none: net 57. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 ## By dimension and tier
 

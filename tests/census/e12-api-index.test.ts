@@ -328,6 +328,26 @@ describe("parseJsonWithNameLines", () => {
     }
   });
 
+  it("on a one-class-per-line file, entries sharing a line are quoted from their own name key", () => {
+    const value = [
+      { name: "C", methods: [{ name: "M1", x: 1 }, { name: "M2" }] },
+      { name: "D", methods: [] },
+    ];
+    const text = "[\n" + value.map((c) => JSON.stringify(c)).join(",\n") + "\n]\n";
+    const r = parseJsonWithNameLines(text);
+    expect(r.value).toEqual(value);
+    const lines = text.split("\n");
+    const arr = r.value as { methods: object[] }[];
+    const c = r.nameLines.get(arr[0]);
+    const m2 = r.nameLines.get(arr[0].methods[1]);
+    expect(c?.line).toBe(2);
+    expect(m2?.line).toBe(2);
+    expect(c?.text.startsWith('"name":"C"')).toBe(true);
+    expect(m2?.text).toBe('"name":"M2"}]},');
+    expect(lines[1].includes(m2!.text)).toBe(true);
+    expect(r.nameLines.get(arr[1])).toEqual({ line: 3, text: '"name":"D","methods":[]}' });
+  });
+
   it("throws on malformed text and ignores a BOM", () => {
     expect(() => parseJsonWithNameLines("[1, 2")).toThrow(/line 1/);
     expect(() => parseJsonWithNameLines('{"a" 1}')).toThrow(/':'/);

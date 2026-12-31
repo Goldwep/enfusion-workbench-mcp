@@ -6,7 +6,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_ModifyEntity"
  */
 
-class EMCP_WB_ModifyEntityRequest : JsonApiStruct
+class EMCP_WB_ModifyEntityRequest : EMCP_WB_TracedRequest
 {
 	string name;
 	string action;
@@ -33,7 +33,7 @@ class EMCP_WB_EntityProperty
 	string m_sValue;
 }
 
-class EMCP_WB_ModifyEntityResponse : JsonApiStruct
+class EMCP_WB_ModifyEntityResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;
@@ -249,27 +249,33 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 		WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 		if (!worldEditor)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#3d79f999|then");
 			resp.status = "error";
 			resp.message = "WorldEditor module not available";
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#3d79f999|else");
 
 		WorldEditorAPI api = worldEditor.GetApi();
 		if (!api)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#224d29ae|then");
 			resp.status = "error";
 			resp.message = "WorldEditorAPI not available";
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#224d29ae|else");
 		// A non-null API can hold no world after a failed load (EMCP_WB_Common.NoWorldReason);
 		// FindEntityByName below and IsGameMode are asked only past this check.
 		string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
 		if (noWorld != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#2df1625e|then");
 			resp.status = "error";
 			resp.message = "NO_WORLD: " + noWorld + "; nothing was changed - open a world (wb_module setResource)";
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#2df1625e|else");
 
 		// The mutating actions edit the open world: the guard of the W-wave edit handlers (DEC-058,
 		// EditApi of EMCP_WB_Entity.c): the project is found, the editor is not in play mode.
@@ -278,10 +284,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 			|| req.action == "setProperty" || req.action == "clearProperty" || req.action == "addArrayItem"
 			|| req.action == "removeArrayItem" || req.action == "setObjectClass")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#617e4459|then");
 			if (!EMCP_WB_Guard.IsProjectFound())
 			{
 				resp.status = "error";
-				resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project; nothing was changed";
+				string projectWhy = EMCP_WB_Guard.ProjectWhy();
+				resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed - " + EMCP_WB_Guard.ProjectNextStep(projectWhy);
 				return resp;
 			}
 			if (api.IsGameMode())
@@ -291,14 +299,20 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 				return resp;
 			}
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#617e4459|else");
+		}
 
 		IEntitySource entSrc = EMCP_WB_Common.FindEntityByName(api, req.name);
 		if (!entSrc)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#cdaabdc9|then");
 			resp.status = "error";
 			resp.message = "Entity not found: " + req.name;
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ModifyEntity.GetResponse#cdaabdc9|else");
 
 		resp.entityName = entSrc.GetName();
 
@@ -325,7 +339,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 			// parsed (normalised) vector, not the raw request string, and check the bool.
 			string coordsStr = EMCP_WB_Common.VectorToString(pos);
 
-			api.BeginEntityAction("Move entity via NetAPI");
+			if (!api.BeginEntityAction("Move entity via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 			bool moved = api.SetVariableValue(entSrc, null, "coords", coordsStr);
 			api.EndEntityAction();
 
@@ -359,7 +378,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 				return resp;
 			}
 
-			api.BeginEntityAction("Rotate entity via NetAPI");
+			if (!api.BeginEntityAction("Rotate entity via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 
 			// Rotation is stored as a single "angles" vector property ("x y z"),
 			// not separate angleX/angleY/angleZ keys (those fail SetVariableValue).
@@ -387,7 +411,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 				return resp;
 			}
 
-			api.BeginEntityAction("Rename entity via NetAPI");
+			if (!api.BeginEntityAction("Rename entity via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 			bool renamed = api.RenameEntity(entSrc, req.value);
 			api.EndEntityAction();
 
@@ -426,7 +455,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 				return resp;
 			}
 
-			api.BeginEntityAction("Reparent entity via NetAPI");
+			if (!api.BeginEntityAction("Reparent entity via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 			// false = keep local coords, true would convert world pos causing offset
 			bool parented = api.ParentEntity(parentSrc, entSrc, false);
 			api.EndEntityAction();
@@ -453,7 +487,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 
 			array<ref ContainerIdPathEntry> pathEntries = BuildEntityPathEntries(entSrc, req.propertyPath);
 
-			api.BeginEntityAction("Set property via NetAPI");
+			if (!api.BeginEntityAction("Set property via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 			bool result = api.SetVariableValue(entSrc, pathEntries, req.propertyKey, req.value);
 			api.EndEntityAction();
 
@@ -479,7 +518,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 
 			array<ref ContainerIdPathEntry> pathEntries = BuildEntityPathEntries(entSrc, req.propertyPath);
 
-			api.BeginEntityAction("Clear property via NetAPI");
+			if (!api.BeginEntityAction("Clear property via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 			bool result = api.ClearVariableValue(entSrc, pathEntries, req.propertyKey);
 			api.EndEntityAction();
 
@@ -688,7 +732,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 				}
 			}
 
-			api.BeginEntityAction("Add array item via NetAPI");
+			if (!api.BeginEntityAction("Add array item via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 			bool result = api.CreateObjectArrayVariableMember(addTopLevel, pathEntries, req.propertyKey, req.value, insertIdx);
 			api.EndEntityAction();
 
@@ -784,7 +833,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 				return resp;
 			}
 
-			api.BeginEntityAction("Remove array item via NetAPI");
+			if (!api.BeginEntityAction("Remove array item via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 			bool result = api.RemoveObjectArrayVariableMember(removeTopLevel, removePathEntries, req.propertyKey, req.memberIndex);
 			api.EndEntityAction();
 
@@ -842,7 +896,12 @@ class EMCP_WB_ModifyEntity : NetApiHandler
 
 			array<ref ContainerIdPathEntry> pathEntries = BuildEntityPathEntries(entSrc, fullPath);
 
-			api.BeginEntityAction("Set object class via NetAPI");
+			if (!api.BeginEntityAction("Set object class via NetAPI"))
+			{
+				resp.status = "error";
+				resp.message = "ENGINE_FALSE: BeginEntityAction returned false (an edit action is already open); nothing was changed - finish the open edit in the World Editor, then retry";
+				return resp;
+			}
 			bool result = api.ChangeObjectClass(entSrc, pathEntries, req.value);
 			api.EndEntityAction();
 

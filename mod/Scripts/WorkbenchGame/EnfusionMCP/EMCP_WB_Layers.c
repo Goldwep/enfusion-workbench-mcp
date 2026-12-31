@@ -31,7 +31,7 @@
  * Keys: contracts/EMCP_WB_Layers.json.
  */
 
-class EMCP_WB_LayersRequest : JsonApiStruct
+class EMCP_WB_LayersRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! the sub-scene; -1 (left out) = the current one (tree: every sub-scene)
@@ -70,7 +70,7 @@ class EMCP_WB_LayersRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_LayersResponse : JsonApiStruct
+class EMCP_WB_LayersResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -226,6 +226,11 @@ class EMCP_WB_LayersUtil
 		string back = api.GetSubsceneLayerPath(sub, lid);
 		if (back == path)
 			return lid;
+		// Id 0 is the default layer; GetSubsceneLayerId answers 0 for folders too, so a path that
+		// does not read back as the default layer's path can never be layer 0 (A027: a nested
+		// folder named like the default layer was taken for it).
+		if (lid == 0)
+			return -1;
 		string leaf = Leaf(path);
 		if (leaf == path || back != leaf)
 			return -1;
@@ -574,9 +579,11 @@ class EMCP_WB_Layers : NetApiHandler
 	//! API, or null with the refusal written.
 	protected static WorldEditorAPI EditApi(EMCP_WB_LayersResponse resp)
 	{
-		if (!EMCP_WB_Guard.IsProjectFound())
+		string projectDir = "";
+		string projectWhy = "";
+		if (!EMCP_WB_Guard.ProjectDir(projectDir, projectWhy))
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		WorldEditorAPI api = EditorApi(resp);

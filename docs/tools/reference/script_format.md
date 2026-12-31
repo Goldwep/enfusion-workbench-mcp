@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/script_format.<action>`. A row th
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T0 1, T2 1 | `file:.c`, `mcp:action/script_format.run` |
+| `run` | 2 | T3 1, T5 1 | `file:.c`, `mcp:action/script_format.run` |

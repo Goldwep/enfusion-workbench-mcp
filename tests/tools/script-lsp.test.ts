@@ -63,7 +63,10 @@ const CAPS = {
 };
 
 /** A connector whose every connection is served by `handler` (plus a default initialize). */
-function fakeServer(handler: Handler, opts: { caps?: Msg; noInitialize?: boolean } = {}) {
+function fakeServer(
+  handler: Handler,
+  opts: { caps?: Msg; noInitialize?: boolean; shutdownDelayMs?: number } = {},
+) {
   const conns: Conn[] = [];
   const ports: number[] = [];
   const connector: LspConnector = async (_host, port) => {
@@ -97,7 +100,11 @@ function fakeServer(handler: Handler, opts: { caps?: Msg; noInitialize?: boolean
             continue;
           }
           if (m.method === "shutdown") {
-            conn.send({ id: m.id, result: null });
+            const answer = (): void => {
+              if (!conn.destroyed) conn.send({ id: m.id, result: null });
+            };
+            if (opts.shutdownDelayMs) setTimeout(answer, opts.shutdownDelayMs);
+            else answer();
             continue;
           }
           handler(m, conn);
@@ -515,6 +522,25 @@ describe("script_lsp session", () => {
     expect(h.hasSession).toBe(false);
   });
 
+  it("waits for a closing session before a new call connects (A274)", async () => {
+    const srv = fakeServer(() => {}, { shutdownDelayMs: 60 });
+    const snapshots: boolean[] = [];
+    const base = srv.connector;
+    const connector: LspConnector = async (host, port, timeoutMs) => {
+      // The second connection is requested while the first session is still closing.
+      if (srv.conns.length === 1) snapshots.push(srv.conns[0].destroyed);
+      return base(host, port, timeoutMs);
+    };
+    const { h } = host(connector, { timeouts: { ...FAST, idle: 20, shutdown: 300 } });
+    okRb(await h.run({ action: "status" }));
+    await new Promise((r) => setTimeout(r, 45));
+    const r = await h.run({ action: "status" });
+    expect(r.ok).toBe(true);
+    expect(srv.conns.length).toBe(2);
+    // The first session was fully closed before the new connection opened.
+    expect(snapshots).toEqual([true]);
+  });
+
   it("answers BUSY to a call while another runs", async () => {
     const srv = fakeServer((m, c) => {
       if (m.method === "textDocument/hover")
@@ -679,6 +705,40 @@ describe("script_lsp diagnostics", () => {
       }),
     );
     expect(stale.code).toBe("STALE_CURSOR");
+  });
+
+  /** Publishes one diagnostic per version of `versions(n)` on the n-th open or change. */
+  function versionedServer(versions: (n: number) => number[]) {
+    let n = 0;
+    return fakeServer((m, c) => {
+      if (m.method !== "textDocument/didOpen" && m.method !== "textDocument/didChange") return;
+      for (const version of versions(++n)) {
+        c.send({
+          method: "textDocument/publishDiagnostics",
+          params: { uri: FILE_URI, version, diagnostics: [diag(0, 1, `of version ${version}`)] },
+        });
+      }
+    });
+  }
+  const messages = (r: ScriptLspResponse) => (okRb(r).rows as Msg[]).map((x) => x.message);
+
+  it("push: skips a late publish of the previous document version (A273)", async () => {
+    const srv = versionedServer((n) => (n === 1 ? [1] : [1, 2]));
+    const { h } = host(srv.connector);
+    expect(messages(await h.run({ action: "diagnostics", path: FILE }))).toEqual(["of version 1"]);
+    const r = await h.run({ action: "diagnostics", path: FILE, text: FILE_TEXT + "\n" });
+    expect(okRb(r).sent).toBe("changed");
+    expect(messages(r)).toEqual(["of version 2"]);
+  });
+
+  it("push: stored diagnostics of an older version do not answer unchanged text (A273)", async () => {
+    const srv = versionedServer(() => [1]);
+    const { h } = host(srv.connector);
+    const text = FILE_TEXT + "\n";
+    await h.run({ action: "diagnostics", path: FILE });
+    await h.run({ action: "diagnostics", path: FILE, text });
+    const r = await h.run({ action: "diagnostics", path: FILE, text });
+    expect(okRb(r)).toMatchObject({ sent: "unchanged", mode: "none", total: 0 });
   });
 
   it("pull: uses textDocument/diagnostic when the server offers it", async () => {

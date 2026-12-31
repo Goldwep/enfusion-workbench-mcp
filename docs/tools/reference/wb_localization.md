@@ -15,8 +15,8 @@ set: Set item fields
 delete: Delete, return snapshot
 filter: Column user filter
 save: Save (confirm)
-buildRuntime: Build runtime table
-close: Close (confirm)
+buildRuntime: GATED. Build runtime
+close: GATED. Close
 ```
 
 | Field | Value |
@@ -40,9 +40,9 @@ close: Close (confirm)
 | `set` | yes | no | Set item fields Refuses: MODAL_HAZARD when an OnChange plugin would open a dialog for this edit | `id` (string), `index` (int), `fields`* (array<string>), `values`* (array<string>) |
 | `delete` | yes | no | Delete, return snapshot Refuses: DUPLICATE_ID when two items share the Id (DeleteItem takes an Id) | `id` (string), `index` (int) |
 | `filter` | yes | no | Column user filter | `column`* (string), `filter`* (string) |
-| `save` | yes | yes | Save (confirm) Refuses: NO_DOCUMENT unless the table was opened through open; NOT_IN_PROJECT for a file outside the project | `confirm` (bool) |
-| `buildRuntime` | yes | yes | Build runtime table Refuses: GATED until P-W3-18 passes | `confirm` (bool) |
-| `close` | yes | no | Close (confirm) Refuses: GATED until P-W3-19 passes | `confirm` (bool) |
+| `save` | yes | yes | Save (confirm) Refuses: NO_DOCUMENT unless the table was opened through open or wb_module setResource; NOT_IN_PROJECT for a file outside the project | `confirm` (bool) |
+| `buildRuntime` | yes | yes | GATED. Build runtime Refuses: GATED until P-W3-18 passes | `confirm` (bool) |
+| `close` | yes | no | GATED. Close Refuses: GATED until P-W3-19 passes | `confirm` (bool) |
 
 `*` marks a required parameter of that action.
 
@@ -72,14 +72,14 @@ Ledger rows whose `mcp` links name `mcp:action/wb_localization.<action>`. A row 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `buildRuntime` | 2 | T2 1, T3 1 | `mcp:action/wb_localization.buildRuntime`, `mcp:handler-action/EMCP_WB_Localization.buildRuntime` |
-| `close` | 2 | T2 1, T3 1 | `mcp:action/wb_localization.close`, `mcp:handler-action/EMCP_WB_Localization.close` |
+| `buildRuntime` | 2 | T3 2 | `mcp:action/wb_localization.buildRuntime`, `mcp:handler-action/EMCP_WB_Localization.buildRuntime` |
+| `close` | 2 | T3 2 | `mcp:action/wb_localization.close`, `mcp:handler-action/EMCP_WB_Localization.close` |
 | `columns` | 3 | T5 3 | `api:LocalizationEditor.GetTable/0`, `mcp:action/wb_localization.columns`, `mcp:handler-action/EMCP_WB_Localization.columns` |
-| `delete` | 6 | T2 1, T5 5 | `api:LocalizationEditor.BeginModify/1`, `api:LocalizationEditor.DeleteItem/1`, `api:LocalizationEditor.EndModify/0` |
+| `delete` | 6 | T3 1, T5 5 | `api:LocalizationEditor.BeginModify/1`, `api:LocalizationEditor.DeleteItem/1`, `api:LocalizationEditor.EndModify/0` |
 | `filter` | 5 | T3 2, T5 3 | `api:LocalizationEditor.AddUserFilter/2`, `api:LocalizationEditor.GetTable/0`, `api:LocalizationEditor.RefreshUI/0` |
 | `get` | 3 | T5 3 | `api:LocalizationEditor.GetTable/0`, `mcp:action/wb_localization.get`, `mcp:handler-action/EMCP_WB_Localization.get` |
 | `getTable` | 3 | T0 1, T5 2 | `api:LocalizationEditor.GetTable/0`, `mcp:action/wb_localization.getTable`, `mcp:handler-action/EMCP_WB_Localization.getTable` |
-| `insert` | 8 | T2 1, T5 7 | `api:LocalizationEditor.BeginModify/1`, `api:LocalizationEditor.DeleteItem/1`, `api:LocalizationEditor.EndModify/0` |
+| `insert` | 8 | T3 1, T5 7 | `api:LocalizationEditor.BeginModify/1`, `api:LocalizationEditor.DeleteItem/1`, `api:LocalizationEditor.EndModify/0` |
 | `list` | 3 | T5 3 | `api:LocalizationEditor.GetTable/0`, `mcp:action/wb_localization.list`, `mcp:handler-action/EMCP_WB_Localization.list` |
 | `listLanguages` | 3 | T0 1, T5 2 | `api:LocalizationEditor.GetTable/0`, `mcp:action/wb_localization.listLanguages`, `mcp:handler-action/EMCP_WB_Localization.listLanguages` |
 | `modify` | 6 | T0 1, T5 5 | `api:LocalizationEditor.BeginModify/1`, `api:LocalizationEditor.EndModify/0`, `api:LocalizationEditor.GetTable/0` |

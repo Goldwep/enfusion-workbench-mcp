@@ -29,4 +29,4 @@ Ledger rows whose `mcp` links name `mcp:action/building_setup.<action>`. A row t
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 3 | T2 3 | `file:.et`, `file:.xob`, `mcp:action/building_setup.run` |
+| `run` | 3 | T2 1, T3 1, T5 1 | `file:.et`, `file:.xob`, `mcp:action/building_setup.run` |

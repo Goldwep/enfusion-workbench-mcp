@@ -4,7 +4,7 @@ import { formatUnusedPage } from "../../src/tools/find-unused-resources.js";
 import type { ResourceRow } from "../../src/project-index/types.js";
 
 describe("A087: find_unused_resources states the unscanned referrer kinds", () => {
-  it("says swept formats count only {GUID} references and .xob is not read", () => {
+  it("says swept formats count only {GUID} references and mesh materials are read", () => {
     const row = {
       file_path: "Prefabs/House.et",
       root_type: "GenericEntity",
@@ -16,7 +16,8 @@ describe("A087: find_unused_resources states the unscanned referrer kinds", () =
     for (const ext of [".layer", ".c)", ".bt", ".ct", ".agr", ".agf", ".asi"]) expect(text).toContain(ext);
     expect(text).toMatch(/only references written with their \{GUID\} are counted/);
     expect(text).toMatch(/bare path .* is NOT counted/);
-    expect(text).toMatch(/\.xob, which name their \.emat materials\) are not read/);
+    expect(text).toMatch(/Materials \(\.emat\) named by a mesh count as used/);
+    expect(text).toMatch(/Script string references are not indexed/);
     expect(text).not.toMatch(/world layers \(\.layer\), scripts \(\.c[^)]*\) and meshes .* are NOT counted/);
     expect(text).toMatch(/can still be in use/);
   });

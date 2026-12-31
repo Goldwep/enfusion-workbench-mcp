@@ -66,14 +66,14 @@ replaceEntities: swap entities for prefabs
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/wb_world_tools.<action>`. A row that links several actions is counted under each (16 links in all).
+Ledger rows whose `mcp` links name `mcp:action/wb_world_tools.<action>`. A row that links several actions is counted under each (17 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
 | `exportObjects` | 2 | T5 2 | `mcp:action/wb_world_tools.exportObjects`, `mcp:handler-action/EMCP_WB_WorldTools.exportObjects` |
 | `floaters` | 2 | T5 2 | `mcp:action/wb_world_tools.floaters`, `mcp:handler-action/EMCP_WB_WorldTools.floaters` |
 | `goToCoords` | 2 | T5 2 | `mcp:action/wb_world_tools.goToCoords`, `mcp:handler-action/EMCP_WB_WorldTools.goToCoords` |
-| `importObjects` | 2 | T5 2 | `mcp:action/wb_world_tools.importObjects`, `mcp:handler-action/EMCP_WB_WorldTools.importObjects` |
+| `importObjects` | 3 | T3 1, T5 2 | `api:WorldEditorAPI.GetTerrainSurfaceY/2`, `mcp:action/wb_world_tools.importObjects`, `mcp:handler-action/EMCP_WB_WorldTools.importObjects` |
 | `replaceEntities` | 2 | T5 2 | `mcp:action/wb_world_tools.replaceEntities`, `mcp:handler-action/EMCP_WB_WorldTools.replaceEntities` |
 | `resetFlags` | 2 | T3 2 | `mcp:action/wb_world_tools.resetFlags`, `mcp:handler-action/EMCP_WB_WorldTools.resetFlags` |
 | `snapToTerrain` | 2 | T3 2 | `mcp:action/wb_world_tools.snapToTerrain`, `mcp:handler-action/EMCP_WB_WorldTools.snapToTerrain` |

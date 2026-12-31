@@ -81,7 +81,8 @@ function unswap(text: string, swaps: GuidSwap[]): string {
 /** True when the lines of `sub` are lines of `full` in order (whole lines cut, none changed). */
 function isLineSubsequence(full: string, sub: string): boolean {
   const a = full.split(/(?<=\n)/);
-  const b = sub.split(/(?<=\n)/);
+  // An empty text has no lines ("".split gives one empty line no source line matches).
+  const b = sub === "" ? [] : sub.split(/(?<=\n)/);
   let i = 0;
   for (const line of b) {
     while (i < a.length && a[i] !== line && a[i].replace(/\r?\n$/, "") !== line) i++;
@@ -195,6 +196,24 @@ const FIXTURES: Record<string, string> = {
   "CRLF line ends": 'GenericEntity : "{AAAAAAAAAAAAAAAA}Prefabs/X.et" {\r\n coords 100 0 100\r\n}\r\n',
   "a tab indent": 'GenericEntity : "{AAAAAAAAAAAAAAAA}Prefabs/X.et" {\n\tcoords 100 0 100\n}\n',
   "no final line end": 'GenericEntity : "{AAAAAAAAAAAAAAAA}Prefabs/X.et" {\n coords 100 0 100\n}',
+  // A terrain world layer as Workbench saves it: named entities with no prefab and no coords, a
+  // property line thousands of characters long, an empty body, no final line end.
+  "a world and a terrain entity (no coords)": [
+    "GenericWorldEntity world {",
+    " BSP " + Array.from({ length: 1500 }, (_, i) => String((i * 37) % 256)).join(" "),
+    " blockSize 100 1500 100",
+    "}",
+    "GenericTerrainEntity Terrain {",
+    "}",
+  ].join("\n"),
+  "a world entity before a placed one": [
+    "GenericWorldEntity world {",
+    " blockSize 100 1500 100",
+    "}",
+    'GenericEntity : "{AAAAAAAAAAAAAAAA}Prefabs/X.et" {',
+    " coords 100 0 100",
+    "}",
+  ].join("\n"),
 };
 
 describe("the scenario layer writers (applyTemplate / cloneArea on the CST)", () => {
@@ -206,11 +225,31 @@ describe("the scenario layer writers (applyTemplate / cloneArea on the CST)", ()
   for (const [name, text] of Object.entries(FIXTURES)) {
     it(`is byte-exact on ${name}`, () => {
       expect(scenarioWriteOff(text, false)).toBeUndefined();
-      // The clone of every entity is the source with fresh GUIDs and nothing else.
       const clone = cloneArea(text, EVERYWHERE);
-      expect(unswap(clone.text, clone.guidSwaps)).toBe(text);
+      // An entity with no coords of its own (world, terrain) is left out by rule and named.
+      const noCoords = parseCst(text)
+        .root.children.filter(
+          (c) => c.kind === "object" && !c.children.some((d) => d.kind === "scalar" && d.key === "coords"),
+        )
+        .map((c) => (c.kind === "object" ? c.head.map((t) => t.text).join(" ") : ""));
+      expect(clone.leftOutNoCoords).toEqual(noCoords);
+      // The clone of every entity is the source with fresh GUIDs and nothing else.
+      if (noCoords.length === 0) expect(unswap(clone.text, clone.guidSwaps)).toBe(text);
     });
   }
+
+  it("leaves world and terrain entities out of a clone by rule, cutting their whole lines", () => {
+    const terrain = cloneArea(FIXTURES["a world and a terrain entity (no coords)"], EVERYWHERE);
+    expect(terrain.text).toBe("");
+    expect(terrain.clonedCount).toBe(0);
+    expect(terrain.leftOutNoCoords).toEqual(["GenericWorldEntity world", "GenericTerrainEntity Terrain"]);
+    const mixed = cloneArea(FIXTURES["a world entity before a placed one"], EVERYWHERE);
+    expect(mixed.clonedCount).toBe(1);
+    expect(mixed.leftOutNoCoords).toEqual(["GenericWorldEntity world"]);
+    expect(unswap(mixed.text, mixed.guidSwaps)).toBe(
+      'GenericEntity : "{AAAAAAAAAAAAAAAA}Prefabs/X.et" {\n coords 100 0 100\n}',
+    );
+  });
 
   it("the CST gives each of those fixtures back byte for byte", () => {
     for (const text of Object.values(FIXTURES)) {

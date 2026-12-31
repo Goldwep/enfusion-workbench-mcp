@@ -26,4 +26,4 @@ Ledger rows whose `mcp` links name `mcp:action/wb_validate_scripts.<action>`. A 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 3 | T2 3 | `mcp:handler-action/EMCP_WB_Ping.run`, `net:native/IsWorkbenchRunning`, `net:native/ValidateScripts` |
+| `run` | 3 | T3 3 | `mcp:handler-action/EMCP_WB_Ping.run`, `net:native/IsWorkbenchRunning`, `net:native/ValidateScripts` |

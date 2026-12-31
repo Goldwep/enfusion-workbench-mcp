@@ -39,8 +39,8 @@ export interface DirEntry {
 /**
  * Build a file-name filter from a `pattern` argument. A bare extension
  * ('et', '.et') or '*.ext' matches by extension; any other form with '*' or
- * '?' is a glob on the whole file name. Matching ignores case. Same rules as
- * game-browse.ts fileNameFilter (A100).
+ * '?' is a glob on the whole file name. Matching ignores case. game-browse.ts
+ * re-exports this one copy (A100).
  */
 export function fileNameFilter(pattern: string): (name: string) => boolean {
   const p = pattern.trim();

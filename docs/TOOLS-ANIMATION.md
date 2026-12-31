@@ -84,17 +84,26 @@ Returns a long-form markdown guide rather than file output. Compose with `wb_lau
 **Sample output:**
 
 ```
-## animation_find_unused_clips: MyMod
+## Unused .anm clips in C:\...\addons\MyMod
 
-47 .anm files total, 8 unused (17%).
+Total .anm on disk: 5
+Referenced: 2
+Unused: 3
+(scanned 4 .agf/.asi/.agr/.conf file(s) for references)
 
-| Clip                                                       | Last modified       |
-|------------------------------------------------------------|---------------------|
-| Animation/Characters/Rifleman/old_idle_v1.anm              | 2025-11-14T08:22:14 |
-| Animation/Characters/Rifleman/playtest_throw_grenade.anm   | 2025-12-02T16:48:51 |
-| Animation/Vehicles/UAZ_469/wheel_spin_test.anm             | 2026-01-09T12:01:33 |
-| ...                                                                                   |
+Duplicate GUIDs: 1 (one .meta GUID on several clip files)
+- {5E1D0C2B3A495867}: Animation/Characters/Rifleman/idle.anm (user), Animation/Characters/Rifleman/idle_copy.anm (user)
+
+| Addon | File | Size | Last Modified |
+|---|---|---|---|
+| user | Animation/Characters/Rifleman/idle_copy.anm (duplicate GUID) | 84.2 KB | 2025-11-14 |
+| user | Animation/Characters/Rifleman/playtest_throw_grenade.anm | 112.5 KB | 2025-12-02 |
+| user | Animation/Vehicles/UAZ_469/wheel_spin_test.anm | 9.8 KB | 2026-01-09 |
 ```
+
+**Addon** is `user` for the scanned project root and the project id for a workshop root. The "Duplicate GUIDs" section appears only when several clip files carry the same `.meta` GUID, and lists them whether used or not.
+
+**What counts as used:** a clip with a `.meta` GUID is used only when a reference carries that GUID; a clip without one is matched by its path. When several clips share a referenced GUID, the path in the reference decides which of them is used; if that path fits none of them, all count as used.
 
 `refactor_remove_unused` can emit a removal script, but it takes only `source`, `shell` and `limit` and covers every unused resource in the project, not just clips, so most workflows let the human inspect each clip first.
 

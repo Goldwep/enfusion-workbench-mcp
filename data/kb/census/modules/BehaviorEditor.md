@@ -1,10 +1,10 @@
 # Census: BehaviorEditor
 
-1977 rows (8 aggregate excluded).
+3032 rows (8 aggregate excluded).
 
 ## What it is
 
-Module BehaviorEditor: api 8, diag 1, file 3, link 2, plugin 1, schema 1754, setting 11, ui 197. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module BehaviorEditor: api 8, diag 1, file 3, link 2, plugin 1, schema 2812, setting 11, ui 194. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
@@ -19,7 +19,7 @@ Surfaces:
 - file-type .bt (file:.bt): AI behaviour tree
 - file-type .fsm (file:.fsm): Appears only as a save-dialog filter string bt;fsm
 - file-type .bt file (file:file-type/.bt file): Root BehaviorTree "{guid}path" (some without GUID); 113 files (Soldier 67, Group 20, Waypoints 16, SmartActions 9, Animals 1), max 29 KB, text; properties may follow the Nodes block
-- schema-class AIAnimalManagerReactToCloseEntitiesMovement (schema:AIAnimalManagerReactToCloseEntitiesMovement): 1 instances in 1 .bt files of the 1.9.0.37 paks; nested
+- schema-class AIAnimalManagerReactToCloseEntitiesMovement (schema:AIAnimalManagerReactToCloseEntitiesMovement): 1 instances in 1 .bt files of the 1.9.0.42 paks; nested
 - ... 374 more
 
 ## By dimension and tier
@@ -28,18 +28,18 @@ Surfaces:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | api | 7 | 0 | 1 | 0 | 0 | 0 | 8 |
 | diag | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| file | 2 | 0 | 1 | 0 | 0 | 0 | 3 |
+| file | 2 | 0 | 0 | 1 | 0 | 0 | 3 |
 | link | 0 | 1 | 1 | 0 | 0 | 0 | 2 |
 | plugin | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| schema | 0 | 0 | 1754 | 0 | 0 | 0 | 1754 |
-| setting | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
-| ui | 70 | 35 | 88 | 1 | 0 | 3 | 197 |
+| schema | 0 | 0 | 2812 | 0 | 0 | 0 | 2812 |
+| setting | 0 | 0 | 11 | 0 | 0 | 0 | 11 |
+| ui | 15 | 31 | 126 | 19 | 0 | 3 | 194 |
 
 ## By kind
 
 - canvas-gesture: 8
 - class: 8
-- control: 50
+- control: 52
 - diag-option: 1
 - dock: 8
 - file-type: 3
@@ -53,10 +53,10 @@ Surfaces:
 - property-group: 4
 - region: 17
 - schema-class: 343
-- schema-key: 1411
+- schema-key: 2469
 - setting-key: 11
-- shortcut: 19
-- status-item: 1
+- shortcut: 13
+- status-item: 2
 - tab: 12
 - toolbar: 3
 - toolbar-button: 17
@@ -64,9 +64,9 @@ Surfaces:
 
 ## By risk
 
-- destructive: 2
-- mutating: 130
-- safe: 1845
+- destructive: 5
+- mutating: 123
+- safe: 2904
 
 ## Rows by kind
 
@@ -96,52 +96,52 @@ Surfaces:
 | api:class/Scripted decorators (33 DecoratorScripted descendants, 27 DecoratorTestScripted) | T0/T2 | candidate: none-known | none |
 | api:class/Scripted tasks (277 AITaskScripted descendants) | T0/T2 | candidate: none-known | none |
 
-### control (50)
+### control (52)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | ui:BehaviorEditor/control/#Maximize-Restore | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/#Minimize-Restore | T2/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/#debugTree | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/#filterButton | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/#m_BehaviorEditorConsole | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/#m_BehaviorEditorPaletteWidget | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/#navigateBackward | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/#navigateForward | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/#navigateUp | T0/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/#debugTree | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/#filterButton | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/#m_BehaviorEditorConsole | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/#m_BehaviorEditorPaletteWidget | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/#navigateBackward | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/#navigateForward | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/#navigateUp | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/Close | T2/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@BreakpointsPanel.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.2 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.3 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@WBEditBox.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@BreakpointsPanel.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.2 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.3 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@WBEditBox.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/breakpointsPanelDock/Close | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/breakpointsPanelDock/Float | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/consolePanelDock/Close | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/consolePanelDock/Float | T2/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/debugPanelDock/@WBEditBox.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/debugPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/debugPanelDock/@WBEditBox.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/debugPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/debugPanelDock/Close | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/debugPanelDock/Float | T2/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/itemExplorerPanelDock/@ItemExplorerPanel.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/itemExplorerPanelDock/@WBEditBox.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/itemExplorerPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/itemExplorerPanelDock/@ItemExplorerPanel.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/itemExplorerPanelDock/@WBEditBox.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/itemExplorerPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/itemExplorerPanelDock/Float | T2/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/nodeParametersPanelDock/@QPushButton.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/nodeParametersPanelDock/@WBEditBox.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/nodeParametersPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/nodeParametersPanelDock/@QPushButton.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/nodeParametersPanelDock/@WBEditBox.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/nodeParametersPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/nodeParametersPanelDock/Float | T2/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/nodesPalettePanelDock/@WBEditBox.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/nodesPalettePanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/nodesPalettePanelDock/@WBEditBox.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/nodesPalettePanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/nodesPalettePanelDock/Close | T2/T5 | candidate: gui-automation | none |
 | ui:BehaviorEditor/control/nodesPalettePanelDock/Float | T2/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/resourceBrowserPanelDock/152 items | T2/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/resourceBrowserPanelDock/@QPushButton.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/resourceBrowserPanelDock/@ResourceListView.1 | T0/T5 | candidate: gui-automation | none |
-| ui:BehaviorEditor/control/resourceBrowserPanelDock/@ResourceTreeView.1 | T0/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/resourceBrowserPanelDock/152 items | T1/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/resourceBrowserPanelDock/@QPushButton.1 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/resourceBrowserPanelDock/@QPushButton.2 | T2/T5 | candidate: gui-automation | none |
+| ui:BehaviorEditor/control/resourceBrowserPanelDock/@ResourceListView.1 | T2/T5 | candidate: gui-automation | none |
 
-10 more: wb_census find with module=BehaviorEditor kind=control.
+12 more: wb_census find with module=BehaviorEditor kind=control.
 
 ### diag-option (1)
 
@@ -153,20 +153,20 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:BehaviorEditor/dock/#breakpointsPanelDock | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/dock/#consolePanelDock | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/dock/#debugPanelDock | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/dock/#itemExplorerPanelDock | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/dock/#nodeParametersPanelDock | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/dock/#nodesPalettePanelDock | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/dock/#resourceBrowserPanelDock | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/dock/#variablesPanelDock | T2/T3 | candidate: gui-automation | none |
+| ui:BehaviorEditor/dock/#breakpointsPanelDock | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/dock/#consolePanelDock | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/dock/#debugPanelDock | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/dock/#itemExplorerPanelDock | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/dock/#nodeParametersPanelDock | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/dock/#nodesPalettePanelDock | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/dock/#resourceBrowserPanelDock | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/dock/#variablesPanelDock | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 
 ### file-type (3)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| file:.bt | T2/T3 | candidate: file-format | [behavior_tree.create](../tools/behavior_tree.md) drive, [behavior_tree.diff](../tools/behavior_tree.md) read, [behavior_tree.edit](../tools/behavior_tree.md) drive, [behavior_tree.inspect](../tools/behavior_tree.md) read, [behavior_tree.nodes](../tools/behavior_tree.md) read, [behavior_tree.validate](../tools/behavior_tree.md) read |
+| file:.bt | T3/T3 | candidate: file-format | [behavior_tree.create](../tools/behavior_tree.md) drive, [behavior_tree.diff](../tools/behavior_tree.md) read, [behavior_tree.edit](../tools/behavior_tree.md) drive, [behavior_tree.inspect](../tools/behavior_tree.md) read, [behavior_tree.nodes](../tools/behavior_tree.md) read, [behavior_tree.validate](../tools/behavior_tree.md) read |
 | file:.fsm | T0/T3 | candidate: file-format | none |
 | file:file-type/.bt file | T0/T3 | candidate: file-format | none |
 
@@ -181,11 +181,11 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:BehaviorEditor/menu/Debug | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/menu/Edit | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/menu/File | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/menu/Help | T2/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/menu/Window | T2/T3 | candidate: gui-automation | none |
+| ui:BehaviorEditor/menu/Debug | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/menu/Edit | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/menu/File | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/menu/Help | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/menu/Window | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:BehaviorEditor/menu/Window/Layout | T2/T3 | candidate: gui-automation | none |
 
 ### menu-item (27)
@@ -208,7 +208,7 @@ Surfaces:
 | ui:BehaviorEditor/menu-item/File/Open | T2/T5 | candidate: execute-action, gui-automation | none |
 | ui:BehaviorEditor/menu-item/File/Options... | T2/T5 | candidate: execute-action, gui-automation | none |
 | ui:BehaviorEditor/menu-item/File/Save | T2/T5 | candidate: execute-action, gui-automation | none |
-| ui:BehaviorEditor/menu-item/File/Save As | T2/T5 | candidate: execute-action, gui-automation | none |
+| ui:BehaviorEditor/menu-item/File/Save As | T2/T2 | candidate: execute-action, gui-automation | none |
 | ui:BehaviorEditor/menu-item/Help/View Help | T2/T5 | candidate: execute-action, gui-automation | none |
 | ui:BehaviorEditor/menu-item/Window/Breakpoints | T5/T5 | execute-action | [wb_module.action](../tools/wb_module.md) drive |
 | ui:BehaviorEditor/menu-item/Window/Close Tab | T2/T5 | candidate: execute-action, gui-automation | none |
@@ -236,9 +236,9 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:BehaviorEditor/panel/#dockWidgetContents | T0/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/panel/#qt_tabwidget_tabbar | T0/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/panel/#statusbar | T0/T3 | candidate: gui-automation | none |
+| ui:BehaviorEditor/panel/#dockWidgetContents | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/panel/#qt_tabwidget_tabbar | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:BehaviorEditor/panel/#statusbar | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:BehaviorEditor/panel/@QMainWindowTabBar.1 | T1/T3 | candidate: gui-automation | none |
 | ui:BehaviorEditor/panel/@QMainWindowTabBar.2 | T1/T3 | candidate: gui-automation | none |
 | ui:BehaviorEditor/panel/@QMainWindowTabBar.3 | T1/T3 | candidate: gui-automation | none |
@@ -272,29 +272,29 @@ Surfaces:
 | ui:BehaviorEditor/property-group/Decorator common parameters | T0/T3 | candidate: file-format | none |
 | ui:BehaviorEditor/property-group/In-game setup | T0/T3 | candidate: file-format, net-api-handler | none |
 | ui:BehaviorEditor/property-group/Node common keys | T0/T3 | candidate: file-format | none |
-| ui:BehaviorEditor/property-group/nodeParametersPanelDock/@PropertyGridBC.1 | T0/T3 | candidate: gui-automation | none |
+| ui:BehaviorEditor/property-group/nodeParametersPanelDock/@PropertyGridBC.1 | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 
 ### region (17)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:BehaviorEditor/region/#SystemMenuBar | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/#centralwidget | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/#consolePanel | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/#menubar | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/#qt_splithandle_gridPanel | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/#resourceBrowserPanel | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/@TitleBar.1 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/debugPanelDock/debugTree/@Header.1 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/debugPanelDock/debugTree/@Header.2 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/debugPanelDock/debugTree/@Header.3 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/resourceBrowserPanelDock/@BreadcrumbTrailWidget.1 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/statusbar/@QSizeGrip.1 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/toolBar/@QToolBarSeparator.1 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/toolBar/@QToolBarSeparator.2 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/toolBar/@QToolBarSeparator.3 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/variablesPanelDock/dockWidgetContents/@VariablesPanel.1/@Header.1 | T0/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/region/variablesPanelDock/dockWidgetContents/@VariablesPanel.1/@Header.2 | T0/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/#SystemMenuBar | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/#centralwidget | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/#consolePanel | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/#menubar | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/#qt_splithandle_gridPanel | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/#resourceBrowserPanel | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/@TitleBar.1 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/debugPanelDock/debugTree/@Header.1 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/debugPanelDock/debugTree/@Header.2 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/debugPanelDock/debugTree/@Header.3 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/resourceBrowserPanelDock/@BreadcrumbTrailWidget.1 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/statusbar/@QSizeGrip.1 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/toolBar/@QToolBarSeparator.1 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/toolBar/@QToolBarSeparator.2 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/toolBar/@QToolBarSeparator.3 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/variablesPanelDock/dockWidgetContents/@VariablesPanel.1/@Header.1 | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/region/variablesPanelDock/dockWidgetContents/@VariablesPanel.1/@Header.2 | T2/T2 | candidate: gui-automation | none |
 
 ### schema-class (343)
 
@@ -343,70 +343,70 @@ Surfaces:
 
 303 more: wb_census find with module=BehaviorEditor kind=schema-class.
 
-### schema-key (1411)
+### schema-key (2469)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.AbortType | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.CarSpeedLimit | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalManagerReactToCloseEntitiesMovement.CarTriggerChance | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalManagerReactToCloseEntitiesMovement.EditorPos | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.ForceNodeResult | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.Group | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.InPorts | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalManagerReactToCloseEntitiesMovement.MaxDistance | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.MinDistance | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalManagerReactToCloseEntitiesMovement.Name | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.NegativeCondition | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalManagerReactToCloseEntitiesMovement.Nodes | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.OutPorts | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.RunSpeedLimit | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalManagerReactToCloseEntitiesMovement.RunTriggerChance | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.TimeFrecuency | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.UseChildResult | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalManagerReactToCloseEntitiesMovement.WalkSpeedLimit | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalManagerReactToCloseEntitiesMovement.WalkTriggerChance | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalReactToDanger.EditorPos | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalReactToDanger.Group | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalReactToDanger.InPorts | T2/T2 | candidate: file-format | none |
 | schema:AIAnimalReactToDanger.Name | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalReactToDanger.Nodes | T2/T2 | candidate: file-format | none |
+| schema:AIAnimalReactToDanger.OutPorts | T2/T2 | candidate: file-format | none |
 | schema:AITaskAim.EditorPos | T2/T2 | candidate: file-format | none |
 | schema:AITaskAim.Group | T2/T2 | candidate: file-format | none |
 | schema:AITaskAim.InAimAtPosition | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.InAimOffset | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.InAimPoint | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.InEntity | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.InPorts | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.InPrecisionXZ | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.InPrecisionY | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.InTimeout | T2/T2 | candidate: file-format | none |
 | schema:AITaskAim.Name | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.Nodes | T2/T2 | candidate: file-format | none |
+| schema:AITaskAim.OutPorts | T2/T2 | candidate: file-format | none |
 | schema:AITaskAim.PrecisionXZ | T2/T2 | candidate: file-format | none |
 | schema:AITaskAim.PrecisionY | T2/T2 | candidate: file-format | none |
-| schema:AITaskCallMethod.EditorPos | T2/T2 | candidate: file-format | none |
-| schema:AITaskCallMethod.InObject | T2/T2 | candidate: file-format | none |
-| schema:AITaskCallMethod.MethodName | T2/T2 | candidate: file-format | none |
-| schema:AITaskCallMethod.Name | T2/T2 | candidate: file-format | none |
-| schema:AITaskCallMethod.OutResult | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.AimType | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.EditorPos | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.Group | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.InAimAtPosition | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.InAimOffset | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.InAimPoint | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.InEntity | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.InPrecisionXZ | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.InPrecisionY | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.InTimeout | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.Name | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.PrecisionXZ | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.PrecisionY | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.Timeout | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterAim.UseADS | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterRaiseWeapon.EditorPos | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterRaiseWeapon.Name | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterRaiseWeapon.Raise | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterSetMovementSpeed.EditorPos | T2/T2 | candidate: file-format | none |
-| schema:AITaskCharacterSetMovementSpeed.Group | T2/T2 | candidate: file-format | none |
 
-1371 more: wb_census find with module=BehaviorEditor kind=schema-key.
+2429 more: wb_census find with module=BehaviorEditor kind=schema-key.
 
 ### setting-key (11)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F1/WIDTH | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F2/WIDTH | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F3/WIDTH | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN/size | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor%2FPerspectives%2Fedit/Geometry | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor%2FPerspectives%2Fedit/State | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor/OPEN_FILES | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor/OPEN_FILE_INDEX | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor/QuickAcess | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor/currentPerspective | T0/T3 | candidate: file-format | none |
-| setting:Behavior Editor/legacyOptionsLoaded | T0/T3 | candidate: file-format | none |
+| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F1/WIDTH | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F2/WIDTH | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F3/WIDTH | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN/size | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor%2FPerspectives%2Fedit/Geometry | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor%2FPerspectives%2Fedit/State | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor/OPEN_FILES | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor/OPEN_FILE_INDEX | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor/QuickAcess | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor/currentPerspective | T2/T3 | candidate: file-format | none |
+| setting:Behavior Editor/legacyOptionsLoaded | T2/T3 | candidate: file-format | none |
 
-### shortcut (19)
+### shortcut (13)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
@@ -421,20 +421,15 @@ Surfaces:
 | ui:BehaviorEditor/shortcut/Behavior Editor/Save As | T2/T2 | candidate: gui-automation | none |
 | ui:BehaviorEditor/shortcut/Behavior Editor/Toggle Breakpoint | T2/T2 | candidate: gui-automation | none |
 | ui:BehaviorEditor/shortcut/Behavior Editor/Ungroup | T2/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/shortcut/Copy | T1/T2 | candidate: gui-automation | none |
 | ui:BehaviorEditor/shortcut/Create%2Fdelete breakpoint | T1/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/shortcut/Cut | T1/T2 | candidate: gui-automation | none |
 | ui:BehaviorEditor/shortcut/Delete node, variable or connection | T1/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/shortcut/Open | T1/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/shortcut/Paste | T1/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/shortcut/Save | T1/T2 | candidate: gui-automation | none |
-| ui:BehaviorEditor/shortcut/Save As | T1/T2 | candidate: gui-automation | none |
 
-### status-item (1)
+### status-item (2)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:BehaviorEditor/status-item/statusbar/Version 1.8.0.13 (production) | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/status-item/statusbar/Version (production) | T2/T2 | candidate: gui-automation | none |
+| ui:BehaviorEditor/status-item/statusbar/Version 1.8.0.13 (production) | T1/T2 | candidate: gui-automation | none |
 
 ### tab (12)
 
@@ -457,9 +452,9 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:BehaviorEditor/toolbar/#toolBar | T0/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/toolbar/@QToolBar.1 | T0/T3 | candidate: gui-automation | none |
-| ui:BehaviorEditor/toolbar/@QToolBar.2 | T0/T3 | candidate: gui-automation | none |
+| ui:BehaviorEditor/toolbar/#toolBar | T2/T3 | candidate: gui-automation | none |
+| ui:BehaviorEditor/toolbar/@QToolBar.1 | T2/T3 | candidate: gui-automation | none |
+| ui:BehaviorEditor/toolbar/@QToolBar.2 | T2/T3 | candidate: gui-automation | none |
 
 ### toolbar-button (17)
 
@@ -487,18 +482,18 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:BehaviorEditor/window/#BehaviorEditorMain | T2/T3 | candidate: gui-automation | none |
+| ui:BehaviorEditor/window/#BehaviorEditorMain | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 
-## Below target (205)
+## Below target (164)
 
-- T0 to T2: 26
-- T0 to T3: 32
-- T0 to T5: 34
-- T1 to T2: 15
+- T0 to T2: 9
+- T0 to T3: 14
+- T0 to T5: 3
+- T1 to T2: 10
 - T1 to T3: 19
-- T1 to T5: 2
-- T2 to T3: 19
-- T2 to T5: 57
+- T1 to T5: 3
+- T2 to T3: 18
+- T2 to T5: 87
 - T3 to T5: 1
 
 | id | tier | path |
@@ -511,23 +506,22 @@ Surfaces:
 | api:class/Scripted decorators (33 DecoratorScripted descendants, 27 DecoratorTestScripted) | T0/T2 | candidate: none-known |
 | api:class/Scripted tasks (277 AITaskScripted descendants) | T0/T2 | candidate: none-known |
 | diag:diag-option/AI Debug Panel | T0/T2 | candidate: gui-automation |
-| file:.bt | T2/T3 | candidate: file-format |
 | file:.fsm | T0/T3 | candidate: file-format |
 | file:file-type/.bt file | T0/T3 | candidate: file-format |
 | link:enfusion://BehaviorEditor | T1/T5 | candidate: cli |
 | link:https://community.bistudio.com/wiki/Arma_Reforger:Behavior_Editor | T2/T5 | candidate: file-format |
 | plugin:plugin/Plugin: Validate Behavior Trees | T0/T5 | candidate: cli, plugin-run |
-| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F1/WIDTH | T0/T3 | candidate: file-format |
-| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F2/WIDTH | T0/T3 | candidate: file-format |
-| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F3/WIDTH | T0/T3 | candidate: file-format |
-| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN/size | T0/T3 | candidate: file-format |
-| setting:Behavior Editor%2FPerspectives%2Fedit/Geometry | T0/T3 | candidate: file-format |
-| setting:Behavior Editor%2FPerspectives%2Fedit/State | T0/T3 | candidate: file-format |
-| setting:Behavior Editor/OPEN_FILES | T0/T3 | candidate: file-format |
-| setting:Behavior Editor/OPEN_FILE_INDEX | T0/T3 | candidate: file-format |
-| setting:Behavior Editor/QuickAcess | T0/T3 | candidate: file-format |
-| setting:Behavior Editor/currentPerspective | T0/T3 | candidate: file-format |
-| setting:Behavior Editor/legacyOptionsLoaded | T0/T3 | candidate: file-format |
+| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F1/WIDTH | T2/T3 | candidate: file-format |
+| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F2/WIDTH | T2/T3 | candidate: file-format |
+| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN%2F3/WIDTH | T2/T3 | candidate: file-format |
+| setting:Behavior Editor%2FDEBUG_PANEL_COLUMN/size | T2/T3 | candidate: file-format |
+| setting:Behavior Editor%2FPerspectives%2Fedit/Geometry | T2/T3 | candidate: file-format |
+| setting:Behavior Editor%2FPerspectives%2Fedit/State | T2/T3 | candidate: file-format |
+| setting:Behavior Editor/OPEN_FILES | T2/T3 | candidate: file-format |
+| setting:Behavior Editor/OPEN_FILE_INDEX | T2/T3 | candidate: file-format |
+| setting:Behavior Editor/QuickAcess | T2/T3 | candidate: file-format |
+| setting:Behavior Editor/currentPerspective | T2/T3 | candidate: file-format |
+| setting:Behavior Editor/legacyOptionsLoaded | T2/T3 | candidate: file-format |
 | ui:BehaviorEditor/canvas-gesture/Node area/Connect nodes | T1/T2 | candidate: gui-automation |
 | ui:BehaviorEditor/canvas-gesture/Node area/Disconnect node | T1/T2 | candidate: gui-automation |
 | ui:BehaviorEditor/canvas-gesture/Node area/Move around behavior tree | T1/T2 | candidate: gui-automation |
@@ -538,35 +532,36 @@ Surfaces:
 | ui:BehaviorEditor/canvas-gesture/Open scripted node script | T0/T2 | candidate: net-api-handler |
 | ui:BehaviorEditor/control/#Maximize-Restore | T2/T5 | candidate: gui-automation |
 | ui:BehaviorEditor/control/#Minimize-Restore | T2/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/#debugTree | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/#filterButton | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/#m_BehaviorEditorConsole | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/#m_BehaviorEditorPaletteWidget | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/#navigateBackward | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/#navigateForward | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/#navigateUp | T0/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/#debugTree | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/#filterButton | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/#m_BehaviorEditorConsole | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/#m_BehaviorEditorPaletteWidget | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/#navigateBackward | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/#navigateForward | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/#navigateUp | T2/T5 | candidate: gui-automation |
 | ui:BehaviorEditor/control/Close | T2/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@BreakpointsPanel.1 | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.1 | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.2 | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.3 | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@WBEditBox.1 | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/breakpointsPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@BreakpointsPanel.1 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.1 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.2 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@QToolButton.3 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@WBEditBox.1 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/breakpointsPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation |
 | ui:BehaviorEditor/control/breakpointsPanelDock/Close | T2/T5 | candidate: gui-automation |
 | ui:BehaviorEditor/control/breakpointsPanelDock/Float | T2/T5 | candidate: gui-automation |
 | ui:BehaviorEditor/control/consolePanelDock/Close | T2/T5 | candidate: gui-automation |
 | ui:BehaviorEditor/control/consolePanelDock/Float | T2/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/debugPanelDock/@WBEditBox.1 | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/debugPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/debugPanelDock/@WBEditBox.1 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/debugPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation |
 | ui:BehaviorEditor/control/debugPanelDock/Close | T2/T5 | candidate: gui-automation |
 | ui:BehaviorEditor/control/debugPanelDock/Float | T2/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/itemExplorerPanelDock/@ItemExplorerPanel.1 | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/itemExplorerPanelDock/@WBEditBox.1 | T0/T5 | candidate: gui-automation |
-| ui:BehaviorEditor/control/itemExplorerPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/itemExplorerPanelDock/@ItemExplorerPanel.1 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/itemExplorerPanelDock/@WBEditBox.1 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/itemExplorerPanelDock/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation |
+| ui:BehaviorEditor/control/itemExplorerPanelDock/Float | T2/T5 | candidate: gui-automation |
 
-145 more: wb_census find with module=BehaviorEditor.
+104 more: wb_census find with module=BehaviorEditor.
 
-## Dispositions (8)
+## Dispositions (38)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
@@ -575,6 +570,36 @@ Surfaces:
 | api:class/Native decorators | duplicate-of | G3 frontier: mirrors the recon_resolution duplicate-of already recorded under EV-s001-003 | EV-P4-exit-001 |
 | api:class/Native tasks (AITask*, 39 non-scripted direct children) | duplicate-of | G3 frontier: mirrors the recon_resolution duplicate-of already recorded under EV-s001-003 | EV-P4-exit-001 |
 | api:class/Ports and references | duplicate-of | G3 frontier: mirrors the recon_resolution duplicate-of already recorded under EV-s001-003 | EV-P4-exit-001 |
+| diag:diag-option/AI Debug Panel | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-002 | EV-LB-001 |
 | file:.fsm | blocked | The executable holds the .fsm extension as a string and no static source describes it; which editor opens or writes it is P-FILETYPES-EXE. | EV-s001-003 |
+| file:file-type/.bt file | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| plugin:plugin/Plugin: Validate Behavior Trees | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/control/resourceBrowserPanelDock/Import | excluded-policy | Deny-list floor: the row's own label "Import" equals the label "Import" on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| ui:BehaviorEditor/control/resourceBrowserPanelDock/N items | duplicate-of | g2.md K9 (refuter CONFIRMED) and the D5 precedent (EV-F4D5-001) for the pre-C3 ids: the resource browser's item-count readout (label '<n> items', keyed 'N items' by the C3 volatile-key rule) is a read-only label of the list view ui:BehaviorEditor/control/resourceBrowserPanelDock/@ResourceListView.1 (same parent, L01 1.9.0.42); nothing to drive. Closes G2 (M3) and G9 | EV-F4R3RESTUI-001 |
 | ui:BehaviorEditor/menu-item/File/Exit | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| ui:BehaviorEditor/menu-item/File/Save As | excluded-policy | Deny-list floor: the row's own label "Save As" equals the label "Save As" on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
 | ui:BehaviorEditor/menu-item/Window/Reset Default Layouts | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| ui:BehaviorEditor/panel/Breakpoints (breakpointsPanelDock) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/panel/Console (consolePanelDock) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/panel/Debug (debugPanelDock) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/panel/Item Explorer (itemExplorerPanelDock) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/panel/Node area (BehaviorEditorGraphEditor) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/panel/Node parameters (nodeParametersPanelDock) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/panel/Nodes palette (nodesPalettePanelDock) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/panel/Resource Browser (resourceBrowserPanelDock) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/panel/Variables (variablesPanelDock) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:BehaviorEditor/shortcut/Behavior Editor/Save As | excluded-policy | Deny-list floor: the row's own label "Save As" equals the label "Save As" on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| ui:BehaviorEditor/shortcut/Create%2Fdelete breakpoint | subsumed-by | F4 D2 (shared-label rule): wiki shortcut 'Create/delete breakpoint' [F9] is the same action as live 1.9.0.42 menu-item 'Toggle Breakpoint' [F9] in BehaviorEditor (same key, shared label word, read and agreed). A shortcut row is driven through the action it binds. | EV-F4D2-001 |
+| ui:BehaviorEditor/shortcut/Delete node, variable or connection | not-automatable | g9ui.md K09 / EXECUTION section 4 R3 default: hard-coded editor or canvas key, absent from the shortcut store (no action of this name in the E06 1.9.0.42 export nor in the registry export taken after the F4 launches) and from every live 1.9.0.42 menu and toolbar of the module (D2 per-row check, EV-F4D2-001); wb_gui has no key-send action (READ_ACTIONS tree/find/screenshot/modals/read/context, MUTATING_ACTIONS invoke/expand/toggle/select/setValue/dismiss, src/tools/wb-gui.ts:97-107), so no tool can send or observe this key binding. Owner signed the class: DEC-123 R3. | EV-F4R3RESTUI-003 |
+| ui:BehaviorEditor/status-item/statusbar/Version 1.8.0.13 (production) | absent-in-build | Status-bar version text is part of the id; this build's string is gone and the same widget's 'Version 1.9.0.42 (production)' row exists with L01+L03 sources on 1.9.0.42; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Continue | subsumed-by | same QAction object (this+0x2a8) added to the toolBar toolbar at 0x1411259d6 (0x1411256d0) and to the Debug menu at 0x14112a2aa (0x14112a030); label from entry "Continue" (Def+0x478), bind 0x141129a0e; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Copy | subsumed-by | same QAction object (this+0x280) added to the toolBar toolbar at 0x14112598d (0x1411256d0) and to the Edit menu at 0x14112a216 (0x14112a030); label from entry "Copy" (Def+0x1d8), bind 0x141129554; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Cut | subsumed-by | same QAction object (this+0x288) added to the toolBar toolbar at 0x1411259a1 (0x1411256d0) and to the Edit menu at 0x14112a226 (0x14112a030); label from entry "Cut" (Def+0x248), bind 0x141129648; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/New | subsumed-by | same QAction object (this+0x248) added to the toolBar toolbar at 0x14112590f (0x1411256d0) and to the File menu at 0x14112a086 (0x14112a030); label from literal "&New"; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Open | subsumed-by | same QAction object (this+0x250) added to the toolBar toolbar at 0x141125923 (0x1411256d0) and to the File menu at 0x14112a096 (0x14112a030); label from entry Behavior Editor "Open" (Def+0x88), bind 0x141128f62; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Paste | subsumed-by | same QAction object (this+0x290) added to the toolBar toolbar at 0x1411259b5 (0x1411256d0) and to the Edit menu at 0x14112a236 (0x14112a030); label from entry "Paste" (Def+0x2b8), bind 0x14112973c; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Pause | subsumed-by | same QAction object (this+0x2b0) added to the toolBar toolbar at 0x1411259ea (0x1411256d0) and to the Debug menu at 0x14112a2ba (0x14112a030); label from entry "Pause" (Def+0x4e8), bind 0x141129b3f; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Redo | subsumed-by | same QAction object (this+0x278) added to the toolBar toolbar at 0x14112596c (0x1411256d0) and to the Edit menu at 0x14112a1fd (0x14112a030); label from entry Common "Redo" (Workbench+0x3e0), bind 0x141129460; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Save | subsumed-by | same QAction object (this+0x258) added to the toolBar toolbar at 0x141125937 (0x1411256d0) and to the File menu at 0x14112a0a6 (0x14112a030); label from entry "Save" (Def+0xf8), bind 0x14112906c; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Toggle Breakpoint | subsumed-by | same QAction object (this+0x2b8) added to the toolBar toolbar at 0x1411259fe (0x1411256d0) and to the Debug menu at 0x14112a2ca (0x14112a030); label from entry "Toggle Breakpoint" (Def+0x328), bind 0x141129c68; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:BehaviorEditor/toolbar-button/toolBar/Undo | subsumed-by | same QAction object (this+0x270) added to the toolBar toolbar at 0x141125958 (0x1411256d0) and to the Edit menu at 0x14112a1ed (0x14112a030); label from entry Common "Undo" (Workbench+0x370), bind 0x141129367; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |

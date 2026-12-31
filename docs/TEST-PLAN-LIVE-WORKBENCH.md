@@ -856,8 +856,11 @@ This document specifies verifiable test cases for the `wb_*` (live Workbench) MC
 - **Pass criteria:** `isError: true`.
 - **Risk:** None.
 
-#### TC-LW-126: `wb_cli_run` command=navmeshGenerate (HEAVY — skip by default)
-- **Note:** Generates navmesh; takes 5-15 min. Skip unless explicitly testing the navmesh pipeline. The TC verifies the command plan composes correctly; behavior verified offline via `cli-runner` unit tests.
+#### TC-LW-126: `wb_cli_run` verb=navmeshBake (refusal only)
+- **Input:** `{ "verb": "navmeshBake", "gproj": "<Test1.gproj>", "target": "worlds/<World>.ent", "save_dir": "<Test1 folder>/<bake folder>" }`
+- **Expected:** `GATED`, nothing spawned: the verb stays off the policy.json allow-list until a completed bake on a world with a NavmeshWorld entity has been seen.
+- **Pass criteria:** `ok: false` with code `GATED`; no Workbench process started. The argv is checked offline in `tests/tools/wb-cli-run.test.ts`.
+- **Risk:** None while gated. Do not send it once the verb is allow-listed: it starts a second Workbench for up to 600 s.
 
 #### TC-LW-127: `wb_cli_run` command=forceSaveAll (HEAVY — skip by default)
 - **Note:** Bulk-resaves a world. Heavy and irreversible. Skip.
@@ -992,7 +995,7 @@ These are the highest-value tests — full scenario coverage matching the user's
 | Tool / Action | Why not covered |
 |---|---|
 | `wb_validate_scripts` HEADLESS for an addon with intentional errors | Requires a malformed test fixture. TC-LW-118/119 cover the happy path; broken-script verification belongs in a separate fixture-driven test, not the live cluster. |
-| `wb_cli_run` navmeshGenerate / forceSaveAll | Both heavy (5-15+ min). Documented as skip-by-default. |
+| `wb_cli_run` navmeshBake (a completed bake) / forceSaveAll | navmeshBake is GATED until a completed bake has been seen, so only its refusal is covered (TC-LW-126). forceSaveAll is heavy (5-15+ min) and documented as skip-by-default. |
 | `wb_build_data` for non-PC platforms | Same heaviness; PC covers the path. |
 | `wb_script_editor` mutating actions (setLine/insertLine/removeLine) | Mutates files. Skip unless a throwaway script fixture is set up — not part of the live-Workbench smoke. |
 | `wb_localization` mutating actions | Mutates loc tables. Same reasoning. |

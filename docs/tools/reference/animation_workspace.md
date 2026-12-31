@@ -42,9 +42,9 @@ Ledger rows whose `mcp` links name `mcp:action/animation_workspace.<action>`. A 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `create` | 2 | T2 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.create` |
-| `duplicate` | 2 | T2 1, T3 1 | `file:.aw`, `mcp:action/animation_workspace.duplicate` |
-| `files` | 2 | T2 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.files` |
-| `read` | 2 | T2 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.read` |
-| `set` | 2 | T2 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.set` |
-| `validate` | 2 | T2 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.validate` |
+| `create` | 2 | T3 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.create` |
+| `duplicate` | 2 | T3 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.duplicate` |
+| `files` | 2 | T3 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.files` |
+| `read` | 2 | T3 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.read` |
+| `set` | 2 | T3 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.set` |
+| `validate` | 2 | T3 1, T5 1 | `file:.aw`, `mcp:action/animation_workspace.validate` |

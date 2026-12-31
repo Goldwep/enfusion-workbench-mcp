@@ -12,6 +12,8 @@ import {
   runningWorkbenchPids,
   headlessSpawnBlocker,
   resolveHeadlessCwd,
+  spaceFreeArgValue,
+  windowsShortPath,
   type RunResult,
 } from "../../src/workbench/cli-runner.js";
 import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync } from "node:fs";
@@ -312,5 +314,121 @@ describe("refused switches (DEC-047 L7, plan 5.7)", () => {
         args: ["-clearSettings"],
       }),
     ).rejects.toThrow(/refused/);
+  });
+});
+
+describe("cli-runner: 8.3 short form of a spaced path (-key=<path> tokens)", () => {
+  const SPACED = "C:\\Users\\Some One\\Documents\\My Games\\Proj";
+  const SHORT = "C:\\Users\\SOMEON~1\\DOCUME~1\\MYGAME~1\\Proj";
+  const win = (over: Parameters<typeof windowsShortPath>[1] = {}) => ({
+    platform: "win32" as const,
+    exists: () => true,
+    cmd: () => `${SHORT}\r\n`,
+    ...over,
+  });
+
+  it("a spaced path with a short form maps to it, through one for-loop line in cmd.exe", () => {
+    const lines: string[] = [];
+    const out = windowsShortPath(
+      SPACED,
+      win({
+        cmd: (l) => {
+          lines.push(l);
+          return `${SHORT}\r\n`;
+        },
+      }),
+    );
+    expect(out).toBe(SHORT);
+    expect(lines).toEqual([`for %I in ("${SPACED}") do @echo %~sI`]);
+    expect(spaceFreeArgValue(SPACED, (p) => windowsShortPath(p, win()))).toEqual({
+      value: SHORT,
+      from: SPACED,
+    });
+  });
+
+  it("a spaced path without a short form stays refused (null): no 8.3 names, missing path, failed cmd, odd characters", () => {
+    // 8.3 generation off: cmd answers the long path back.
+    expect(windowsShortPath(SPACED, win({ cmd: () => `${SPACED}\r\n` }))).toBeNull();
+    // A short form that still holds white space is no use.
+    expect(windowsShortPath(SPACED, win({ cmd: () => "C:\\A B\\C\r\n" }))).toBeNull();
+    expect(windowsShortPath(SPACED, win({ cmd: () => "" }))).toBeNull();
+    expect(windowsShortPath(SPACED, win({ exists: () => false }))).toBeNull();
+    // A short form that does not exist (cmd's OEM output read as UTF-8 came back garbled).
+    expect(windowsShortPath(SPACED, win({ exists: (p) => p === SPACED }))).toBeNull();
+    expect(
+      windowsShortPath(SPACED, win({ exists: (p) => p === SPACED || p === SHORT })),
+    ).toBe(SHORT);
+    expect(
+      windowsShortPath(
+        SPACED,
+        win({
+          cmd: () => {
+            throw new Error("cmd failed");
+          },
+        }),
+      ),
+    ).toBeNull();
+    // Characters cmd.exe would act on inside the line never reach it.
+    let called = 0;
+    const count = win({
+      cmd: () => {
+        called++;
+        return `${SHORT}\r\n`;
+      },
+    });
+    for (const bad of [
+      "C:\\a b\\%PATH%",
+      "C:\\a b\\x&y",
+      'C:\\a b\\"q',
+      "C:\\a b\\x^y",
+      "rel path\\x",
+      "\\Program Files", // root-relative: would be given the current drive
+      "C:Program Files", // drive-relative
+      "\\\\?\\C:\\a b",
+    ]) {
+      expect(windowsShortPath(bad, count), bad).toBeNull();
+    }
+    expect(called).toBe(0);
+    expect(spaceFreeArgValue(SPACED, () => null)).toBeNull();
+  });
+
+  it("a path without white space is unchanged and never asks for a short form", () => {
+    let asked = 0;
+    const ask = (): string | null => {
+      asked++;
+      return null;
+    };
+    expect(spaceFreeArgValue("C:\\Mods\\Proj", ask)).toEqual({ value: "C:\\Mods\\Proj" });
+    expect(spaceFreeArgValue("tevrVariant", ask)).toEqual({ value: "tevrVariant" });
+    expect(asked).toBe(0);
+  });
+
+  it("NUL and double quotes are refused whatever the short form says", () => {
+    expect(spaceFreeArgValue('a"b', () => SHORT)).toBeNull();
+    expect(spaceFreeArgValue("a\0b", () => SHORT)).toBeNull();
+    // Free text or a relative value is never handed to the short-form lookup.
+    expect(spaceFreeArgValue("x -clearSettings", () => SHORT)).toBeNull();
+    expect(spaceFreeArgValue("rel dir\\x", () => SHORT)).toBeNull();
+  });
+
+  it("off Windows nothing is mapped: no cmd.exe, null, and a spaced value stays refused", () => {
+    let called = 0;
+    const linux = {
+      platform: "linux" as const,
+      exists: () => true,
+      cmd: () => {
+        called++;
+        return SHORT;
+      },
+    };
+    expect(windowsShortPath("/home/me/My Games/Proj", linux)).toBeNull();
+    expect(windowsShortPath(SPACED, linux)).toBeNull();
+    expect(called).toBe(0);
+    expect(
+      spaceFreeArgValue("/home/me/My Games/Proj", (p) => windowsShortPath(p, linux)),
+    ).toBeNull();
+    expect(spaceFreeArgValue("/home/me/Proj", (p) => windowsShortPath(p, linux))).toEqual({
+      value: "/home/me/Proj",
+    });
   });
 });

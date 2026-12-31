@@ -571,7 +571,7 @@ function parseMember(state: ParserState): MemberResult {
   if (peek(state).type === "rbrace" && attrs.length > 0) {
     // Dangling attribute before `}` — nothing to attach to.
     state.diagnostics.push({
-      message: `attribute block is not followed by a declaration`,
+      message: "attribute block is not followed by a declaration",
       range: attrs[0].range,
     });
     return { kind: "skip" };

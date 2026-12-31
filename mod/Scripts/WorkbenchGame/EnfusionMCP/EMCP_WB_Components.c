@@ -5,7 +5,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_Components"
  */
 
-class EMCP_WB_ComponentsRequest : JsonApiStruct
+class EMCP_WB_ComponentsRequest : EMCP_WB_TracedRequest
 {
 	string entityName;
 	string action;
@@ -22,7 +22,7 @@ class EMCP_WB_ComponentsRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ComponentsResponse : JsonApiStruct
+class EMCP_WB_ComponentsResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;
@@ -89,43 +89,53 @@ class EMCP_WB_Components : NetApiHandler
 		WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 		if (!worldEditor)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#3d79f999|then");
 			resp.status = "error";
 			resp.message = "WorldEditor module not available";
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#3d79f999|else");
 
 		WorldEditorAPI api = worldEditor.GetApi();
 		if (!api)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#224d29ae|then");
 			resp.status = "error";
 			resp.message = "WorldEditorAPI not available";
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#224d29ae|else");
 		// A non-null API can hold no world after a failed load (EMCP_WB_Common.NoWorldReason).
 		string noWorld = EMCP_WB_Common.NoWorldReason(worldEditor, api);
 		if (noWorld != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#2df1625e|then");
 			resp.status = "error";
 			resp.message = "NO_WORLD: " + noWorld + "; nothing was changed - open a world (wb_module setResource)";
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#2df1625e|else");
 
 		IEntitySource entSrc = EMCP_WB_Common.FindEntityByName(api, req.entityName);
 		if (!entSrc)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#cdaabdc9|then");
 			resp.status = "error";
 			resp.message = "Entity not found: " + req.entityName;
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#cdaabdc9|else");
 
 		// add and remove edit the open world: the guard of the W-wave edit handlers (DEC-058, EditApi
 		// of EMCP_WB_Entity.c): the project is found, the editor is not in play mode.
 		if (req.action == "add" || req.action == "remove")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#a5bc50d5|then");
 			if (!EMCP_WB_Guard.IsProjectFound())
 			{
 				resp.status = "error";
-				resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project; nothing was changed";
+				string projectWhy = EMCP_WB_Guard.ProjectWhy();
+				resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed - " + EMCP_WB_Guard.ProjectNextStep(projectWhy);
 				return resp;
 			}
 			if (api.IsGameMode())
@@ -134,6 +144,10 @@ class EMCP_WB_Components : NetApiHandler
 				resp.message = "WRONG_MODE: the World Editor is in play mode; nothing was changed - stop play first (wb_world stop)";
 				return resp;
 			}
+		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Components.GetResponse#a5bc50d5|else");
 		}
 
 		if (req.action == "add")

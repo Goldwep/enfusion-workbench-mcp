@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname, join, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,9 +68,81 @@ export interface Config {
 const DEFAULT_WORKBENCH_PATH =
   "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Arma Reforger Tools";
 
-const DEFAULTS: Config = {
+/** What documentsDir reads from the machine. loadConfig uses the real sources; tests inject. */
+export interface DocumentsProbe {
+  /** The user's home folder. */
+  home: string;
+  exists: (path: string) => boolean;
+  /** The Documents folder as Windows records it, unexpanded; undefined when it cannot be read. */
+  registered: () => string | undefined;
+}
+
+const SHELL_FOLDERS_KEY =
+  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders";
+
+/** One `reg query` per process; null until it was made. */
+let registeredDocuments: { value: string | undefined } | null = null;
+
+/** Reads (never writes) the `Personal` value, where Windows records the Documents folder. */
+function readRegisteredDocuments(): string | undefined {
+  if (process.platform !== "win32") return undefined;
+  if (registeredDocuments) return registeredDocuments.value;
+  let value: string | undefined;
+  try {
+    const out = execFileSync("reg", ["query", SHELL_FOLDERS_KEY, "/v", "Personal"], {
+      encoding: "utf-8",
+      windowsHide: true,
+      timeout: 5_000,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    value = /^\s*Personal\s+REG_(?:EXPAND_)?SZ\s+(.+?)\s*$/m.exec(out)?.[1];
+  } catch (e) {
+    logger.debug(`Documents folder not read from the registry: ${String(e)}`);
+  }
+  registeredDocuments = { value };
+  return value;
+}
+
+/** Expands `%NAME%` (names compare without case); an unknown name stays as written. */
+function expandEnv(value: string, home: string, env: NodeJS.ProcessEnv): string {
+  return value.replace(/%([^%]+)%/g, (whole, name: string) => {
+    const key = Object.keys(env).find((k) => k.toLowerCase() === name.toLowerCase());
+    const v = key === undefined ? undefined : env[key];
+    return v || (name.toLowerCase() === "userprofile" ? home : whole);
+  });
+}
+
+/**
+ * The user's Documents folder. Windows records it in the registry, redirected
+ * (OneDrive Known Folder Move, another drive) or not, so an existing recorded
+ * folder decides; a Documents folder in OneDrive alone does not mean a redirect.
+ * The OneDrive locations are guessed only when no recorded folder is usable.
+ * Among the candidates the one that holds the Workbench profile wins (A136).
+ */
+function documentsDir(probe: DocumentsProbe, env: NodeJS.ProcessEnv): string {
+  const plain = join(probe.home, "Documents");
+  const raw = probe.registered();
+  const registered = raw === undefined ? undefined : expandEnv(raw, probe.home, env);
+  const candidates =
+    registered !== undefined && probe.exists(registered)
+      ? [registered, plain]
+      : [
+          plain,
+          ...[env.OneDrive, env.OneDriveConsumer, env.OneDriveCommercial]
+            .filter((root): root is string => !!root)
+            .map((root) => join(root, "Documents")),
+          join(probe.home, "OneDrive", "Documents"),
+        ];
+  return (
+    candidates.find((d) => probe.exists(join(d, "My Games", "ArmaReforgerWorkbench"))) ??
+    candidates.find((d) => probe.exists(d)) ??
+    plain
+  );
+}
+
+/** Every default but the two paths under Documents, which loadConfig resolves. */
+const DEFAULTS: Omit<Config, "projectPath" | "logsPath"> = {
   workbenchPath: DEFAULT_WORKBENCH_PATH,
-  projectPath: join(homedir(), "Documents", "My Games", "ArmaReforgerWorkbench", "addons"),
   gamePath: resolve(DEFAULT_WORKBENCH_PATH, "..", "Arma Reforger"),
   dataDir: resolve(dirname(fileURLToPath(import.meta.url)), "..", "data"),
   patternsDir: resolve(dirname(fileURLToPath(import.meta.url)), "..", "data", "patterns"),
@@ -77,7 +150,6 @@ const DEFAULTS: Config = {
   workbenchPort: 5775,
   projectIndexPath: join(homedir(), ".enfusion-mcp", "project-index.db"),
   corePath: join(DEFAULT_WORKBENCH_PATH, "Workbench", "addons"),
-  logsPath: join(homedir(), "Documents", "My Games", "ArmaReforgerWorkbench", "logs"),
   // workshopPath + gameLogsPath intentionally undefined — derived after env loading.
 };
 
@@ -152,12 +224,23 @@ export interface ConfigSources {
   localConfigPath?: string;
   /** User config file (default ~/.enfusion-mcp/config.json). */
   homeConfigPath?: string;
+  /** Where the default Documents folder is looked up. */
+  documents?: Partial<DocumentsProbe>;
 }
 
 export function loadConfig(sources: ConfigSources = {}): Config {
   const env = sources.env ?? process.env;
   // 1. Start with defaults
-  const config = { ...DEFAULTS };
+  const documents = documentsDir(
+    { home: homedir(), exists: existsSync, registered: readRegisteredDocuments, ...sources.documents },
+    env,
+  );
+  const profile = join(documents, "My Games", "ArmaReforgerWorkbench");
+  const config: Config = {
+    ...DEFAULTS,
+    projectPath: join(profile, "addons"),
+    logsPath: join(profile, "logs"),
+  };
   // Keys set by a config file or an env var. Auto-derivation below only
   // fills keys that are NOT in this set (4-tier merge: top wins).
   const explicit = new Set<keyof Config>();
@@ -298,6 +381,13 @@ export function loadConfig(sources: ConfigSources = {}): Config {
     if (existsSync(derived)) {
       config.gameLogsPath = derived;
     }
+  }
+
+  if (!explicit.has("projectPath") && !existsSync(config.projectPath)) {
+    logger.warn(
+      `Default project folder does not exist: ${config.projectPath}. ` +
+        "Set ENFUSION_PROJECT_PATH to the addons folder of your Workbench profile.",
+    );
   }
 
   logger.debug("Config loaded", config);

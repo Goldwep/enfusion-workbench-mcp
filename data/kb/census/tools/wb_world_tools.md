@@ -17,8 +17,9 @@ Row: mcp:tool/wb_world_tools. Tier T2/T2.
 | snapToTerrain | mutating | mcp action 'wb_world_tools.snapToTerrain' in WorldEditor under wb_world_tools |
 | stats | mutating | mcp action 'wb_world_tools.stats' in WorldEditor under wb_world_tools |
 
-## Rows linked to this tool (16)
+## Rows linked to this tool (17)
 
+- api:WorldEditorAPI.GetTerrainSurfaceY/2 (importObjects read)
 - mcp:action/wb_world_tools.exportObjects (exportObjects drive)
 - mcp:action/wb_world_tools.floaters (floaters drive)
 - mcp:action/wb_world_tools.goToCoords (goToCoords drive)

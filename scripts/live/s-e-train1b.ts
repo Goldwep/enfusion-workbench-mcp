@@ -3721,7 +3721,7 @@ export function buildSteps(): StepDef[] {
   steps.push({
     id: "se-23-world-reopen-tiny",
     launch: 2,
-    title: `U17 persistence: OpenResource on the tiny world (detached); ECEN_Probe layerRead; GetResourceInfo on the .ent`,
+    title: "U17 persistence: OpenResource on the tiny world (detached); ECEN_Probe layerRead; GetResourceInfo on the .ent",
     risk: "reversible",
     answers: ["P-U17", E("world-editor-L479")],
     touches: [E("mcp-inventory-L349")],

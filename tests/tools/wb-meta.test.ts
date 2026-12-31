@@ -6,6 +6,7 @@ import {
   HANDLER,
   HANDLER_ACTIONS,
   META_CONTRACT,
+  META_LIMITS_OFF_WARNING,
   checkSourcePath,
   diffPairs,
   flatInputShape,
@@ -426,6 +427,24 @@ describe("set", () => {
     });
   });
 
+  it("a save that does not read back maps to SAVE_FAILED and keeps the read-back", async () => {
+    const { client } = fakeClient(() => ({
+      status: "error",
+      code: "SAVE_FAILED",
+      message: "the meta was saved but the written value did not read back from disk",
+      next: "read the meta back with wb_meta vars",
+      before: ["PC=1"],
+      after: ["PC=2"],
+      saved: 0,
+    }));
+    const r = await runMeta(client, { ...input, confirm: true });
+    expect(r).toMatchObject({
+      ok: false,
+      code: "SAVE_FAILED",
+      readback: { before: ["PC=1"], after: ["PC=2"], saved: false },
+    });
+  });
+
   it("an invalid value answered by the handler is INVALID_ARGUMENT", async () => {
     const { client } = fakeClient(() => ({
       status: "error",
@@ -688,3 +707,36 @@ describe("registerWbMeta", () => {
 // census:mcp:action/wb_meta.set
 // census:mcp:action/wb_meta.setAncestor
 // census:mcp:action/wb_meta.vars
+
+describe("vars limits is opt-in (DEC-123 item 19: GetLimits asserts on 1.9.0.42)", () => {
+  const ALL = "name,type,default,set,setDirectly,value,widget,limits,enum,objectClass";
+  const cells = ["Gamma", "SCALAR", "1", "0", "0", "1", "slider", "", "", ""];
+
+  it("vars takes limits; no other action does", () => {
+    expect(META_CONTRACT.request).toContain("limits");
+    expect(
+      META_CONTRACT.actions.filter((a) => a.params.some((p) => p.key === "limits")).map((a) => a.name),
+    ).toEqual(["vars"]);
+  });
+
+  it("by default sends no limits and warns that the limits column was not read", async () => {
+    const { client, sent } = fakeClient(() => ok({ total: 1, columns: ALL, rows: cells, nextCursor: "" }));
+    const r = await runMeta(client, { action: "vars", path: PATH, limits: false });
+    expect(sent[0].params).not.toHaveProperty("limits");
+    expect(r.ok && r.warnings).toContain(META_LIMITS_OFF_WARNING);
+  });
+
+  it("limits: true is sent and the warning goes; a column list without limits never warns", async () => {
+    const on = fakeClient(() =>
+      ok({ total: 1, columns: ALL, rows: cells.map((c, i) => (i === 7 ? "0,4,0.1" : c)), nextCursor: "" }),
+    );
+    const r = await runMeta(on.client, { action: "vars", path: PATH, limits: true });
+    expect(on.sent[0].params.limits).toBe(true);
+    expect(r.ok && r.warnings).not.toContain(META_LIMITS_OFF_WARNING);
+    expect(r.ok && (r.readback as { rows: Array<Record<string, string>> }).rows[0].limits).toBe("0,4,0.1");
+
+    const narrow = fakeClient(() => ok({ total: 1, columns: "name,type", rows: ["Gamma", "SCALAR"], nextCursor: "" }));
+    const r2 = await runMeta(narrow.client, { action: "vars", path: PATH, fields: "name,type" });
+    expect(r2.ok && r2.warnings).not.toContain(META_LIMITS_OFF_WARNING);
+  });
+});

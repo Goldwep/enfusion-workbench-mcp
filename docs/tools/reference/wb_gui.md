@@ -40,11 +40,11 @@ Workbench GUI through UI Automation (opt-in: ENFUSION_GUI=1; Windows). Read: tre
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/wb_gui.<action>`. A row that links several actions is counted under each (17 links in all).
+Ledger rows whose `mcp` links name `mcp:action/wb_gui.<action>`. A row that links several actions is counted under each (220 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `context` | 6 | T0 5, T3 1 | `mcp:action/wb_gui.context`, `ui:WorldEditor/context-menu/Hierarchy/default`, `ui:WorldEditor/context-menu/Hierarchy/entity` |
+| `context` | 6 | T0 3, T1 2, T3 1 | `mcp:action/wb_gui.context`, `ui:WorldEditor/context-menu/Hierarchy/default`, `ui:WorldEditor/context-menu/Hierarchy/entity` |
 | `dismiss` | 1 | T3 1 | `mcp:action/wb_gui.dismiss` |
 | `expand` | 1 | T3 1 | `mcp:action/wb_gui.expand` |
 | `find` | 1 | T3 1 | `mcp:action/wb_gui.find` |
@@ -55,4 +55,4 @@ Ledger rows whose `mcp` links name `mcp:action/wb_gui.<action>`. A row that link
 | `select` | 1 | T3 1 | `mcp:action/wb_gui.select` |
 | `setValue` | 1 | T3 1 | `mcp:action/wb_gui.setValue` |
 | `toggle` | 1 | T3 1 | `mcp:action/wb_gui.toggle` |
-| `tree` | 1 | T3 1 | `mcp:action/wb_gui.tree` |
+| `tree` | 204 | T1 8, T3 196 | `mcp:action/wb_gui.tree`, `ui:AnimEditor/menu/Edit`, `ui:AnimEditor/menu/File` |

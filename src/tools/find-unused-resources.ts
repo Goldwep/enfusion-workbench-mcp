@@ -60,17 +60,19 @@ export function decodeCursor(
  * A087: the index parses references from resource-scan.ts SCANNABLE_EXTENSIONS
  * and regex-sweeps REF_SWEEP_EXTENSIONS (.layer .c .bt .ct .agr .agf .asi) for
  * `{GUID}path` strings only. A reference there written as a bare path (e.g. a
- * script's Resource.Load("Prefabs/X.et")) is not seen, and meshes (.xob, which
- * name their materials) are not read, so such a resource is listed as unused.
+ * script's Resource.Load("Prefabs/X.et")) is not seen, so such a resource is
+ * listed as unused. A mesh's materials are read from its .xob.meta sidecar and
+ * the .xob bytes, so a material used only by a mesh is not listed.
  * A115: the parser reads only the first root node of a parsed file, so a
  * reference that sits only in a later root of a multi-root file is not seen.
  */
 export const UNSCANNED_REFERRERS_CAVEAT =
   "Caveat: references are parsed from .gproj .conf .et .layout .ent .emat .ptc .styles .st .acp .sig .afm files. " +
   "In world layers (.layer), scripts (.c), behaviour trees (.bt), .ct, animation graphs (.agr .agf) and .asi files only references written with their {GUID} are counted; " +
-  "a bare path there (e.g. Resource.Load(\"Prefabs/X.et\") in a script) is NOT counted, a reference only in a later root of a multi-root parsed file is NOT counted, " +
-  "and meshes (.xob, which name their .emat materials) are not read, " +
-  "so a resource listed here can still be in use. Check prefabs, configs and materials against those files before deleting anything.";
+  "a bare path there (e.g. Resource.Load(\"Prefabs/X.et\") in a script) is NOT counted, nor is one only in a later root of a multi-root file, " +
+  "so a resource listed here can still be in use. Verify before deleting. " +
+  "Materials (.emat) named by a mesh count as used: each .xob's .meta sidecar and the .emat paths in its bytes are read (a .xob over 64 MiB is not swept; the index scan reports it). " +
+  "Script string references are not indexed.";
 
 export function formatUnusedPage(input: {
   rows: ResourceRow[];
@@ -126,9 +128,10 @@ export function registerFindUnusedResources(
         "List resources with zero inbound references — orphans that no inheritance / asset_path / dep / value entry points at. " +
         "Use this before publishing a mod to find candidate dead assets, or for general index hygiene. " +
         "References are parsed from .gproj/.conf/.et/.layout/.ent/.emat/.ptc/.styles/.st/.acp/.sig/.afm files; " +
-        ".layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, and meshes (.xob) are not read, " +
-        "so a resource used only by a bare path with no {GUID} (e.g. in a script), only in a later root of a multi-root parsed file, " +
-        "or only by a mesh is still listed; verify before pruning. " +
+        ".layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, " +
+        "so a resource used only by a bare path or in a later root of a multi-root file " +
+        "is still listed; verify before pruning. Materials (.emat) named by a mesh (its .xob.meta sidecar or .xob bytes) count as used; " +
+        "script string references are not indexed. " +
         "Read-only; pair with `refactor_remove_unused` (L5) when ready to actually delete. Paginate via `cursor`.",
       inputSchema: {
         source: z

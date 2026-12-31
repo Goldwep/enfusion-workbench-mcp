@@ -1,7 +1,7 @@
 # find_broken_refs
 
 ```text
-Find references pointing at GUIDs not in the resources table. Catches both real bugs (asset/inheritance refs to deleted resources) and missing-dependency cases (deps to projects you don't have indexed). Run before publishing to catch the most common ship-blocker. Paginate via `cursor`.
+Find references pointing at GUIDs not in the resources table. Catches both real bugs (asset/inheritance refs to deleted resources) and missing-dependency cases (deps to projects you don't have indexed). Refs read from .meta sidecars and .xob bytes (a mesh's materials) are not reported: most name base-game files the index does not hold. Run before publishing to catch the most common ship-blocker. Paginate via `cursor`.
 ```
 
 | Field | Value |
@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/find_broken_refs.<action>`. A row
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 9 | T2 9 | `file:.conf`, `file:.emat`, `file:.ent` |
+| `run` | 9 | T2 1, T3 8 | `file:.conf`, `file:.emat`, `file:.ent` |

@@ -5197,7 +5197,7 @@ export function runRollback(
           io.removeEmptyDir(dir);
         done = !io.fileExists(file) && left.length === 0;
         detail = done
-          ? `the planted file and its folder are gone`
+          ? "the planted file and its folder are gone"
           : `the plant folder still holds ${left.join(", ")} (not created by the run, so not deleted): remove it with the owner`;
       }
     } else {

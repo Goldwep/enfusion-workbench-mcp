@@ -10,11 +10,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadContract, regVKeys } from "../../src/manifest/contract.js";
 import { actionFindings, denyFindings } from "../../scripts/enforce-lint.js";
+import { withoutTraceMarks } from "../handler-source.js";
 
 const DIR = join("mod", "Scripts", "WorkbenchGame", "EnfusionMCP");
 const FILE = join(DIR, "EMCP_WB_Module.c");
 const LINT_PATH = FILE.replace(/\\/g, "/");
-const src = readFileSync(FILE, "utf-8");
+const src = withoutTraceMarks(readFileSync(FILE, "utf-8"));
 const contract = loadContract(join("contracts", "EMCP_WB_Module.json"));
 const probeModules = readFileSync(join("mod-dev", "probe", "ECEN_ProbeModules.c"), "utf-8");
 const probeUtil = readFileSync(join("mod-dev", "probe", "ECEN_ProbeUtil.c"), "utf-8");
@@ -142,13 +143,25 @@ describe("refusals", () => {
   });
 
   it("reads use ModuleTypeForRead, open/front/close ModuleTypeForOpen", () => {
-    for (const m of ["ListModules", "InfoModule", "RunAction"]) {
+    for (const m of ["ListModules", "RunAction", "SaveDocument"]) {
       expect(method(src, m)).toContain("EMCP_WB_Guard.ModuleTypeForRead(");
       expect(method(src, m)).not.toContain("EMCP_WB_Guard.ModuleTypeForOpen(");
     }
     for (const m of ["OpenOne", "FrontOne", "CloseOne"]) {
       expect(method(src, m)).toContain("EMCP_WB_Guard.ModuleTypeForOpen(");
     }
+  });
+
+  // Delta audit (handlers): the Dialogue Editor is reached through open and info only (U8).
+  it("info and open's read-back use ModuleTypeForInfo; RefuseModule names the Dialogue Editor's U8 refusal", () => {
+    expect(method(src, "InfoModule")).toContain("EMCP_WB_Guard.ModuleTypeForInfo(req.moduleName)");
+    expect(method(src, "InfoModule")).not.toContain("EMCP_WB_Guard.ModuleTypeForOpen(");
+    expect(method(src, "OpenOne")).toContain("EMCP_WB_Guard.ModuleTypeForInfo(req.moduleName)");
+    expect(code(src).match(/ModuleTypeForInfo\(/g)).toHaveLength(2);
+    const refuse = method(src, "RefuseModule");
+    expect(refuse).toContain('if (name == "DialogueEditor")');
+    expect(refuse).toMatch(/Dialogue Editor is reached through open and info only/);
+    expect(src).toContain("open and info only (EMCP_WB_Guard.ModuleTypeForInfo");
   });
 
   it("open calls GetModule only with the read type (never the Particle Editor)", () => {
@@ -228,7 +241,7 @@ describe("refusals", () => {
   });
 
   // W5 OD-5 (DEC-068): NavmeshGeneratorMain is listed only when its type resolves (no class in
-  // 1.9.0.37), so the list holds 9 names on that build.
+  // 1.9.0.37), so the list holds 9 names on that build (DialogueEditor is mapped by ModuleType but not listed, G-3).
   it("the module list is the guard's present modules, NavmeshGeneratorMain only when its type resolves", () => {
     const body = code(method(src, "ModuleNames"));
     const names = [...body.matchAll(/Insert\("(\w+)"\)/g)].map((m) => m[1]);
@@ -251,6 +264,7 @@ describe("refusals", () => {
     expect(body.indexOf('Insert("LocalizationEditor")')).toBeLessThan(body.indexOf("NAVMESH"));
     expect(body.indexOf("Insert(NAVMESH)")).toBeLessThan(body.indexOf('Insert("ParticleEditor")'));
     expect(src).not.toContain("10 present");
+    expect(body).not.toContain("DialogueEditor");
   });
 
   it("save is a dry run without confirm, and saves only a world of the open project", () => {
@@ -258,14 +272,31 @@ describe("refusals", () => {
     const at = (t: string) => body.indexOf(t);
     expect(at("api.GetWorldPath(worldPath)")).toBeGreaterThan(at("EMCP_WB_Guard.ProjectId()"));
     expect(body).toMatch(
-      /if \(projectId == ""\)\s*\{\s*EMCP_WB_ModuleUtil\.Refuse\(resp, EMCP_WB_Guard\.NOT_IN_PROJECT,/,
+      /if \(projectId == ""\)\s*\{[\s\S]{0,400}EMCP_WB_ModuleUtil\.Refuse\(resp, EMCP_WB_Guard\.NOT_IN_PROJECT,/,
     );
+    expect(body).toContain("EMCP_WB_Guard.ProjectDir(saveWorldDir, saveWorldWhy)");
     expect(body).toContain('string projectPrefix = "$" + projectId + ":";');
     expect(body).toContain('resp.worldPathForm = "project";');
     expect(at("if (!req.confirm)")).toBeGreaterThan(at("api.GetWorldPath(worldPath)"));
     expect(at('resp.worldPathForm != "project"')).toBeGreaterThan(at("if (!req.confirm)"));
     expect(at("worldEditor.Save()")).toBeGreaterThan(at('resp.worldPathForm != "project"'));
     expect(body).toContain("resp.dryRun = true;");
+  });
+
+  it("setResource asks the Localization handler before it opens a .st (A022)", () => {
+    const body = code(method(src, "SetResource"));
+    // The table that is already open is answered without an engine call, whatever its edits.
+    const open = body.search(
+      /if \(EMCP_WB_Localization\.IsOpenTable\(clean\)\)\s*\{[^}]*resp\.status = "ok";[^}]*nothing was switched";\s*return;\s*\}/,
+    );
+    // Any other table: the rules of wb_localization open.
+    const replace = body.search(
+      /if \(!EMCP_WB_Localization\.CanReplaceDocument\(clean, locWhy, locNext\)\)\s*\{\s*EMCP_WB_ModuleUtil\.Refuse\(resp, "MODAL_HAZARD", locWhy, locNext\);\s*return;\s*\}/,
+    );
+    expect(body.indexOf('if (owner == "LocalizationEditor")')).toBeGreaterThanOrEqual(0);
+    expect(open).toBeGreaterThan(body.indexOf('if (owner == "LocalizationEditor")'));
+    expect(replace).toBeGreaterThan(open);
+    expect(body.indexOf("EMCP_WB_OpenResource.OpenIn(")).toBeGreaterThan(replace);
   });
 
   it("setResource sends the guard-cleaned path", () => {
@@ -350,7 +381,7 @@ describe("W4: docPath, editor saves and the setResource route", () => {
   it("save routes the three editors to SaveDocument and every other module to SaveWorld", () => {
     const body = code(method(src, "SaveOne"));
     expect(body).toMatch(
-      /if \(EMCP_WB_ModuleUtil\.IsW4Editor\(req\.moduleName\)\)\s*SaveDocument\(req, resp\);\s*else\s*SaveWorld\(req, resp\);/,
+      /if \(EMCP_WB_ModuleUtil\.IsW4Editor\(req\.moduleName\)\)\s*\{?\s*SaveDocument\(req, resp\);\s*\}?\s*else\s*\{?\s*SaveWorld\(req, resp\);/,
     );
     expect(code(method(src, "IsW4Editor"))).toContain(
       'return name == "AnimEditor" || name == "BehaviorEditor" || name == "ProcAnimEditor";',
@@ -362,7 +393,7 @@ describe("W4: docPath, editor saves and the setResource route", () => {
     const order = [
       "EMCP_WB_ModuleUtil.DocReadGate(req.moduleName)",
       "EMCP_WB_ModuleUtil.SaveGate(req.moduleName)",
-      "EMCP_WB_Guard.IsProjectFound()",
+      "EMCP_WB_Guard.ProjectDir(saveDocDir, saveDocWhy)",
       "Workbench.GetModule(moduleType)",
       "wbModule.GetNumContainers()",
       "if (count != 1)",
@@ -376,7 +407,7 @@ describe("W4: docPath, editor saves and the setResource route", () => {
     for (const at of order) expect(at).toBeGreaterThanOrEqual(0);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // The gate refuses GATED before any engine call.
-    const gate = body.slice(0, body.indexOf("EMCP_WB_Guard.IsProjectFound()"));
+    const gate = body.slice(0, body.indexOf("EMCP_WB_Guard.ProjectDir(saveDocDir, saveDocWhy)"));
     expect(gate).toContain("EMCP_WB_ModuleUtil.GATED");
     // P-W4-10 killed: NO_DOCUMENT before the GATED check, still before any engine call.
     expect(gate.indexOf('"NO_DOCUMENT"')).toBeGreaterThanOrEqual(0);
@@ -412,7 +443,7 @@ describe("W4: docPath, editor saves and the setResource route", () => {
 // The shared by-type route. The World Editor takes a .ent (a world) and a .et (prefab edit mode,
 // W1 w1-43 PASS on 1.9.0.37) and nothing else (W2 run 2: a .conf raised a modal).
 describe("EMCP_WB_OpenResource: no module is handed a file type it cannot open", () => {
-  const OR = readFileSync(join(DIR, "EMCP_WB_OpenResource.c"), "utf-8");
+  const OR = withoutTraceMarks(readFileSync(join(DIR, "EMCP_WB_OpenResource.c"), "utf-8"));
   const orCode = code(OR);
 
   it("OwnerOf gives the World Editor .ent and .et only, and the Resource Manager the rest", () => {

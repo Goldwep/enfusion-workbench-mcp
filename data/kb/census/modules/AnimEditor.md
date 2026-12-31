@@ -1,10 +1,10 @@
 # Census: AnimEditor
 
-1096 rows (20 aggregate excluded).
+1229 rows (20 aggregate excluded).
 
 ## What it is
 
-Module AnimEditor: api 65, diag 1, file 12, link 2, net 7, schema 529, setting 35, ui 445. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module AnimEditor: api 65, diag 1, file 12, link 2, net 7, schema 654, setting 36, ui 452. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
@@ -28,19 +28,19 @@ Surfaces:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | api | 64 | 0 | 1 | 0 | 0 | 0 | 65 |
 | diag | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| file | 3 | 0 | 9 | 0 | 0 | 0 | 12 |
+| file | 3 | 0 | 2 | 7 | 0 | 0 | 12 |
 | link | 0 | 1 | 1 | 0 | 0 | 0 | 2 |
 | net | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
-| schema | 1 | 1 | 527 | 0 | 0 | 0 | 529 |
-| setting | 35 | 0 | 0 | 0 | 0 | 0 | 35 |
-| ui | 203 | 91 | 137 | 1 | 0 | 13 | 445 |
+| schema | 1 | 0 | 653 | 0 | 0 | 0 | 654 |
+| setting | 0 | 0 | 36 | 0 | 0 | 0 | 36 |
+| ui | 91 | 106 | 233 | 9 | 0 | 13 | 452 |
 
 ## By kind
 
 - canvas-gesture: 8
 - class: 58
 - context-item: 8
-- control: 120
+- control: 125
 - diag-option: 1
 - dialog: 4
 - dock: 14
@@ -56,12 +56,12 @@ Surfaces:
 - panel: 33
 - property: 1
 - property-group: 15
-- region: 39
+- region: 40
 - schema-class: 106
-- schema-key: 422
-- setting-key: 35
+- schema-key: 547
+- setting-key: 36
 - shortcut: 18
-- status-item: 1
+- status-item: 2
 - tab: 20
 - toolbar: 7
 - toolbar-button: 52
@@ -69,9 +69,9 @@ Surfaces:
 
 ## By risk
 
-- destructive: 3
-- mutating: 325
-- safe: 768
+- destructive: 11
+- mutating: 323
+- safe: 895
 
 ## Rows by kind
 
@@ -148,52 +148,52 @@ Surfaces:
 | ui:AnimEditor/context-item/Register and Import (.txa) | T0/T5 | candidate: net-api-handler | none |
 | ui:AnimEditor/context-item/Set node as default running node | T0/T5 | candidate: file-format | none |
 
-### control (120)
+### control (125)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | ui:AnimEditor/control/#Maximize-Restore | T2/T5 | candidate: gui-automation | none |
 | ui:AnimEditor/control/#Minimize-Restore | T2/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/#lstControllers | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/#navigateBackward | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/#navigateForward | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/#navigateUp | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/#workspace | T0/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/#lstControllers | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/#navigateBackward | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/#navigateForward | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/#navigateUp | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/#workspace | T2/T5 | candidate: gui-automation | none |
 | ui:AnimEditor/control/.anm Edit mode: Custom Properties | T0/T5 | candidate: net-api-handler | none |
 | ui:AnimEditor/control/.anm Edit mode: Events | T0/T5 | candidate: gui-automation, net-api-handler | none |
-| ui:AnimEditor/control/13380 items | T2/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@AnimEditorAnimSetTreeWidget.1 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@PropEditBox.1 | T0/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/13380 items | T1/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@AnimEditorAnimSetTreeWidget.1 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@PropEditBox.1 | T2/T5 | candidate: gui-automation | none |
 | ui:AnimEditor/control/@PropPushButton.1 | T2/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@PropPushButton.2 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QComboBox.1 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QComboBox.1/@QLineEdit.1 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QComboBox.2 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QComboBox.3 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QLineEdit.1 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QLineEdit.2 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QLineEdit.3 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QLineEdit.3/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QLineEdit.4 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QLineEdit.4/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QLineEdit.5 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QLineEdit.5/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.1 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.10 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.11 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.12 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.13 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.14 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.15 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.16 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.17 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.18 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.19 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.2 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.20 | T0/T5 | candidate: gui-automation | none |
-| ui:AnimEditor/control/@QPushButton.21 | T0/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@PropPushButton.2 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QComboBox.1 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QComboBox.1/@QLineEdit.1 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QComboBox.2 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QComboBox.3 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QLineEdit.1 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QLineEdit.2 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QLineEdit.3 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QLineEdit.3/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QLineEdit.4 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QLineEdit.4/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QLineEdit.5 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QLineEdit.5/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.1 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.10 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.11 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.12 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.13 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.14 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.15 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.16 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.17 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.18 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.19 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.2 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.20 | T2/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/control/@QPushButton.21 | T2/T5 | candidate: gui-automation | none |
 
-80 more: wb_census find with module=AnimEditor kind=control.
+85 more: wb_census find with module=AnimEditor kind=control.
 
 ### diag-option (1)
 
@@ -205,29 +205,29 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:AnimEditor/dialog/AnimEditorAnimationChannels | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dialog/AnimEditorBones | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dialog/AnimEditorEventTransfer | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dialog/AnimEditorPreviewOptionsDialog | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 48 chars, sha256 dff443459daf371a | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 36 chars, sha256 f5add76c6cbe0045 | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 44 chars, sha256 94b7c36f16b14dea | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 51 chars, sha256 5de1b75f9f72974a | T0/T3 | candidate: gui-automation | none |
 
 ### dock (14)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:AnimEditor/dock/#Animation%20Sets | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Attachments%20Debug | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Channel%20Curves | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Controls | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Debug%20Controls | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Errors | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#File%20Browser | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Graph | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#IkTestings%20Debug | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Live%20Debug | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Log%20Console | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Preview | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Properties | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/dock/#Workspace | T0/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Animation%20Sets | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Attachments%20Debug | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Channel%20Curves | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Controls | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Debug%20Controls | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Errors | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#File%20Browser | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Graph | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#IkTestings%20Debug | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Live%20Debug | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Log%20Console | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Preview | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Properties | T1/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/dock/#Workspace | T1/T3 | candidate: gui-automation | none |
 
 ### enum (6)
 
@@ -244,15 +244,15 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| file:.ae | T2/T3 | candidate: file-format | none |
-| file:.agf | T2/T3 | candidate: file-format | [animation_find_unused_clips.run](../tools/animation_find_unused_clips.md) read, [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.edit](../tools/animation_graph.md) drive, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.nodes](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_graph.validate](../tools/animation_graph.md) read |
-| file:.agr | T2/T3 | candidate: file-format | [animation_find_unused_clips.run](../tools/animation_find_unused_clips.md) read, [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.edit](../tools/animation_graph.md) drive, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.nodes](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_graph.validate](../tools/animation_graph.md) read, [weapon_pose_lint.run](../tools/weapon_pose_lint.md) read |
+| file:.ae | T3/T3 | candidate: file-format | [wb_anim.aeRead](../tools/wb_anim.md) read |
+| file:.agf | T3/T3 | candidate: file-format | [animation_find_unused_clips.run](../tools/animation_find_unused_clips.md) read, [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.edit](../tools/animation_graph.md) drive, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.nodes](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_graph.validate](../tools/animation_graph.md) read |
+| file:.agr | T3/T3 | candidate: file-format | [animation_find_unused_clips.run](../tools/animation_find_unused_clips.md) read, [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.edit](../tools/animation_graph.md) drive, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.nodes](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_graph.validate](../tools/animation_graph.md) read, [weapon_pose_lint.run](../tools/weapon_pose_lint.md) read |
 | file:.anm | T2/T3 | candidate: file-format | [animation_find_unused_clips.run](../tools/animation_find_unused_clips.md) read, [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read |
-| file:.asi | T2/T3 | candidate: file-format | [animation_find_unused_clips.run](../tools/animation_find_unused_clips.md) read, [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_set.map](../tools/animation_set.md) drive, [animation_set.read](../tools/animation_set.md) read, [animation_set.unmap](../tools/animation_set.md) drive, [animation_set.validate](../tools/animation_set.md) read |
-| file:.ast | T2/T3 | candidate: file-format | [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_set.addAnimation](../tools/animation_set.md) drive, [animation_set.addColumn](../tools/animation_set.md) drive, [animation_set.addGroup](../tools/animation_set.md) drive, [animation_set.create](../tools/animation_set.md) drive, [animation_set.read](../tools/animation_set.md) read, [animation_set.validate](../tools/animation_set.md) read |
+| file:.asi | T3/T3 | candidate: file-format | [animation_find_unused_clips.run](../tools/animation_find_unused_clips.md) read, [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_set.map](../tools/animation_set.md) drive, [animation_set.read](../tools/animation_set.md) read, [animation_set.unmap](../tools/animation_set.md) drive, [animation_set.validate](../tools/animation_set.md) read |
+| file:.ast | T3/T3 | candidate: file-format | [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_set.addAnimation](../tools/animation_set.md) drive, [animation_set.addColumn](../tools/animation_set.md) drive, [animation_set.addGroup](../tools/animation_set.md) drive, [animation_set.create](../tools/animation_set.md) drive, [animation_set.read](../tools/animation_set.md) read, [animation_set.validate](../tools/animation_set.md) read |
 | file:.asy | T2/T3 | candidate: file-format | none |
-| file:.aw | T2/T3 | candidate: file-format | [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_workspace.create](../tools/animation_workspace.md) drive, [animation_workspace.duplicate](../tools/animation_workspace.md) drive, [animation_workspace.files](../tools/animation_workspace.md) read, [animation_workspace.read](../tools/animation_workspace.md) read, [animation_workspace.set](../tools/animation_workspace.md) drive, [animation_workspace.validate](../tools/animation_workspace.md) read |
-| file:.txa | T2/T3 | candidate: file-format | none |
+| file:.aw | T3/T3 | candidate: file-format | [animation_graph.author](../tools/animation_graph.md) read, [animation_graph.inspect](../tools/animation_graph.md) read, [animation_graph.setup](../tools/animation_graph.md) read, [animation_workspace.create](../tools/animation_workspace.md) drive, [animation_workspace.duplicate](../tools/animation_workspace.md) drive, [animation_workspace.files](../tools/animation_workspace.md) read, [animation_workspace.read](../tools/animation_workspace.md) read, [animation_workspace.set](../tools/animation_workspace.md) drive, [animation_workspace.validate](../tools/animation_workspace.md) read |
+| file:.txa | T3/T3 | candidate: file-format | [wb_anim.txaRead](../tools/wb_anim.md) read |
 | file:file-type/.adbg animation debug recording | T0/T3 | candidate: file-format | none |
 | file:file-type/.apr export profile | T0/T3 | candidate: builtin-net-handler, file-format | none |
 | file:file-type/.fbxa animation source | T0/T3 | candidate: builtin-net-handler, net-api-handler | none |
@@ -269,16 +269,16 @@ Surfaces:
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | ui:AnimEditor/menu/Checks | T1/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/menu/Edit | T2/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/menu/File | T2/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/menu/Edit | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:AnimEditor/menu/File | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:AnimEditor/menu/Graph | T1/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/menu/Help | T2/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/menu/Help | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:AnimEditor/menu/Play | T1/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/menu/Tools | T2/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/menu/Track | T2/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/menu/Tools | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:AnimEditor/menu/Track | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:AnimEditor/menu/Track (menu) | T0/T3 | candidate: execute-action | none |
 | ui:AnimEditor/menu/View | T1/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/menu/Window | T2/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/menu/Window | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:AnimEditor/menu/Window/Go to... | T2/T3 | candidate: gui-automation | none |
 | ui:AnimEditor/menu/Window/Layout | T2/T3 | candidate: gui-automation | none |
 
@@ -286,7 +286,7 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:AnimEditor/menu-item/Bake Recording to TXA... | T0/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/menu-item/Bake Recording to TXA... | T0/T2 | candidate: gui-automation | none |
 | ui:AnimEditor/menu-item/Close Workspace | T0/T5 | candidate: execute-action | none |
 | ui:AnimEditor/menu-item/Duplicate Workspace | T0/T5 | candidate: execute-action, file-format | none |
 | ui:AnimEditor/menu-item/Edit/Copy | T2/T5 | candidate: execute-action, gui-automation | none |
@@ -295,7 +295,7 @@ Surfaces:
 | ui:AnimEditor/menu-item/Edit/Redo | T2/T5 | candidate: execute-action, gui-automation | none |
 | ui:AnimEditor/menu-item/Edit/Undo | T3/T5 | candidate: execute-action, gui-automation | [wb_module.action](../tools/wb_module.md) drive |
 | ui:AnimEditor/menu-item/Exit | T0/T2 | candidate: net-api-handler | none |
-| ui:AnimEditor/menu-item/Export Recording... | T0/T5 | candidate: gui-automation | none |
+| ui:AnimEditor/menu-item/Export Recording... | T0/T2 | candidate: gui-automation | none |
 | ui:AnimEditor/menu-item/Expression Performance Stress Test | T0/T5 | candidate: execute-action | none |
 | ui:AnimEditor/menu-item/File/Close Workspace | T2/T5 | candidate: execute-action, gui-automation | none |
 | ui:AnimEditor/menu-item/File/Duplicate Workspace | T2/T5 | candidate: execute-action, gui-automation | none |
@@ -309,7 +309,7 @@ Surfaces:
 | ui:AnimEditor/menu-item/Find broken animation loops... | T0/T5 | candidate: execute-action | none |
 | ui:AnimEditor/menu-item/Go to... | T0/T5 | candidate: execute-action, gui-automation | none |
 | ui:AnimEditor/menu-item/Help/View Help | T2/T5 | candidate: execute-action, gui-automation | none |
-| ui:AnimEditor/menu-item/Import Recording... | T0/T5 | candidate: execute-action, gui-automation | none |
+| ui:AnimEditor/menu-item/Import Recording... | T0/T2 | candidate: execute-action, gui-automation | none |
 | ui:AnimEditor/menu-item/Locate file | T0/T5 | candidate: gui-automation | none |
 | ui:AnimEditor/menu-item/New Workspace | T0/T5 | candidate: execute-action, file-format | none |
 | ui:AnimEditor/menu-item/Open Workspace... | T0/T5 | candidate: net-api-handler | none |
@@ -319,7 +319,7 @@ Surfaces:
 | ui:AnimEditor/menu-item/Rebuild Animations... | T0/T5 | candidate: execute-action, net-api-handler | none |
 | ui:AnimEditor/menu-item/Reload Animations | T0/T5 | candidate: execute-action | none |
 | ui:AnimEditor/menu-item/Repair Duplicate Channels in TXA files... | T0/T5 | candidate: execute-action | none |
-| ui:AnimEditor/menu-item/Resave Workspaces... | T0/T5 | candidate: execute-action | none |
+| ui:AnimEditor/menu-item/Resave Workspaces... | T0/T2 | candidate: execute-action | none |
 | ui:AnimEditor/menu-item/Save Animations | T0/T5 | candidate: execute-action | none |
 | ui:AnimEditor/menu-item/Save Workspace | T0/T5 | candidate: execute-action, net-api-handler | none |
 | ui:AnimEditor/menu-item/Tools/Expression Performance Stress Test | T2/T5 | candidate: execute-action, gui-automation | none |
@@ -376,7 +376,7 @@ Surfaces:
 | ui:AnimEditor/panel/@QMainWindowTabBar.1 | T1/T3 | candidate: gui-automation | none |
 | ui:AnimEditor/panel/@QMainWindowTabBar.2 | T1/T3 | candidate: gui-automation | none |
 | ui:AnimEditor/panel/@QMainWindowTabBar.3 | T1/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/panel/@QStatusBar.1 | T0/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/panel/@QStatusBar.1 | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:AnimEditor/panel/Anim Editor Preview | T1/T3 | candidate: gui-automation | none |
 | ui:AnimEditor/panel/Anim Set | T1/T3 | candidate: gui-automation | none |
 | ui:AnimEditor/panel/Animation Graph | T1/T3 | candidate: gui-automation | none |
@@ -417,7 +417,7 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:AnimEditor/property-group/#propertyGridControlTemplate | T0/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/property-group/#propertyGridControlTemplate | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:AnimEditor/property-group/Audio projects for preview | T0/T3 | candidate: file-format | none |
 | ui:AnimEditor/property-group/Bone Masks | T0/T3 | candidate: file-format | none |
 | ui:AnimEditor/property-group/Commands | T0/T3 | candidate: file-format | none |
@@ -433,49 +433,50 @@ Surfaces:
 | ui:AnimEditor/property-group/Prefab links to graphs | T0/T3 | candidate: file-format, net-api-handler | none |
 | ui:AnimEditor/property-group/Twist bones | T0/T3 | candidate: file-format | none |
 
-### region (39)
+### region (40)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:AnimEditor/region/#SystemMenuBar | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/#animEditorGraphControl | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/#qt_splithandle_gridPanel | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/#timeLine | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@BreadcrumbTrailWidget.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@CurveView.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@CurveView.2 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QMenuBar.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QScrollBar.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QScrollBar.2 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QScrollBar.3 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QScrollBar.4 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QSplitterHandle.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QSplitterHandle.2 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QStatusBar.1/@QSizeGrip.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QToolBar.1/@QToolBarSeparator.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QToolBar.1/@QToolBarSeparator.2 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QToolBar.1/@QToolBarSeparator.3 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QToolBar.2/@QWidget.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.10 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.2 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.3 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.4 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.5 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.6 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.7 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.8 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@QWidget.9 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@SceneRenderWindow.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@SearchComboBox.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/@TitleBar.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/mainToolBar/@QLabel.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.1 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.2 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.3 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.4 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.5 | T0/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.6 | T0/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/#SystemMenuBar | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/#animEditorGraphControl | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/#qt_splithandle_gridPanel | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/#timeLine | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@AnimEditorPreviewSplitterHandle.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@BreadcrumbTrailWidget.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@CurveView.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@CurveView.2 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QMenuBar.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QScrollBar.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QScrollBar.2 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QScrollBar.3 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QScrollBar.4 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QSplitterHandle.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QSplitterHandle.2 | T1/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QStatusBar.1/@QSizeGrip.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QToolBar.1/@QToolBarSeparator.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QToolBar.1/@QToolBarSeparator.2 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QToolBar.1/@QToolBarSeparator.3 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QToolBar.2/@QWidget.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.10 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.2 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.3 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.4 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.5 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.6 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.7 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.8 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@QWidget.9 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@SceneRenderWindow.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@SearchComboBox.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/@TitleBar.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/mainToolBar/@QLabel.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.1 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.2 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.3 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.4 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.5 | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/region/mainToolBar/@QToolBarSeparator.6 | T2/T2 | candidate: gui-automation | none |
 
 ### schema-class (106)
 
@@ -524,11 +525,13 @@ Surfaces:
 
 66 more: wb_census find with module=AnimEditor kind=schema-class.
 
-### schema-key (422)
+### schema-key (547)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | schema:AnimEventTable.EventNames | T2/T2 | candidate: file-format | none |
+| schema:AnimSetInstanceSource.Constants | T2/T2 | candidate: file-format | none |
+| schema:AnimSetInstanceSource.GlobalTags | T2/T2 | candidate: file-format | none |
 | schema:AnimSetInstanceSource.IkPose | T2/T2 | candidate: file-format | none |
 | schema:AnimSetInstanceSource.Lines | T2/T2 | candidate: file-format | none |
 | schema:AnimSetInstanceSource.ParentTemplates | T2/T2 | candidate: file-format | none |
@@ -538,9 +541,16 @@ Surfaces:
 | schema:AnimSetTemplateSource.Groups | T2/T2 | candidate: file-format | none |
 | schema:AnimSetTemplateSource_AnimationGroup.Animations | T2/T2 | candidate: file-format | none |
 | schema:AnimSetTemplateSource_AnimationGroup.Columns | T2/T2 | candidate: file-format | none |
+| schema:AnimSetTemplateSource_AnimationGroup.Constants | T2/T2 | candidate: file-format | none |
 | schema:AnimSetTemplateSource_AnimationGroup.Name | T2/T2 | candidate: file-format | none |
+| schema:AnimSetTemplateSource_AnimationGroup.TypedConstants | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcConstraintParent.AffectedBone | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcConstraintParent.AffectedIk | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcConstraintParent.CustomSpace | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcConstraintParent.InitPose | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcConstraintParent.RotateFirst | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcConstraintParent.TargetBone | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcConstraintParent.TargetIk | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcDebugCtlCmd.Binding | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcDebugCtlCmd.FloatVal | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcDebugCtlCmd.IntVal | T2/T2 | candidate: file-format | none |
@@ -549,73 +559,67 @@ Surfaces:
 | schema:AnimSrcDebugCtlVar.BoolVal | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcDebugCtlVar.FloatVal | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcDebugCtlVar.IntVal | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcDebugCtlVar.StringVal | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcEvent.Comment | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcEvent.Condition | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcEvent.Frame | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcEvent.FrameCount | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcEvent.InitOnly | T2/T2 | candidate: file-format | none |
+| schema:AnimSrcEvent.MainPathOnly | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcEvent.Name | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcEvent.Once | T2/T2 | candidate: file-format | none |
 | schema:AnimSrcEvent.UserInt | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcEvent.UserString | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcEventGeneric.Condition | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcEventGeneric.InitOnly | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcEventGeneric.MainPathOnly | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcEventGeneric.Name | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcEventGeneric.Once | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcEventGeneric.UserInt | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcEventGeneric.UserString | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcGCT.BoneMasks | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcGCT.Commands | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcGCT.CurveLibraries | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcGCT.Curves | T1/T2 | candidate: file-format | none |
-| schema:AnimSrcGCT.GlobalTags | T2/T2 | candidate: file-format | none |
-| schema:AnimSrcGCT.IkChains | T2/T2 | candidate: file-format | none |
 
-382 more: wb_census find with module=AnimEditor kind=schema-key.
+507 more: wb_census find with module=AnimEditor kind=schema-key.
 
-### setting-key (35)
+### setting-key (36)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/ascendingOrder | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/currentItem | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/expandAll | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/favorites | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/gridZoom | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/listModeEnabled | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/orientation | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/recursiveMode | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/root | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/runtimeFilterOn | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/showFavorites | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/showFavoritesFullPath | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/sortFavorites | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/sortingMethod | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/splitterState | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/splitterState2 | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/tagsMatchAll | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/textElideMode | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget%2FLogView/ContextMask | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_1 | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_16 | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_2 | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_32 | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_4 | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_64 | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_8 | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget/errorsOnly | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget/fontSize | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget/infosOnly | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget/showOnlyMatchingLinesAtSearch | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FLogWidget/warningsOnly | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FPerspectives%2Fdefault/Geometry | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor%2FPerspectives%2Fdefault/State | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor/currentPerspective | T0/T3 | candidate: file-format | none |
-| setting:Animation Editor/legacyOptionsLoaded | T0/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/ascendingOrder | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/currentItem | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/expandAll | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/favorites | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/gridZoom | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/listModeEnabled | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/locked | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/orientation | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/recursiveMode | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/root | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/runtimeFilterOn | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/showFavorites | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/showFavoritesFullPath | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/sortFavorites | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/sortingMethod | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/splitterState | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/splitterState2 | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/tagsMatchAll | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FFileBrowser%2FResourceBrowser/textElideMode | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget%2FLogView/ContextMask | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_1 | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_16 | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_2 | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_32 | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_4 | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_64 | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget%2FLogView/LogLevel_8 | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget/errorsOnly | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget/fontSize | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget/infosOnly | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget/showOnlyMatchingLinesAtSearch | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FLogWidget/warningsOnly | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FPerspectives%2Fdefault/Geometry | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor%2FPerspectives%2Fdefault/State | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor/currentPerspective | T2/T3 | candidate: file-format | none |
+| setting:Animation Editor/legacyOptionsLoaded | T2/T3 | candidate: file-format | none |
 
 ### shortcut (18)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | ui:AnimEditor/shortcut/Animation Editor/Locate file | T2/T2 | candidate: gui-automation | none |
+| withheld (D4): 57 chars, sha256 da614680291943c8 | T2/T2 | candidate: gui-automation | none |
+| withheld (D4): 56 chars, sha256 e0c3064ae4d0e7ec | T2/T2 | candidate: gui-automation | none |
 | ui:AnimEditor/shortcut/Animation Editor/New Workspace | T2/T2 | candidate: gui-automation | none |
 | ui:AnimEditor/shortcut/Animation Editor/Open Workspace | T2/T2 | candidate: gui-automation | none |
 | ui:AnimEditor/shortcut/Animation Editor/Play | T2/T2 | candidate: gui-automation | none |
@@ -630,15 +634,14 @@ Surfaces:
 | ui:AnimEditor/shortcut/Top Bar/copy selection | T1/T2 | candidate: gui-automation | none |
 | ui:AnimEditor/shortcut/Top Bar/create new workspace | T1/T2 | candidate: gui-automation | none |
 | ui:AnimEditor/shortcut/Top Bar/cut selection | T1/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/shortcut/Top Bar/open workspace | T1/T2 | candidate: gui-automation | none |
 | ui:AnimEditor/shortcut/Top Bar/paste | T1/T2 | candidate: gui-automation | none |
-| ui:AnimEditor/shortcut/Top Bar/save workspace | T1/T2 | candidate: gui-automation | none |
 
-### status-item (1)
+### status-item (2)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:AnimEditor/status-item/@QStatusBar.1/Version 1.8.0.13 (production) | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/status-item/@QStatusBar.1/Version (production) | T2/T2 | candidate: gui-automation | none |
+| ui:AnimEditor/status-item/@QStatusBar.1/Version 1.8.0.13 (production) | T1/T2 | candidate: gui-automation | none |
 
 ### tab (20)
 
@@ -669,9 +672,9 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:AnimEditor/toolbar/#mainToolBar | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/toolbar/@QToolBar.1 | T0/T3 | candidate: gui-automation | none |
-| ui:AnimEditor/toolbar/@QToolBar.2 | T0/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/toolbar/#mainToolBar | T2/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/toolbar/@QToolBar.1 | T2/T3 | candidate: gui-automation | none |
+| ui:AnimEditor/toolbar/@QToolBar.2 | T2/T3 | candidate: gui-automation | none |
 | ui:AnimEditor/toolbar/Anim Editor Preview/Top Bar | T1/T3 | candidate: gui-automation | none |
 | ui:AnimEditor/toolbar/Error button | T0/T3 | candidate: gui-automation | none |
 | ui:AnimEditor/toolbar/Stop | T0/T3 | candidate: execute-action | none |
@@ -730,16 +733,16 @@ Surfaces:
 | --- | --- | --- | --- |
 | ui:AnimEditor/window/#AnimEditor | T1/T3 | candidate: gui-automation | none |
 
-## Below target (540)
+## Below target (487)
 
-- T0 to T2: 113
-- T0 to T3: 94
-- T0 to T5: 107
-- T1 to T2: 7
-- T1 to T3: 40
-- T1 to T5: 46
-- T2 to T3: 20
-- T2 to T5: 112
+- T0 to T2: 78
+- T0 to T3: 40
+- T0 to T5: 49
+- T1 to T2: 6
+- T1 to T3: 54
+- T1 to T5: 47
+- T2 to T3: 46
+- T2 to T5: 166
 - T3 to T5: 1
 
 | id | tier | path |
@@ -805,9 +808,9 @@ Surfaces:
 | api:enum/Enum EnqueueMethod | T0/T2 | candidate: file-format |
 | api:enum/Enum IkTargets blending | T0/T2 | candidate: file-format |
 
-480 more: wb_census find with module=AnimEditor.
+427 more: wb_census find with module=AnimEditor.
 
-## Dispositions (72)
+## Dispositions (125)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
@@ -874,12 +877,65 @@ Surfaces:
 | api:enum/Enum Looptype | duplicate-of | G3 frontier: mirrors the recon_resolution duplicate-of already recorded under EV-s001-003 | EV-P4-exit-001 |
 | api:enum/Enum Optimization | duplicate-of | G3 frontier: mirrors the recon_resolution duplicate-of already recorded under EV-s001-003 | EV-P4-exit-001 |
 | api:enum/Enum TimeStorage | duplicate-of | G3 frontier: mirrors the recon_resolution duplicate-of already recorded under EV-s001-003 | EV-P4-exit-001 |
+| diag:diag-option/Diag: Animation > Start Debugger | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-002 | EV-LB-001 |
+| file:.anm | not-automatable | compiled binary (13,167 in the 1.9 paks, all binary); referenced by GUID only, written by the engine from .txa (wave proposal, DEC-067 OI-W4-3, docs/v2/inbox/w4/rows.jsonl); owner signed the not-automatable class, DEC-123 R3 | EV-DEC123-004 |
 | file:file-type/.adbg animation debug recording | blocked | The executable holds the .adbg extension as a string and no static source describes it; which editor opens or writes it is P-FILETYPES-EXE. | EV-s001-003 |
 | file:file-type/.apr export profile | blocked | Only the recon names the .apr export profile (no measured row, no executable string); which editor, if any, opens or writes it is P-FILETYPES-EXE. | EV-s001-003 |
 | file:file-type/.fbxa animation source | blocked | The executable holds the .fbxa extension as a string and no static source describes it; which editor opens or writes it is P-FILETYPES-EXE. | EV-s001-003 |
+| net:net-handler/Builtin handler AnimExportProfileChannels | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| net:net-handler/Builtin handler AnimExportProfiles | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| net:net-handler/Builtin handler AnimExportTrackExport | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| net:net-handler/Builtin handler ExportTXAResource | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| net:net-handler/Builtin handler GetResourceInfo (TXAResourceClass branch) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| schema:AnimEventTable | absent-in-build | class not in 1.9.0.42: no script declaration, no L08 class, no image string equal to the name (PROOF-RULES 2.6, three checks); the engine refuses CreateContainer for it. Dangling reference: E10 on 1.9.0.42 still reads the name at pak:anims/workspaces/player/player_EventTable.ae#L1; the pak file names a class the build no longer has, so the row's T2 records that dangling reference, never the class as present (review defect 9) | EV-DEC124-001 |
+| schema:AnimEventTable.EventNames | absent-in-build | class not in 1.9.0.42: no script declaration, no L08 class, no image string equal to the name (PROOF-RULES 2.6, three checks); the engine refuses CreateContainer for it. Dangling reference: E10 on 1.9.0.42 still reads the name at pak:anims/workspaces/player/player_EventTable.ae#L2; the pak file names a class the build no longer has, so the row's T2 records that dangling reference, never the class as present (review defect 9) | EV-DEC124-001 |
+| schema:AnimSrcWorkspaceIkTargetPlaneTest | absent-in-build | class not in 1.9.0.42: no script declaration, no L08 class, no image string equal to the name (PROOF-RULES 2.6, three checks); the engine refuses CreateContainer for it. Dangling reference: E10 on 1.9.0.42 still reads the name at pak:anims/workspaces/narrative/narrative_npc_main.aw#L62; the pak file names a class the build no longer has, so the row's T2 records that dangling reference, never the class as present (review defect 9) | EV-DEC124-001 |
+| schema:AnimSrcWorkspaceIkTargetPlaneTest.BindingName | absent-in-build | class not in 1.9.0.42: no script declaration, no L08 class, no image string equal to the name (PROOF-RULES 2.6, three checks); the engine refuses CreateContainer for it. Dangling reference: E10 on 1.9.0.42 still reads the name at pak:anims/workspaces/narrative/narrative_npc_main.aw#L64; the pak file names a class the build no longer has, so the row's T2 records that dangling reference, never the class as present (review defect 9) | EV-DEC124-001 |
+| schema:AnimSrcWorkspaceIkTargetPlaneTest.Enabled | absent-in-build | class not in 1.9.0.42: no script declaration, no L08 class, no image string equal to the name (PROOF-RULES 2.6, three checks); the engine refuses CreateContainer for it. Dangling reference: E10 on 1.9.0.42 still reads the name at pak:anims/workspaces/narrative/narrative_npc_main.aw#L63; the pak file names a class the build no longer has, so the row's T2 records that dangling reference, never the class as present (review defect 9) | EV-DEC124-001 |
+| schema:AnimSrcWorkspaceIkTargetPlaneTest.Normal | absent-in-build | class not in 1.9.0.42: no script declaration, no L08 class, no image string equal to the name (PROOF-RULES 2.6, three checks); the engine refuses CreateContainer for it. Dangling reference: E10 on 1.9.0.42 still reads the name at pak:anims/workspaces/narrative/narrative_npc_main.aw#L66; the pak file names a class the build no longer has, so the row's T2 records that dangling reference, never the class as present (review defect 9) | EV-DEC124-001 |
+| schema:AnimSrcWorkspaceIkTargetPlaneTest.Position | absent-in-build | class not in 1.9.0.42: no script declaration, no L08 class, no image string equal to the name (PROOF-RULES 2.6, three checks); the engine refuses CreateContainer for it. Dangling reference: E10 on 1.9.0.42 still reads the name at pak:anims/workspaces/narrative/narrative_npc_main.aw#L65; the pak file names a class the build no longer has, so the row's T2 records that dangling reference, never the class as present (review defect 9) | EV-DEC124-001 |
+| schema:property/DefaultRunNode | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/control/N items | duplicate-of | g2.md K9 (refuter CONFIRMED) and the D5 precedent (EV-F4D5-001) for the pre-C3 ids: the resource browser's item-count readout (label '<n> items', keyed 'N items' by the C3 volatile-key rule) is a read-only label of the list view ui:AnimEditor/control/@ResourceListView.1 (same parent, L01 1.9.0.42); nothing to drive. Closes G2 (M3) and G9 | EV-F4R3RESTUI-001 |
 | ui:AnimEditor/menu-item/Exit | duplicate-of | duplicate-of:ui:AnimEditor/menu-item/File/Exit (proposal docs/v2/inbox/w4/remainder.jsonl; ui:AnimEditor/menu-item/File/Exit at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | ui:AnimEditor/menu-item/File/Exit | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | ui:AnimEditor/menu-item/Tools/Reload Animations | blocked | blocked:P-W4-27 (Tools menu action: joins the wb_module.action allow-list only if the probe shows no dialog) (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | ui:AnimEditor/menu-item/Tools/Repair Duplicate Channels in TXA files... | blocked | blocked:P-W4-27 (Tools menu action: joins the wb_module.action allow-list only if the probe shows no dialog) (DEC-087 ruling 3) | EV-P6-BK2-003 |
+| ui:AnimEditor/menu-item/Tools/Resave Workspaces... | excluded-policy | Deny-list floor: the row's own label "Resave Workspaces..." equals the label "Resave Workspaces..." on policy deny_lists.local_destructive_confirmation_required.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
 | ui:AnimEditor/menu-item/Tools/Verify Animations... | blocked | blocked:P-W4-27 (Tools menu action: joins the wb_module.action allow-list only if the probe shows no dialog) (DEC-087 ruling 3) | EV-P6-BK2-003 |
+| ui:AnimEditor/menu-item/Track/Bake Recording to TXA... | excluded-policy | Deny-list floor: the row's own label "Bake Recording to TXA..." equals the label "Bake Recording to TXA..." on policy deny_lists.local_destructive_confirmation_required.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| ui:AnimEditor/menu-item/Track/Export Recording... | excluded-policy | Deny-list floor: the row's own label "Export Recording..." equals the label "Export Recording..." on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| ui:AnimEditor/menu-item/Track/Import Recording... | excluded-policy | Deny-list floor: the row's own label "Import Recording..." equals the label "Import Recording..." on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
 | ui:AnimEditor/menu-item/Window/Reset Default Layouts | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| ui:AnimEditor/menu/Track (menu) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Animation Sets dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Attachments Debug dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Channel Curves dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Controls dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Debug Controls dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Errors dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/File Browser dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Graph dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/IkTestings Debug dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Live Debug dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Log Console dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Preview dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Properties dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/Workspace dock | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/panel/mainToolBar | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/shortcut/Top Bar/copy selection | subsumed-by | F4 D2 (shared-label rule): wiki shortcut 'copy selection' [Ctrl+C] is the same action as live 1.9.0.42 menu-item 'Copy' [Ctrl+C] in AnimEditor (same key, shared label word, read and agreed). A shortcut row is driven through the action it binds. | EV-F4D2-001 |
+| ui:AnimEditor/shortcut/Top Bar/create new workspace | subsumed-by | F4 D2 (shared-label rule): wiki shortcut 'create new workspace' [Ctrl+N] is the same action as live 1.9.0.42 menu-item 'New Workspace' [Ctrl+N] in AnimEditor (same key, shared label word, read and agreed). A shortcut row is driven through the action it binds. | EV-F4D2-001 |
+| ui:AnimEditor/shortcut/Top Bar/cut selection | subsumed-by | F4 D2 (shared-label rule): wiki shortcut 'cut selection' [Ctrl+X] is the same action as live 1.9.0.42 menu-item 'Cut' [Ctrl+X] in AnimEditor (same key, shared label word, read and agreed). A shortcut row is driven through the action it binds. | EV-F4D2-001 |
+| ui:AnimEditor/shortcut/Top Bar/paste | subsumed-by | F4 D2 (shared-label rule): wiki shortcut 'paste' [Ctrl+V] is the same action as live 1.9.0.42 menu-item 'Paste' [Ctrl+V] in AnimEditor (same key, shared label word, read and agreed). A shortcut row is driven through the action it binds. | EV-F4D2-001 |
+| ui:AnimEditor/status-item/@QStatusBar.1/Version 1.8.0.13 (production) | absent-in-build | Status-bar version text is part of the id; this build's string is gone and the same widget's 'Version 1.9.0.42 (production)' row exists with L01+L03 sources on 1.9.0.42; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Copy | subsumed-by | same QAction object (*(this+0x170)+0x58) added to the mainToolBar toolbar at 0x14066073c (0x140660600) and to the Edit menu at 0x14065f385 (0x14065eb30); label from literal "Copy"; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Cut | subsumed-by | same QAction object (*(this+0x170)+0x50) added to the mainToolBar toolbar at 0x14066072b (0x140660600) and to the Edit menu at 0x14065f377 (0x14065eb30); label from literal "Cut"; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/New Workspace | subsumed-by | same QAction object (*(this+0x170)+0x8) added to the mainToolBar toolbar at 0x14066069b (0x140660600) and to the File menu at 0x14065ef77 (0x14065eb30); label from literal "&New Workspace", entry "New Workspace" bind 0x14065ef4b; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Open Workspace | subsumed-by | same QAction object (*(this+0x170)+0x10) added to the mainToolBar toolbar at 0x1406606ac (0x140660600) and to the File menu at 0x14065ef84 (0x14065eb30); label from literal "&Open Workspace...", entry "Open Workspace" bind 0x14065ef5b; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Paste | subsumed-by | same QAction object (*(this+0x170)+0x60) added to the mainToolBar toolbar at 0x14066074d (0x140660600) and to the Edit menu at 0x14065f393 (0x14065eb30); label from literal "Paste"; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Play Default Node | subsumed-by | same QAction object (*(this+0x170)+0x70) added to the mainToolBar toolbar at 0x14066077c (0x140660600) and to the Track menu at 0x14065f8e0 (0x14065eb30); label from literal "&Play Default Node"; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Redo | subsumed-by | same QAction object (*(this+0x170)+0x48) added to the mainToolBar toolbar at 0x14066070d (0x140660600) and to the Edit menu at 0x14065f35f (0x14065eb30); label from entry Common "Redo" bind 0x14065f266; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Save Animations | subsumed-by | same QAction object (*(this+0x170)+0xe0) added to the mainToolBar toolbar at 0x1406606de (0x140660600) and to the File menu at 0x14065efb7 (0x14065eb30); label from literal "Save Animations"; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Save Workspace | subsumed-by | same QAction object (*(this+0x170)+0x20) added to the mainToolBar toolbar at 0x1406606bd (0x140660600) and to the File menu at 0x14065efa7 (0x14065eb30); label from literal "&Save Workspace", entry "Save Workspace" bind 0x14065ef6b; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar-button/mainToolBar/Undo | subsumed-by | same QAction object (*(this+0x170)+0x40) added to the mainToolBar toolbar at 0x1406606fc (0x140660600) and to the Edit menu at 0x14065f351 (0x14065eb30); label from entry Common "Undo" bind 0x14065f256; toolbar-button vs menu-item, so subsumed-by (precedent EV-F4R3SUB-001) | EV-TBSUB-001 |
+| ui:AnimEditor/toolbar/Error button | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:AnimEditor/toolbar/Stop | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |

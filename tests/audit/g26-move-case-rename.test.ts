@@ -34,8 +34,8 @@ const put = (rel: string, content: string): void => {
 beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), "g26-case-"));
   mod = join(base, "Mod");
-  put("addon.gproj", `GameProject {\n ID "Mod"\n GUID "5A5A0000000000AA"\n TITLE "Mod"\n}\n`);
-  put("Prefabs/base.et", `GenericEntity {\n}\n`);
+  put("addon.gproj", "GameProject {\n ID \"Mod\"\n GUID \"5A5A0000000000AA\"\n TITLE \"Mod\"\n}\n");
+  put("Prefabs/base.et", "GenericEntity {\n}\n");
   put("Prefabs/base.et.meta", `MetaFileClass {\n Name "{${G}}Prefabs/base.et"\n}\n`);
   put("Prefabs/Child.et", `GenericEntity : "{${G}}Prefabs/base.et" {\n}\n`);
   put("Prefabs/Child.et.meta", `MetaFileClass {\n Name "{${G_REF}}Prefabs/Child.et"\n}\n`);

@@ -12,9 +12,11 @@
  *      globs, then any file carrying a tag listed in `excludeTags` (by default the
  *      `executable-derived` label tables, decision D2).
  *   2a. Rewrites the kept files named under `transforms` (by default `redact-e05` on
- *      `data/census/ledger*.jsonl` and `data/census/observations/E04/*.jsonl`: E05 quotes and
- *      `exe:0x` refs replaced by a length and a hash, decision D2). A rewritten file becomes a
- *      new blob; the source tree is unchanged.
+ *      `data/census/ledger*.jsonl` and `data/census/observations/E04/*.jsonl`: E05 and E20 quotes and
+ *      `exe:0x` refs replaced by a length and a hash, decision D2). The ids and names of the ledger
+ *      rows known only from the executable are collected first ({@link collectWithheld}) and
+ *      `withhold-ids` replaces them, with the same stand-ins, in the ledger, the state, the KB pages
+ *      and the docs (decision D4). A rewritten file becomes a new blob; the source tree is unchanged.
  *   3. Builds the tree in the index of a temporary worktree of <repo>, commits it
  *      with the current <target> tip as the only parent (or as a root commit when
  *      <target> does not exist yet), and moves <target> with a compare-and-swap
@@ -188,8 +190,25 @@ export function loadExportAllow(file: string): ExportAllow {
 
 // ── Export transforms ────────────────────────────────────────────────────────
 
-/** A transform rewrites one exported file's text; `changed` counts the units it rewrote. */
-export type Transform = (text: string) => { text: string; changed: number };
+/** What the D4 default keeps out of the export: see {@link collectWithheld}. */
+export interface Withheld {
+  /** Withheld row id, and its stand-in, to the names the row carries (longest first). */
+  rows: ReadonlyMap<string, readonly string[]>;
+  /** Matches every withheld id and exclusive name, and every kept id that starts with a withheld one. */
+  pattern: RegExp | null;
+  /** Matched text to its stand-in; a match that is not a key is a kept id. */
+  standIns: ReadonlyMap<string, string>;
+  /** Ids of the rows that are not withheld. */
+  kept: ReadonlySet<string>;
+  /** Kept ids that start with a withheld one. */
+  guarded: readonly string[];
+}
+
+/**
+ * A transform rewrites one exported file's text; `changed` counts the units it rewrote.
+ * `withheld` comes from the whole tree; without it a ledger text is its own source.
+ */
+export type Transform = (text: string, withheld?: Withheld) => { text: string; changed: number };
 
 /** Prefix of a withheld E05 quote; a quote that already starts with it is left alone. */
 export const WITHHELD_QUOTE_PREFIX = "withheld (D2): ";
@@ -197,7 +216,22 @@ export const WITHHELD_QUOTE_PREFIX = "withheld (D2): ";
 /** Prefix of a withheld executable offset ref. */
 export const WITHHELD_REF_PREFIX = "exe:withheld-";
 
+/** Prefix of a withheld E05/E20-only row id or label (D4 default; W16). */
+export const WITHHELD_EXE_ID_PREFIX = "withheld (D4): ";
+
+/** The stand-in for an id or label a D4 exclusion withholds: its length and a sha256 prefix. */
+export function withheldField(value: string): string {
+  if (value.startsWith(WITHHELD_EXE_ID_PREFIX)) return value;
+  return `${WITHHELD_EXE_ID_PREFIX}${[...value].length} chars, sha256 ${sha256Hex(value).slice(0, 16)}`;
+}
+
 const EXE_OFFSET = /exe:0x[0-9A-Fa-f]+/g;
+
+/**
+ * Enumerators whose source quotes are executable strings (decision D2, PROOF-RULES): E05 (label
+ * tables) and E20 (command-line parser strings). `redact-e05` withholds the quotes of both.
+ */
+export const EXE_ENUMERATORS: ReadonlySet<string> = new Set(["E05", "E20"]);
 
 function sha256Hex(s: string): string {
   return createHash("sha256").update(s, "utf-8").digest("hex");
@@ -216,30 +250,243 @@ export function withheldRef(ref: string): string {
 }
 
 interface LedgerLineShape {
+  id?: unknown;
+  module?: unknown;
+  label?: unknown;
+  class_name?: unknown;
+  object_name?: unknown;
   sources?: { enumerator?: unknown; quote?: unknown; ref?: unknown }[];
   tier_evidence?: { ref?: unknown }[];
   unverified?: (string | { claim?: unknown })[];
 }
 
+/** Row fields that hold a name; a row known only from the executable has them withheld whole. */
+const NAME_FIELDS = ["label", "class_name", "object_name"] as const;
+
+/** Row fields of review text: a name there does not show that another source carries it. */
+const REVIEW_FIELDS = [
+  "disposition",
+  "notes",
+  "reconcile_explained",
+  "unverified",
+  "work_item_reason",
+] as const;
+
+/** An identifier or a switch, as opposed to a word of prose such as "Save As". */
+const CODE_LIKE = /^-[A-Za-z]|[a-z0-9][A-Z]|[A-Za-z]\d|_|::/;
+
+/** An alternation of literal strings, longest first, that never matches inside a longer word. */
+function literalPattern(literals: Iterable<string>): RegExp | null {
+  const sorted = [...new Set(literals)].sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
+  if (sorted.length === 0) return null;
+  const body = sorted.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return new RegExp(`(?<![A-Za-z0-9_])(?:${body})(?![A-Za-z0-9_])`, "g");
+}
+
+/** True when every source of the row is one of {@link EXE_ENUMERATORS}. */
+function isExeOnly(row: LedgerLineShape): boolean {
+  return (
+    Array.isArray(row.sources) &&
+    row.sources.length > 0 &&
+    row.sources.every((s) => typeof s?.enumerator === "string" && EXE_ENUMERATORS.has(s.enumerator))
+  );
+}
+
 /**
- * Decision D2 for the census ledger: rewrites every JSONL row that carries an E05 source.
- * Each E05 source keeps its enumerator, build and confidence; its `quote` becomes
+ * Decision D4 default: reads ledger shards and returns the ids and names to withhold. A row whose
+ * every source is E05 or E20 is withheld. Its names are its label, class name, object name, the
+ * last segment of its id and the form name of an E05 `Form: Class name` quote; its module is not a
+ * name (the module list is a closed vocabulary in `src/census/vocab.ts`). A name is exclusive, and
+ * so withheld wherever it appears, when it is an identifier and no row with another source carries
+ * it outside its review text; any other name ("Save", a class the wiki documents) is withheld only next to the row's id.
+ */
+export function collectWithheld(ledgers: Iterable<string>): Withheld {
+  const names = new Map<string, string[]>();
+  const kept = new Set<string>();
+  const keptTexts: string[] = [];
+  for (const text of ledgers) {
+    for (const [i, line] of text.split("\n").entries()) {
+      if (line.trim() === "") continue;
+      let row: LedgerLineShape;
+      try {
+        row = JSON.parse(line) as LedgerLineShape;
+      } catch {
+        throw new Error(`redact-e05: line ${i + 1} is not JSON`);
+      }
+      if (row === null || typeof row.id !== "string") continue; // E04 observations have no id
+      if (row.id.startsWith(WITHHELD_EXE_ID_PREFIX)) continue;
+      const sources = Array.isArray(row.sources) ? row.sources : [];
+      if (!isExeOnly(row)) {
+        kept.add(row.id);
+        const rest: Record<string, unknown> = {
+          ...row,
+          sources: sources.filter((s) => !EXE_ENUMERATORS.has(String(s?.enumerator))),
+        };
+        for (const f of REVIEW_FIELDS) delete rest[f];
+        keptTexts.push(JSON.stringify(rest));
+        continue;
+      }
+      const last = row.id.slice(row.id.lastIndexOf("/") + 1).replace(/^cli:|^#/, "");
+      const forms = sources.map((s) => /^(\w+): \w+ \w/.exec(String(s.quote))?.[1]);
+      const found = [...NAME_FIELDS.map((f) => row[f]), last, ...forms].filter(
+        (n): n is string => typeof n === "string" && n !== "" && n !== row.module,
+      );
+      names.set(
+        row.id,
+        [...new Set(found)].sort((a, b) => b.length - a.length),
+      );
+    }
+  }
+  const ids = [...names.keys()];
+  const standIns = new Map(ids.map((id) => [id, withheldField(id)]));
+  const exclusive = new Set([...names.values()].flat().filter((n) => CODE_LIKE.test(n)));
+  // A kept row that points at a withheld id does not attest the name inside that id.
+  const attested = literalPattern([...exclusive, ...ids]);
+  if (attested) {
+    for (const text of keptTexts) for (const m of text.match(attested) ?? []) exclusive.delete(m);
+  }
+  for (const n of exclusive) standIns.set(n, withheldField(n));
+  // "ui:X/shortcut/Save" also opens the kept id "ui:X/shortcut/Save All": match that one whole.
+  const guarded = [...kept].filter((k) => ids.some((id) => k.startsWith(id)));
+  const rows = new Map<string, readonly string[]>(names);
+  for (const [id, own] of names) rows.set(withheldField(id), own);
+  return {
+    rows,
+    standIns,
+    kept,
+    guarded,
+    pattern: literalPattern([...standIns.keys(), ...guarded]),
+  };
+}
+
+/** Every withheld row id in `text`, with its offset. */
+export function findWithheldIds(text: string, w: Withheld): { index: number; text: string }[] {
+  if (!w.pattern) return [];
+  return [...text.matchAll(w.pattern)]
+    .filter((m) => w.rows.has(m[0]))
+    .map((m) => ({ index: m.index, text: m[0] }));
+}
+
+/** A stand-in, or a row citation of a hand-written KB page. */
+const WHOLE = /(withheld \(D4\): \d+ chars, sha256 [0-9a-f]{16}|\[row: [^\]]*\])/;
+
+/** Replaces `names` in `text`, never inside a stand-in, a row citation or a kept row's id. */
+function replaceNames(text: string, names: readonly string[], w: Withheld): string {
+  if (names.length === 0) return text;
+  const pattern = literalPattern([...names, ...w.guarded]);
+  if (!pattern) return text;
+  const own = new Set(names);
+  return text
+    .split(WHOLE)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part.replace(pattern, (m, at: number) => {
+            const id = part.slice(Math.max(part.lastIndexOf("ui:", at), 0), at + m.length);
+            return own.has(m) && !w.kept.has(id) ? withheldField(m) : m;
+          }),
+    )
+    .join("");
+}
+
+/** Replaces `names` in every string of a JSON value; `module` and `parent` (an id) stay. */
+function replaceNamesDeep(value: unknown, names: readonly string[], w: Withheld): unknown {
+  if (typeof value === "string") return replaceNames(value, names, w);
+  if (Array.isArray(value)) return value.map((v) => replaceNamesDeep(v, names, w));
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [
+      k,
+      k === "module" || k === "parent" ? v : replaceNamesDeep(v, names, w),
+    ]),
+  );
+}
+
+/** Withholds ids and names in one line: a JSONL record, or a line of any other text. */
+function withholdLine(line: string, w: Withheld): string {
+  const cited = new Set<string>();
+  const out = w.pattern
+    ? line.replace(w.pattern, (m) => {
+        if (w.rows.has(m)) cited.add(m);
+        return w.standIns.get(m) ?? m;
+      })
+    : line;
+  if (line.startsWith('{"')) {
+    let row: LedgerLineShape;
+    try {
+      row = JSON.parse(out) as LedgerLineShape;
+    } catch {
+      return out;
+    }
+    // Only the withheld row's own record (ledger row, state patch) loses its plain-word names.
+    const own = typeof row.id === "string" ? w.rows.get(row.id) : undefined;
+    if (!own) return out;
+    for (const f of NAME_FIELDS) {
+      const v = row[f];
+      if (typeof v === "string") row[f] = withheldField(v);
+    }
+    return JSON.stringify(replaceNamesDeep(row, own, w));
+  }
+  return replaceNames(
+    out,
+    [...cited].flatMap((id) => w.rows.get(id) ?? []),
+    w,
+  );
+}
+
+/**
+ * Decision D4 default: replaces each withheld row id and exclusive name with
+ * {@link withheldField}, so every reference still names the row's stand-in id in the exported
+ * ledger, and the row's other names on the lines about it. Needs the rows of the whole tree.
+ */
+export const withholdIds: Transform = (text, withheld) => {
+  if (!withheld) throw new Error("withhold-ids: the withheld ledger rows were not collected");
+  let changed = 0;
+  const lines = text.split("\n").map((line) => {
+    const cr = line.endsWith("\r") ? "\r" : "";
+    const body = cr ? line.slice(0, -1) : line;
+    const out = withholdLine(body, withheld);
+    if (out === body) return line;
+    changed++;
+    return out + cr;
+  });
+  return { text: changed ? lines.join("\n") : text, changed };
+};
+
+/**
+ * Decision D2 for the census ledger: rewrites every JSONL row that carries an E05 or E20 source
+ * ({@link EXE_ENUMERATORS}). Each such source keeps its enumerator, build and confidence; its `quote` becomes
  * {@link withheldQuote} and its `exe:0x` ref {@link withheldRef}. The same refs in
  * `tier_evidence` and the `exe:0x` offsets inside `unverified` claims (a `{claim}` object, or a
  * plain string in the E04 observation shards) get the same stand-ins,
- * so a row's evidence still pairs with its sources. Row ids, labels, tiers, paths and all other
- * sources stay as they are, and a line without an E05 source or an `exe:` ref is not touched
- * (byte for byte). Deterministic and idempotent. A line it must inspect that is not JSON throws:
+ * so a row's evidence still pairs with its sources. Tiers, paths and all other sources stay as
+ * they are. The ids and names of rows known only from the executable, and references to them from
+ * any row, are withheld too (D4 default, {@link collectWithheld}). A line with none of these is not
+ * touched (byte for byte). Deterministic and idempotent. A line it must inspect that is not JSON throws:
  * the export fails closed rather than ship it.
  */
-export const redactE05Ledger: Transform = (text) => {
+export const redactE05Ledger: Transform = (text, withheld) => {
   let changed = 0;
+  let own = withheld;
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const cr = line.endsWith("\r") ? "\r" : "";
     const body = cr ? line.slice(0, -1) : line;
-    if (!body.includes('"E05"') && !body.includes('"exe:') && !body.includes("exe:0x")) continue;
+    if (
+      !body.includes('"E05"') &&
+      !body.includes('"E20"') &&
+      !body.includes('"exe:') &&
+      !body.includes("exe:0x")
+    ) {
+      own ??= collectWithheld([text]);
+      const out = withholdLine(body, own);
+      if (out !== body) {
+        lines[i] = out + cr;
+        changed++;
+      }
+      continue;
+    }
     let row: LedgerLineShape;
     try {
       row = JSON.parse(body) as LedgerLineShape;
@@ -247,8 +494,9 @@ export const redactE05Ledger: Transform = (text) => {
       throw new Error(`redact-e05: line ${i + 1} is not JSON`);
     }
     if (row === null || typeof row !== "object") continue;
-    for (const s of Array.isArray(row.sources) ? row.sources : []) {
-      if (s?.enumerator !== "E05") continue;
+    const sources = Array.isArray(row.sources) ? row.sources : [];
+    for (const s of sources) {
+      if (typeof s?.enumerator !== "string" || !EXE_ENUMERATORS.has(s.enumerator)) continue;
       if (typeof s.quote === "string") s.quote = withheldQuote(s.quote);
       if (typeof s.ref === "string") s.ref = withheldRef(s.ref);
     }
@@ -263,7 +511,8 @@ export const redactE05Ledger: Transform = (text) => {
         return u;
       });
     }
-    const out = JSON.stringify(row);
+    own ??= collectWithheld([text]);
+    const out = withholdLine(JSON.stringify(row), own);
     if (out !== body) {
       lines[i] = out + cr;
       changed++;
@@ -272,14 +521,46 @@ export const redactE05Ledger: Transform = (text) => {
   return { text: changed ? lines.join("\n") : text, changed };
 };
 
-/** Every known transform by name. */
-export const TRANSFORMS: Readonly<Record<string, Transform>> = {
-  "redact-e05": redactE05Ledger,
+/** Prefix of a withheld wiki e-mail or Steam id (W18). */
+export const WITHHELD_IDENTITY_PREFIX = "withheld (W18): ";
+
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const STEAM_ID_RE = /\b7656119\d{10}\b/g;
+
+/** The stand-in for a withheld e-mail address or Steam id: a sha256 prefix. */
+export function withheldIdentity(value: string): string {
+  return `${WITHHELD_IDENTITY_PREFIX}${sha256Hex(value).slice(0, 16)}`;
+}
+
+/**
+ * W18: replaces every e-mail address and Steam id in the wiki files (`data/wiki/**`) with
+ * {@link withheldIdentity}. Deterministic and idempotent; other text is kept byte for byte.
+ */
+export const redactWiki: Transform = (text) => {
+  let changed = 0;
+  const next = text
+    .replace(EMAIL_RE, (m) => {
+      changed++;
+      return withheldIdentity(m);
+    })
+    .replace(STEAM_ID_RE, (m) => {
+      changed++;
+      return withheldIdentity(m);
+    });
+  return { text: next, changed };
 };
 
-/** Applied when the allow-list names no transforms (decision D2). */
+/** Every known transform by name. */
+export const TRANSFORMS: Readonly<Record<string, Transform>> = {
+  "redact-e05": redactE05Ledger, // E05 and E20 quotes (the name predates E20)
+  "withhold-ids": withholdIds, // executable-only row ids and names outside the ledger (D4)
+  "redact-wiki": redactWiki, // wiki e-mail addresses and Steam ids (W18)
+};
+
+/** Applied when the allow-list names no transforms (decisions D2 and D4). */
 export const DEFAULT_TRANSFORMS: Readonly<Record<string, string[]>> = {
   "redact-e05": ["data/census/ledger*.jsonl", "data/census/observations/E04/*.jsonl"],
+  "withhold-ids": ["data/census/state.jsonl", "data/census/*.json", "data/kb/census/**", "docs/**"],
 };
 
 /** The transforms that apply to a path, in allow-list order. */
@@ -297,13 +578,14 @@ export function applyTransforms(
   path: string,
   body: Buffer,
   allow: ExportAllow,
+  withheld?: Withheld,
 ): { body: Buffer; records: TransformRecord[] } {
   const names = transformsFor(path, allow);
   if (names.length === 0) return { body, records: [] };
   let text = body.toString("utf-8");
   const records: TransformRecord[] = [];
   for (const name of names) {
-    const r = TRANSFORMS[name](text);
+    const r = TRANSFORMS[name](text, withheld);
     if (r.changed > 0) records.push({ path, transform: name, changed: r.changed });
     text = r.text;
   }
@@ -380,6 +662,24 @@ export function readTree(repo: string, rev: string): TreeEntry[] {
   return entries;
 }
 
+function readBlob(repo: string, oid: string): Buffer {
+  return execFileSync("git", ["cat-file", "blob", oid], {
+    cwd: repo,
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+}
+
+/** {@link collectWithheld} over the exported files that `redact-e05` rewrites (the ledger shards). */
+export function withheldInTree(
+  repo: string,
+  entries: readonly TreeEntry[],
+  allow: ExportAllow,
+): Withheld {
+  const shards = entries.filter((e) => transformsFor(e.path, allow).includes("redact-e05"));
+  return collectWithheld(shards.map((e) => readBlob(repo, e.oid).toString("utf-8")));
+}
+
 /**
  * Runs the allow-list's transforms over the entries they name. A rewritten file is stored as a
  * new blob in `repo`'s object database (`git hash-object -w --no-filters`: exact bytes, no line
@@ -391,16 +691,12 @@ export function transformEntries(
   allow: ExportAllow,
 ): { entries: TreeEntry[]; records: TransformRecord[] } {
   const records: TransformRecord[] = [];
+  const withheld = withheldInTree(repo, entries, allow);
   const out = entries.map((e) => {
     if (e.type !== "blob" || e.mode === "120000" || transformsFor(e.path, allow).length === 0) {
       return e;
     }
-    const body = execFileSync("git", ["cat-file", "blob", e.oid], {
-      cwd: repo,
-      maxBuffer: 256 * 1024 * 1024,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    const r = applyTransforms(e.path, body, allow);
+    const r = applyTransforms(e.path, readBlob(repo, e.oid), allow, withheld);
     if (r.records.length === 0) return e;
     records.push(...r.records);
     const oid = execFileSync("git", ["hash-object", "-w", "--no-filters", "--stdin"], {

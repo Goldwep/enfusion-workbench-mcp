@@ -23,6 +23,6 @@ Ledger rows whose `mcp` links name `mcp:action/project_validate.<action>`. A row
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `faction` | 3 | T2 2, T3 1 | `file:.conf`, `file:.gproj`, `mcp:action/project_validate.faction` |
-| `mod` | 3 | T2 2, T3 1 | `file:.conf`, `file:.gproj`, `mcp:action/project_validate.mod` |
-| `scenario` | 4 | T2 3, T3 1 | `file:.conf`, `file:.ent`, `file:.gproj` |
+| `faction` | 3 | T3 3 | `file:.conf`, `file:.gproj`, `mcp:action/project_validate.faction` |
+| `mod` | 3 | T3 3 | `file:.conf`, `file:.gproj`, `mcp:action/project_validate.mod` |
+| `scenario` | 4 | T2 1, T3 3 | `file:.conf`, `file:.ent`, `file:.gproj` |

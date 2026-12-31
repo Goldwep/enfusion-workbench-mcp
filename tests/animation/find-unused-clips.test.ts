@@ -198,6 +198,89 @@ describe("findUnusedClips", () => {
     expect(r.unused.map((u) => u.relPath)).toEqual(["Anims/onlyA.anm"]);
   });
 
+  it("W5: a same-path clip in another addon is its own entry and does not mask an unused one", () => {
+    const a = join(tmpRoot, "projA");
+    const b = join(tmpRoot, "projB");
+    mkdirSync(join(a, "Anims"), { recursive: true });
+    mkdirSync(join(b, "Anims"), { recursive: true });
+    writeFileSync(join(a, "Anims", "shared.anm"), "AAAA");
+    writeFileSync(join(a, "Anims", "shared.anm.meta"), "MetaFileClass {\n Name \"{AAAAAAAAAAAAAAAA}Anims/shared.anm\"\n}");
+    writeFileSync(join(b, "Anims", "shared.anm"), "B");
+    writeFileSync(join(b, "Anims", "shared.anm.meta"), "MetaFileClass {\n Name \"{BBBBBBBBBBBBBBBB}Anims/shared.anm\"\n}");
+    // Only projB's clip is referenced, by its GUID.
+    writeFileSync(join(b, "ref.agf"), '"{BBBBBBBBBBBBBBBB}Anims/shared.anm"');
+
+    const r = findUnusedClips([
+      { rootPath: a, projectId: "projA" },
+      { rootPath: b, projectId: "projB" },
+    ]);
+    expect(r.totalOnDisk).toBe(2);
+    expect(r.unused.map((u) => u.relPath)).toEqual(["Anims/shared.anm"]);
+    expect(r.unused[0].size).toBe(4); // projA's copy, not projB's
+    // The row and the table say whose copy it is.
+    expect(r.unused[0].addon).toBe("projA");
+    expect(formatUnusedClipsMarkdown({ projectLabel: "P", result: r })).toContain(
+      "| projA | Anims/shared.anm |",
+    );
+    const unnamed = findUnusedClips([{ rootPath: a }, { rootPath: b }]);
+    expect(unnamed.unused[0].addon).toBe("projA"); // the root folder's name
+  });
+
+  describe("clips copied together with their .meta (one GUID on two files)", () => {
+    const G = "CCCCCCCCCCCCCCCC";
+    const clip = (rel: string): void => {
+      writeFileSync(join(tmpRoot, rel), "x");
+      writeFileSync(join(tmpRoot, `${rel}.meta`), `MetaFileClass {\n Name "{${G}}a.anm"\n}`);
+    };
+    beforeEach(() => {
+      clip("a.anm");
+      clip("a_copy.anm");
+    });
+
+    it("counts and lists both when nothing references the GUID, and reports the duplicate", () => {
+      const r = findUnusedClips([{ rootPath: tmpRoot, projectId: "P" }]);
+      expect(r.totalOnDisk).toBe(2);
+      expect(r.unused.map((u) => [u.relPath, u.duplicateGuid])).toEqual([
+        ["a_copy.anm", G],
+        ["a.anm", G],
+      ]);
+      expect(r.duplicateGuids).toHaveLength(1);
+      expect(r.duplicateGuids[0].guid).toBe(G);
+      expect(r.duplicateGuids[0].files.map((f) => f.relPath).sort()).toEqual(["a.anm", "a_copy.anm"]);
+      const md = formatUnusedClipsMarkdown({ projectLabel: "P", result: r });
+      expect(md).toContain("Duplicate GUIDs: 1");
+      expect(md).toContain("| P | a_copy.anm (duplicate GUID) |");
+      expect(JSON.parse(formatUnusedClipsJson({ projectLabel: "P", result: r })).duplicateGuids).toEqual(
+        r.duplicateGuids,
+      );
+    });
+
+    it("lists only the copy when a reference names the original", () => {
+      writeFileSync(join(tmpRoot, "g.agf"), `"{${G}}a.anm"`);
+      const r = findUnusedClips([{ rootPath: tmpRoot, projectId: "P" }]);
+      expect(r.totalOnDisk).toBe(2);
+      expect(r.unused.map((u) => u.relPath)).toEqual(["a_copy.anm"]);
+    });
+
+    it("lists neither when the reference's path fits no file, and still reports the duplicate", () => {
+      writeFileSync(join(tmpRoot, "g.agf"), `"{${G}}old/place.anm"`);
+      const r = findUnusedClips([{ rootPath: tmpRoot, projectId: "P" }]);
+      expect(r.unused).toEqual([]);
+      expect(formatUnusedClipsMarkdown({ projectLabel: "P", result: r })).toContain("Duplicate GUIDs: 1");
+    });
+
+    it("does not take one file seen through two overlapping roots for a duplicate", () => {
+      const sub = join(tmpRoot, "sub");
+      mkdirSync(sub);
+      clip("sub/b.anm");
+      rmSync(join(tmpRoot, "a.anm"));
+      rmSync(join(tmpRoot, "a_copy.anm"));
+      const r = findUnusedClips([{ rootPath: tmpRoot }, { rootPath: sub }]);
+      expect(r.totalOnDisk).toBe(1);
+      expect(r.duplicateGuids).toEqual([]);
+    });
+  });
+
   it("sorts unused output by path", () => {
     mkdirSync(join(tmpRoot, "Anims"), { recursive: true });
     writeFileSync(join(tmpRoot, "Anims", "zzz.anm"), "x");
@@ -243,12 +326,14 @@ describe("formatters", () => {
         referencedCount: 1,
         unused: [
           {
+            addon: "user",
             relPath: "Anims/orphan.anm",
             size: 2048,
             lastModified: "2025-12-01T00:00:00.000Z",
           },
         ],
         filesScanned: 3,
+        duplicateGuids: [],
       },
     });
     expect(md).toContain("## Unused .anm clips in ProjA");
@@ -264,7 +349,7 @@ describe("formatters", () => {
   it("markdown formatter says 'no unused' when empty", () => {
     const md = formatUnusedClipsMarkdown({
       projectLabel: "Clean",
-      result: { totalOnDisk: 5, referencedCount: 5, unused: [], filesScanned: 4 },
+      result: { totalOnDisk: 5, referencedCount: 5, unused: [], filesScanned: 4, duplicateGuids: [] },
     });
     expect(md).toContain("No unused .anm clips found");
     expect(md).not.toContain("| File |");
@@ -278,12 +363,14 @@ describe("formatters", () => {
         referencedCount: 0,
         unused: [
           {
+            addon: "user",
             relPath: "Anims/orphan.anm",
             size: 100,
             lastModified: "2025-12-01T00:00:00.000Z",
           },
         ],
         filesScanned: 0,
+        duplicateGuids: [],
       },
     });
     const parsed = JSON.parse(json);

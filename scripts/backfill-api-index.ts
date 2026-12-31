@@ -9,9 +9,9 @@
  * in `scrape-meta.json` (`sourceBackfill`). Idempotent: a second run changes
  * nothing.
  *
- * The files keep their stored form: `JSON.stringify(_, null, 2)`, no final
- * newline, CRLF line ends when the file has them (a Windows checkout; git
- * stores LF). Sizes are reported as the LF byte count, the size of the blob
+ * The files keep their stored form (`classIndexText` in
+ * `src/scraper/backfill-io.ts`: one class per line, final newline), CRLF line
+ * ends when the file has them (a Windows checkout; git stores LF). Sizes are reported as the LF byte count, the size of the blob
  * GitHub sees.
  *
  * Size cap (plan risk R20): a file whose LF size would pass `--max-lf-bytes`
@@ -33,6 +33,7 @@ import { parseArgs } from "node:util";
 import { writeFileAtomic } from "../src/census/ledger-io.js";
 import type { ApiIndexFile } from "../src/scraper/backfill.js";
 import {
+  API_ENUMS_FILE,
   API_FILE_MAX_LF_BYTES,
   API_INDEX_FILES,
   apiFileText,
@@ -46,7 +47,7 @@ import { artifactsDir } from "./live/paths.js";
 import { isMainModule, PROCESS_IO, type Io } from "./census/cli-common.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-/** GitHub warns at 50 MB; plan risk R20 keeps the Arma file under this. */
+/** GitHub warns at 50 MB; plan risk R20 keeps each class file's LF bytes (stored form, `classIndexText`) under this. */
 export const DEFAULT_MAX_LF_BYTES = API_FILE_MAX_LF_BYTES;
 
 const USAGE =
@@ -169,6 +170,19 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
     outcomes.push(outcome);
   });
 
+  // Top-level enum declarations: the scraper writes them alongside the class files.
+  const enumsPath = join(apiDir, API_ENUMS_FILE);
+  const enumsText = JSON.stringify(summary.enums, null, 2) + "\n";
+  const enumsBefore = existsSync(enumsPath) ? readFileSync(enumsPath, "utf-8") : "";
+  let enumsStatus = "unchanged";
+  if (enumsText !== enumsBefore) {
+    if (values["dry-run"]) enumsStatus = "dry-run";
+    else {
+      writeFileAtomic(enumsPath, enumsText);
+      enumsStatus = "written";
+    }
+  }
+
   // Provenance of the layer in scrape-meta.json, kept in that file's stored form.
   const metaPath = join(apiDir, "scrape-meta.json");
   let metaStatus = "absent";
@@ -196,6 +210,7 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
     build: found.build,
     max_lf_bytes: maxLf,
     files: outcomes,
+    enums: { file: API_ENUMS_FILE, count: summary.enums.length, status: enumsStatus },
     scrape_meta: metaStatus,
     method_count_check: {
       classes_short_before: summary.shortfallBefore.length,
@@ -230,6 +245,9 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
   } else {
     io.out(
       `Source index: build ${found.build}. Method-count check: ${report.method_count_check.classes_short_before} classes short of ${report.method_count_check.methods_short_before} methods before, ${report.method_count_check.classes_short_after} after.`,
+    );
+    io.out(
+      `${API_ENUMS_FILE}: ${enumsStatus}; ${summary.enums.length} top-level enum(s) from the source index`,
     );
     for (const o of outcomes) {
       const reasons = Object.entries(o.methods_added_by_reason)

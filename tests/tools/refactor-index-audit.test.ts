@@ -135,7 +135,7 @@ describe("refactor-index audit: GUIDs from .meta, end to end", () => {
   });
 
   it("03: a .gproj GUID change leaves no row under the old GUID", () => {
-    put("addon.gproj", `GameProject {\n ID "Mod"\n GUID "5A5A000000000002"\n TITLE "Mod"\n}\n`);
+    put("addon.gproj", "GameProject {\n ID \"Mod\"\n GUID \"5A5A000000000002\"\n TITLE \"Mod\"\n}\n");
     reindex();
     expect(index.resolveGuid(G_PROJECT)).toBeNull();
     expect(index.resolveGuid("5A5A000000000002")?.file_path).toBe("addon.gproj");

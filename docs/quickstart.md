@@ -28,7 +28,7 @@ The MCP server creates the project-index DB lazily on first use, but you can als
 npx tsx scripts/smoke.ts
 ```
 
-This crawls your project directory (defaults to `~/Documents/My Games/ArmaReforgerWorkbench/addons`) and writes the project-index to `~/.enfusion-mcp/project-index.db`. Output looks like:
+This crawls your project directory (defaults to `~/Documents/My Games/ArmaReforgerWorkbench/addons`, or the same path under a Documents folder that Windows has redirected) and writes the project-index to `~/.enfusion-mcp/project-index.db`. Output looks like:
 
 ```
 [smoke] project path:  C:\Users\<you>\Documents\My Games\ArmaReforgerWorkbench\addons
@@ -157,7 +157,7 @@ A typical local-server smoke run: `server_validate_config` → `server_launch` (
 | Env var                       | Description                            | Default                                                             |
 | ----------------------------- | -------------------------------------- | ------------------------------------------------------------------- |
 | `ENFUSION_WORKBENCH_PATH`     | Path to Arma Reforger Tools install    | `C:\Program Files (x86)\Steam\steamapps\common\Arma Reforger Tools` |
-| `ENFUSION_PROJECT_PATH`       | Default addons folder                  | `~/Documents/My Games/ArmaReforgerWorkbench/addons`                 |
+| `ENFUSION_PROJECT_PATH`       | Default addons folder                  | `~/Documents/My Games/ArmaReforgerWorkbench/addons` (follows a Documents folder moved to OneDrive or another drive) |
 | `ENFUSION_GAME_PATH`          | Path to the Arma Reforger game install | Auto-derived from sibling of `ENFUSION_WORKBENCH_PATH`              |
 | `ENFUSION_WORKBENCH_HOST`     | NET API host                           | `127.0.0.1`                                                         |
 | `ENFUSION_WORKBENCH_PORT`     | NET API port                           | `5775`                                                              |

@@ -94,10 +94,18 @@ import {
   parseSweepFilter,
   sweepByBuildText,
   sweepFailure,
+  sweepHintRecords,
+  batteryBuild,
   sweepLocator,
   sweepShares,
   sweepSurface,
   sweepVolatile,
+  P02_PASS_SHARE,
+  shownToolPanels,
+  stateDependenceKey,
+  sweepState,
+  sweepStateDependence,
+  sweepToolPanel,
   treeOf,
   type OfflineIo,
   type StepDef,
@@ -1506,6 +1514,90 @@ describe("W8 fix-up 2: DEC-078 in the locator sweep", () => {
     expect(sweepByBuildText(by)).toBe("1.8.0.13 3/6, 1.9.0.37 4/4");
   });
 
+  it("sweepHintRecords: files up to the build, oldest first, a newer or unparsable tag left out", () => {
+    const files: Record<string, Map<string, never>> = {
+      "1.8.0.13": new Map([
+        ["a", fileRec("a", { build: "1.8.0.13" })],
+        ["b", fileRec("b", { build: "1.8.0.13" })],
+      ]),
+      "1.9.0.37": new Map([["a", fileRec("a", {})]]),
+      "1.9.0.50": new Map([["a", fileRec("a", { build: "1.9.0.50" })]]),
+      junk: new Map([["c", fileRec("c", { build: "junk" })]]),
+    };
+    const loaded: string[] = [];
+    const load = (b: string) => (loaded.push(b), files[b]!);
+    const h = sweepHintRecords(Object.keys(files).reverse(), "1.9.0.42", load);
+    expect([...h.keys()].sort()).toEqual(["a", "b"]);
+    expect((h.get("a") as unknown as Raw).build).toBe("1.9.0.37");
+    expect((h.get("b") as unknown as Raw).build).toBe("1.8.0.13");
+    expect(loaded).toEqual(["1.8.0.13", "1.9.0.37"]);
+    expect(sweepHintRecords(Object.keys(files), "unrecorded", load).size).toBe(0);
+  });
+
+  it("w8-30 on a build with no locator file: an older file is a hint, the result is the live build's", async () => {
+    const id = "ui:WorldEditor/status-item/statusBar/Ready";
+    const rows = [
+      row(id, "Ready", { build: "1.8.0.13", automationId: STATUS, controlType: "Text" }),
+    ];
+    const deps = fakeDeps({
+      censusRows: () => new Map(rows.map((r) => [r.id, r as never])),
+      locators: () => {
+        throw new Error("the drive file must not be the sweep's source");
+      },
+      sweepLocators: () => new Map([[id, fileRec(id, { automationId: STATUS, ordinal: 2 })]]),
+      tool: async (n, a) =>
+        n === "wb_gui" && a.action === "tree"
+          ? { ok: true, readback: { file: "gui/tree-pid4242-y.json", relativeTo: "artifacts" } }
+          : { ok: true, readback: {} },
+    });
+    plantedPrep(deps);
+    deps.writeBytes("C:/art/gui/tree-pid4242-y.json", Buffer.from(JSON.stringify({ tree })));
+    await runBattery([step("w8-30-p02-locator-sweep")], deps, opts({ build: "1.9.0.42" }));
+    const text = (deps.files.get(`C:/sit/run-1/${P02_RESULTS_FILE}`) ??
+      deps.files.get(`C:/sit/${P02_RESULTS_FILE}`))!.toString();
+    const line = JSON.parse(text.trim().split(/\r?\n/)[0]!) as Raw;
+    expect(line).toMatchObject({
+      rowId: id,
+      build: "1.9.0.42",
+      locatorBuild: "1.9.0.37",
+      locatorSource: "build-file",
+      resolved: 1,
+    });
+  });
+
+  it("batteryBuild: --build is needed with evidence and must be the census build (A277)", () => {
+    expect(batteryBuild(undefined, "1.9.0.42", true)).toMatchObject({
+      refusal: expect.stringMatching(/needs --build/),
+    });
+    expect(batteryBuild(undefined, "1.9.0.42", false)).toEqual({ build: "1.9.0.42" });
+    expect(batteryBuild(undefined, null, false)).toEqual({ build: "unrecorded" });
+    expect(batteryBuild("1.9.0.42", "1.9.0.42", true)).toEqual({ build: "1.9.0.42" });
+    expect(batteryBuild("1.9.0.37", "1.9.0.42", true)).toMatchObject({
+      refusal: expect.stringMatching(
+        /differs from data\/census\/current-build\.json \(1\.9\.0\.42\)/,
+      ),
+    });
+    expect(batteryBuild("1.9.0.42", null, true)).toEqual({ build: "1.9.0.42" });
+  });
+
+  it("main: --really without --build is refused with usage before the run folder", async () => {
+    const said: string[] = [];
+    const code = await main(
+      [
+        "--really",
+        "--id",
+        "t1",
+        "--sandbox",
+        `C:/x/${SANDBOX_NAME}`,
+        "--sitting-dir",
+        "C:/nope-w8",
+      ],
+      { out: (l) => said.push(l), platform: "win32", leaseHeld: true, deps: {} as W8Deps },
+    );
+    expect(code).toBe(EXIT.usage);
+    expect(said.join("\n")).toMatch(/needs --build/);
+  });
+
   it("w8-30: ordinal and item-path rows resolve, the volatile row is outside the share, the share is reported per build", async () => {
     const rows = [
       row("ui:WorldEditor/status-item/statusBar/Material: none", "Material: none", {
@@ -1597,6 +1689,287 @@ describe("W8 fix-up 2: DEC-078 in the locator sweep", () => {
         resolved: 1,
       },
     );
+  });
+});
+
+describe("W8 cold run 4 (1.9.0.42): state-dependent locators in the P-W8-02 sweep", () => {
+  const MAIN = "Arma4WorkbenchApp.worldEditorMain";
+  const PANELS = `${MAIN}.currentToolDock.currentToolDockContents.currentToolPanel`;
+  const MOVE = `${PANELS}.EntityMoveToolPanel.pointToPointSnapping.DragElementCombo`;
+  const BRUSH = `${PANELS}.ScriptToolPanel.scriptToolProps.DensityFallOffCurve`;
+  const SEL = `${MAIN}.statusBar.selectionInfo`;
+  type Node = { controlType: string; name: string; automationId: string; children: Node[] };
+  const n = (automationId: string, controlType = "Button", children: Node[] = []): Node => ({
+    controlType,
+    name: "",
+    automationId,
+    children,
+  });
+  /** The World Editor with the Move tool current (the sweep's default), plus `extra` nodes. */
+  const treeWith = (panel: string, panelKids: Node[], extra: Node[] = []): Node =>
+    n(MAIN, "Window", [
+      { ...n("Maximize-Restore"), name: "Maximize" },
+      n(`${PANELS}`, "Group", [n(`${PANELS}.${panel}`, "Group", panelKids)]),
+      n(`${MAIN}.statusBar`, "StatusBar", extra),
+    ]);
+  const src = (observed_state: Record<string, string> | null, build = "1.9.0.42") => ({
+    build,
+    enumerator: "L04",
+    observed_state,
+  });
+  const row = (id: string, automationId: string, sources?: unknown[], controlType = "Button") => ({
+    id,
+    module: "WorldEditor",
+    kind: "control",
+    label: null,
+    risk: "safe",
+    locator: { build: "1.9.0.42", automationId, controlType } as never,
+    ...(sources ? { sources: sources as never } : {}),
+  });
+  const TREE_FILE = "gui/tree-pid4242-c4.json";
+
+  async function sweep(rows: ReturnType<typeof row>[], tree: Node) {
+    const deps = fakeDeps({
+      censusRows: () => new Map(rows.map((r) => [r.id, r as never])),
+      tool: async (t, a) =>
+        t === "wb_gui" && a.action === "tree"
+          ? { ok: true, readback: { file: TREE_FILE, relativeTo: "artifacts" } }
+          : { ok: true, readback: {} },
+    });
+    plantedPrep(deps);
+    deps.writeBytes(`C:/art/${TREE_FILE}`, Buffer.from(JSON.stringify({ tree })));
+    const r = await runBattery(
+      [step("w8-30-p02-locator-sweep")],
+      deps,
+      opts({ build: "1.9.0.42" }),
+    );
+    const p = r.records[0]!.probes.find((x) => x.id === "P-W8-02")!;
+    const text = (deps.files.get(`C:/sit/run-1/${P02_RESULTS_FILE}`) ??
+      deps.files.get(`C:/sit/${P02_RESULTS_FILE}`))!.toString();
+    const lines = new Map(
+      text
+        .trim()
+        .split(/\r?\n/)
+        .map((l) => JSON.parse(l) as Raw)
+        .map((l) => [l.rowId as string, l]),
+    );
+    return { p, o: p.observed as Raw, lines };
+  }
+
+  it("the classifier: a hidden tool panel or an unmet observed state, nothing else", () => {
+    expect(sweepToolPanel(MOVE)).toBe("EntityMoveToolPanel");
+    expect(sweepToolPanel(`${MAIN}.statusBar`)).toBeNull();
+    const shown = shownToolPanels(treeWith("EntityMoveToolPanel", [n(MOVE)]) as never);
+    expect([...shown]).toEqual(["EntityMoveToolPanel"]);
+    const none = sweepState("WorldEditor", false);
+    expect(none).toEqual({ mode: "edit", selection: "none" });
+    const at = (automationId: string) => ({ build: "1.9.0.42", spec: { automationId } });
+    expect(sweepStateDependence({}, at(BRUSH), shown, none)).toEqual({
+      by: "tool-panel",
+      panel: "ScriptToolPanel",
+    });
+    expect(sweepStateDependence({}, at(MOVE), shown, none)).toBeNull();
+    // Observed state: every source at the locator's build in a state the sweep is not in.
+    const entity = { sources: [src({ mode: "edit", selection: "entity" })] };
+    expect(sweepStateDependence(entity, at(SEL), shown, none)).toEqual({
+      by: "observed-state",
+      states: [{ mode: "edit", selection: "entity" }],
+    });
+    expect(
+      sweepStateDependence(entity, at(SEL), shown, sweepState("WorldEditor", true)),
+    ).toBeNull();
+    // A source seen in the default state, an absent state, another build's, or an axis the sweep
+    // does not know: not state-dependent.
+    const mixed = { sources: [src({ selection: "entity" }), src({})] };
+    expect(sweepStateDependence(mixed, at(SEL), shown, none)).toBeNull();
+    expect(sweepStateDependence({ sources: [src(null)] }, at(SEL), shown, none)).toBeNull();
+    const old = { sources: [src({ selection: "entity" }, "1.9.0.37")] };
+    expect(sweepStateDependence(old, at(SEL), shown, none)).toBeNull();
+    const terrain = { sources: [src({ world_type: "with-terrain" })] };
+    expect(sweepStateDependence(terrain, at(SEL), shown, none)).toBeNull();
+    // No panel shown (the dock missing or cut off): nothing is excused, not even the default tool's.
+    expect(sweepStateDependence({}, at(MOVE), new Set(), none)).toBeNull();
+    expect(sweepStateDependence({}, at(BRUSH), new Set(), none)).toBeNull();
+    // A row the default-state walk saw (L01, no state) stays counted when its panel is not shown:
+    // the default panel renamed by a build.
+    const l01 = { sources: [{ build: "1.9.0.42", enumerator: "L01", observed_state: {} }] };
+    const renamed = new Set(["EntityMoveToolPanelV2"]);
+    expect(sweepStateDependence(l01, at(MOVE), renamed, none)).toBeNull();
+    expect(sweepStateDependence({}, at(MOVE), renamed, none)).toEqual({
+      by: "tool-panel",
+      panel: "EntityMoveToolPanel",
+    });
+    // L01 seen in another state (TerrainEditPanel, world_type) is not the default walk.
+    const l01t = {
+      sources: [{ build: "1.9.0.42", enumerator: "L01", observed_state: { world_type: "with-terrain" } }],
+    };
+    expect(sweepStateDependence(l01t, at(BRUSH), shown, none)).toEqual({
+      by: "tool-panel",
+      panel: "ScriptToolPanel",
+    });
+    // The selection not reached (no fixture, or its select failed): the axis is not claimed, so a
+    // row seen only with a selection is not excused.
+    expect(sweepState("WorldEditor", false, false)).toEqual({ mode: "edit" });
+    expect(
+      sweepStateDependence(entity, at(SEL), shown, sweepState("WorldEditor", false, false)),
+    ).toBeNull();
+    // The title-bar rows are window state (sweepVolatile), never classified as state-dependent.
+    expect(sweepStateDependence({}, at("Maximize-Restore"), shown, none)).toBeNull();
+    expect(stateDependenceKey({ by: "tool-panel", panel: "TerrainEditPanel" })).toBe(
+      "TerrainEditPanel",
+    );
+    expect(
+      stateDependenceKey({ by: "observed-state", states: [{ selection: "entity", mode: "edit" }] }),
+    ).toBe("state mode=edit,selection=entity");
+  });
+
+  it("a tool-panel locator unresolved in the default state is left out of the share and reported", async () => {
+    const rows = [
+      row("ui:WorldEditor/control/#DragElementCombo", MOVE, [src({})], "ComboBox"),
+      row("ui:WorldEditor/option/Object Brush/Density Fall Off Curve", BRUSH, [src({})]),
+      row("ui:WorldEditor/control/#Maximize-Restore", "Maximize-Restore"),
+      // Seen only with an entity selected; no fixture here, so the selection is not reached and
+      // the row is judged like any other (present: resolved).
+      row("ui:WorldEditor/control/#selectionInfo", SEL, [src({ selection: "entity" })], "Text"),
+    ];
+    const tree = treeWith("EntityMoveToolPanel", [n(MOVE, "ComboBox")], [n(SEL, "Text")]);
+    const { p, o, lines } = await sweep(rows, tree);
+    expect(o.carried, JSON.stringify(o)).toBe(2);
+    expect(o.carriedOk).toBe(2);
+    expect(o.stateDependent).toEqual({
+      unresolved: 1,
+      resolved: 0,
+      byPanel: { ScriptToolPanel: 1 },
+    });
+    expect(o.volatile).toEqual(["ui:WorldEditor/control/#Maximize-Restore"]);
+    expect(o.failures).toEqual({});
+    expect(p.result).toBe("SETTLED");
+    expect(JSON.stringify(p)).toContain("1 state-dependent left out (ScriptToolPanel 1)");
+    expect(lines.get("ui:WorldEditor/option/Object Brush/Density Fall Off Curve")).toMatchObject({
+      resolved: 0,
+      stateDependent: { by: "tool-panel", panel: "ScriptToolPanel", excluded: true },
+    });
+    expect(lines.get("ui:WorldEditor/control/#selectionInfo")).toMatchObject({ resolved: 1 });
+    expect(lines.get("ui:WorldEditor/control/#selectionInfo")!.stateDependent).toBeUndefined();
+    expect(lines.get("ui:WorldEditor/control/#DragElementCombo")!.stateDependent).toBeUndefined();
+    expect(lines.get("ui:WorldEditor/control/#Maximize-Restore")!.stateDependent).toBeUndefined();
+  });
+
+  it("the same tool-panel locator, resolved with its tool current, counts as resolved", async () => {
+    const rows = [row("ui:WorldEditor/option/Object Brush/Density Fall Off Curve", BRUSH)];
+    const { p, o, lines } = await sweep(rows, treeWith("ScriptToolPanel", [n(BRUSH)]));
+    expect(o.carried, JSON.stringify(o)).toBe(1);
+    expect(o.carriedOk).toBe(1);
+    expect(o.stateDependent).toEqual({ unresolved: 0, resolved: 0, byPanel: {} });
+    expect(p.result).toBe("SETTLED");
+    expect(lines.get("ui:WorldEditor/option/Object Brush/Density Fall Off Curve")).toMatchObject({
+      resolved: 1,
+    });
+  });
+
+  it("an unresolved locator that is not state-dependent still counts against the share", async () => {
+    const rows = [
+      row("ui:WorldEditor/control/#DragElementCombo", MOVE, [src({})], "ComboBox"),
+      row("ui:WorldEditor/control/#gone", `${MAIN}.statusBar.gone`),
+      row("ui:WorldEditor/control/#goneToo", `${MAIN}.statusBar.goneToo`, [
+        src({ selection: "entity" }),
+        src({}),
+      ]),
+      row("ui:WorldEditor/control/#goneMove", `${PANELS}.EntityMoveToolPanel.gone`),
+    ];
+    const { p, o, lines } = await sweep(
+      rows,
+      treeWith("EntityMoveToolPanel", [n(MOVE, "ComboBox")]),
+    );
+    expect(o.carried, JSON.stringify(o)).toBe(4);
+    expect(o.carriedOk).toBe(1);
+    expect(o.failures).toEqual({ "1.9.0.42 none": 3 });
+    expect(o.stateDependent).toEqual({ unresolved: 0, resolved: 0, byPanel: {} });
+    expect(p.result).toBe("KILLED");
+    expect(lines.get("ui:WorldEditor/control/#gone")!.stateDependent).toBeUndefined();
+  });
+
+  it("resolved with the wrong name, a selection row with no selection, or no panel shown: counted", async () => {
+    const wrong = { ...n(BRUSH, "Text"), name: "Other" };
+    const rows = [
+      row("ui:WorldEditor/option/Object Brush/Density Fall Off Curve", BRUSH, [src({})]),
+      row("ui:WorldEditor/control/#selGone", `${MAIN}.statusBar.selGone`, [
+        src({ mode: "edit", selection: "entity" }),
+      ]),
+      // Seen only in play mode, yet present in the edit-mode tree with the wrong type: the state
+      // assumption was wrong, so the mismatch is a real failure, not an exclusion.
+      row("ui:WorldEditor/control/#playOnly", `${MAIN}.statusBar.playOnly`, [src({ mode: "play" })]),
+    ];
+    const a = await sweep(
+      rows,
+      treeWith("ScriptToolPanel", [wrong], [n(`${MAIN}.statusBar.playOnly`, "Text")]),
+    );
+    expect(a.o.carried, JSON.stringify(a.o)).toBe(3);
+    expect(a.o.carriedOk).toBe(0);
+    expect(a.o.stateDependent).toEqual({ unresolved: 0, resolved: 1, byPanel: {} });
+    expect(a.lines.get("ui:WorldEditor/control/#playOnly")).toMatchObject({
+      resolved: 1,
+      stateDependent: { by: "observed-state", excluded: false },
+    });
+    expect(a.p.result).toBe("KILLED");
+    // No tool panel in the tree at all: the Move and Object Brush rows both count, unresolved.
+    const bare = n(MAIN, "Window", [n(`${MAIN}.statusBar`, "StatusBar")]);
+    const b = await sweep(
+      [row("ui:WorldEditor/control/#DragElementCombo", MOVE, [src({})], "ComboBox"), rows[0]!],
+      bare,
+    );
+    expect(b.o.carried, JSON.stringify(b.o)).toBe(2);
+    expect(b.o.carriedOk).toBe(0);
+    expect(b.o.stateDependent).toEqual({ unresolved: 0, resolved: 0, byPanel: {} });
+    expect(b.p.result).toBe("KILLED");
+  });
+
+  it("a replay of cold run 4's shape: 336/361 settles, the 25 real failures stay counted", async () => {
+    // Cold run 4 counted 336/518 on 1.9.0.42 (64.9 percent): 157 of its 182 failures were
+    // tool-panel rows of tools not current in the sweep's state.
+    const panels: Record<string, number> = {
+      ScriptToolPanel: 70,
+      TerrainEditPanel: 30,
+      VectorEntityToolPanel: 25,
+      EntityGroundManipToolPanel: 21,
+      EntityRotateToolPanel: 11,
+    };
+    const rows: ReturnType<typeof row>[] = [];
+    const okNodes: Node[] = [];
+    for (let i = 0; i < 335; i++) {
+      const id = `${MAIN}.statusBar.ok${i}`;
+      rows.push(row(`ui:WorldEditor/control/#ok${i}`, id, [src({})]));
+      okNodes.push(n(id));
+    }
+    rows.push(row("ui:WorldEditor/control/#DragElementCombo", MOVE, [src({})], "ComboBox"));
+    for (let i = 0; i < 25; i++)
+      rows.push(row(`ui:WorldEditor/control/#bad${i}`, `${MAIN}.statusBar.bad${i}`, [src({})]));
+    for (const [panel, count] of Object.entries(panels))
+      for (let i = 0; i < count; i++)
+        rows.push(
+          row(`ui:WorldEditor/control/${panel}/#c${i}`, `${PANELS}.${panel}.c${i}`, [
+            src({}),
+            { build: "1.9.0.42", enumerator: "E07", observed_state: null },
+          ]),
+        );
+    rows.push(row("ui:WorldEditor/control/#Maximize-Restore", "Maximize-Restore"));
+    rows.push(row("ui:WorldEditor/control/#Minimize-Restore", "Minimize-Restore"));
+    expect(rows.length - 2).toBe(518);
+    const { p, o } = await sweep(
+      rows,
+      treeWith("EntityMoveToolPanel", [n(MOVE, "ComboBox")], okNodes),
+    );
+    expect(o.carried, JSON.stringify(o.stateDependent)).toBe(361);
+    expect(o.carriedOk).toBe(336);
+    expect(o.share as number).toBeGreaterThanOrEqual(P02_PASS_SHARE);
+    expect(o.failures).toEqual({ "1.9.0.42 none": 25 });
+    expect(o.stateDependent).toEqual({ unresolved: 157, resolved: 0, byPanel: panels });
+    expect(o.volatile).toEqual([
+      "ui:WorldEditor/control/#Maximize-Restore",
+      "ui:WorldEditor/control/#Minimize-Restore",
+    ]);
+    expect(p.result).toBe("SETTLED");
+    expect(JSON.stringify(p)).toContain("336/361 main-window locators resolve (93.1 percent");
   });
 });
 

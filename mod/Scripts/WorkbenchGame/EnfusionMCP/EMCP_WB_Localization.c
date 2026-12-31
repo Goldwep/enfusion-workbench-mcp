@@ -41,7 +41,8 @@
  * writes the Workbench user name into Author and LastChanged of an edited item: insert, set and save
  * say so in warnings (DEC-063 OD-5); nothing here reads or blanks the name.
  * Documents: no call answers whether the open table has unsaved edits, and replacing a document with
- * unsaved edits opens an engine prompt (W1 lesson). The handler remembers the table it opened
+ * unsaved edits opens an engine prompt (W1 lesson). The handler remembers the table it opened, or
+ * EMCP_WB_OpenResource.OpenIn opened over no unsaved edits (wb_module setResource, wb_resources open),
  * (path, and the fingerprints "count|first Id|last Id" it had at open and after each own edit, so an
  * Edit > Undo or Redo of an own edit keeps it known) and its own edits
  * since that open or the last save: open refuses MODAL_HAZARD over its own unsaved edits and over a
@@ -53,7 +54,7 @@
  * STALE_CURSOR; limit default 50, max 200. Keys: contracts/EMCP_WB_Localization.json.
  */
 
-class EMCP_WB_LocalizationRequest : JsonApiStruct
+class EMCP_WB_LocalizationRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! open: a clean relative .st path, plain or "{GUID}path"
@@ -103,7 +104,7 @@ class EMCP_WB_LocalizationRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_LocalizationResponse : JsonApiStruct
+class EMCP_WB_LocalizationResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -960,7 +961,7 @@ class EMCP_WB_Localization : NetApiHandler
 	static const string GETMODULE_OPENS = "Workbench.GetModule opens a closed Localization Editor";
 	static const string SAME_IDS_LIMIT = "the open table is known by its Ids (count, order and a digest of all of them), not by its file: a copy with the very same Ids opened by hand in the Localization Editor would pass for it";
 
-	//! The project-relative path the last open opened ("" none), the fingerprints that table had at
+	//! The project-relative path the last open opened ("" none; RecordOpened), the fingerprints that table had at
 	//! that open and after each of this handler's own edits since (oldest first, at most
 	//! FINGERPRINTS_MAX), and this handler's edits since that open or the last save. A script reload
 	//! clears them, which makes the open table one opened by hand.
@@ -1133,10 +1134,91 @@ class EMCP_WB_Localization : NetApiHandler
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Forgets the table open opened: another route (wb_module setResource, the 1.x openResource,
-	//! EMCP_WB_OpenResource.OpenIn) is about to hand the Localization Editor a .st, so whatever is
-	//! open next is not known to this handler: open refuses MODAL_HAZARD and save NO_DOCUMENT until
-	//! wb_localization open opens a table again (review round 1, W3-LOC-2).
+	//! True when `path` is the table this handler knows as open (no replacement happens when it is
+	//! opened again).
+	static bool IsKnownPath(string path)
+	{
+		if (s_sTablePath == "")
+			return false;
+		return EMCP_WB_Guard.Fold(s_sTablePath) == EMCP_WB_Guard.Fold(path);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! True when `clean` is the table open now: the known path, and the items still match it. Opening
+	//! it again would send SetOpenedResource over its unsaved edits.
+	static bool IsOpenTable(string clean)
+	{
+		LocalizationEditor locEditor = Workbench.GetModule(LocalizationEditor);
+		if (!locEditor)
+			return false;
+		BaseContainer current = locEditor.GetTable();
+		if (!current)
+			return false;
+		string known = KnownPath(current.GetObjectArray(EMCP_WB_LocalizationUtil.VAR_ITEMS));
+		return known != "" && EMCP_WB_Guard.Fold(known) == EMCP_WB_Guard.Fold(clean);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! True when the open Localization Editor document may be replaced by opening `clean` (the same
+	//! rules OpenTable applies before opening): false with a refusal text and next step when a table
+	//! is open that was not opened through open (or changed by hand), or has handler edits not saved.
+	//! Replacing a table over unsaved edits opens the engine's save prompt, which blocks the NET
+	//! queue (A022). Opening the already-known table is allowed.
+	static bool CanReplaceDocument(string clean, out string why, out string nextStep)
+	{
+		why = "";
+		nextStep = "";
+		LocalizationEditor locEditor = Workbench.GetModule(LocalizationEditor);
+		if (!locEditor)
+			return true;
+		BaseContainer current = locEditor.GetTable();
+		if (!current)
+			return true;
+		BaseContainerList currentItems = current.GetObjectArray(EMCP_WB_LocalizationUtil.VAR_ITEMS);
+		string known = KnownPath(currentItems);
+		if (known != "" && EMCP_WB_Guard.Fold(known) == EMCP_WB_Guard.Fold(clean))
+			return true;
+		if (known == "")
+		{
+			why = "a table is open that was not opened through open or wb_module setResource, or its items changed by hand; no call tells whether it has unsaved edits, and replacing it over unsaved edits opens an engine prompt";
+			nextStep = "save or close that table in the Localization Editor, then open again";
+			return false;
+		}
+		if (s_iUnsaved > 0)
+		{
+			why = s_iUnsaved.ToString() + " handler edit(s) on " + known + " are not saved; replacing it would open the engine's save prompt";
+			nextStep = "wb_localization save with confirm true, or undo the edits, then open again";
+			return false;
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Remembers the table a successful SetOpenedResource of `clean` just opened: the path, a fresh
+	//! fingerprint history holding the one it has now, no unsaved edits. Shared by OpenTable and
+	//! EMCP_WB_OpenResource.OpenIn; call it only when the document replaced was one
+	//! CanReplaceDocument allows and not `clean` itself, else unsaved edits would read as saved.
+	//! Answers the table, or null, with nothing remembered, when GetTable answers none.
+	static BaseContainer RecordOpened(string clean)
+	{
+		Forget();
+		LocalizationEditor locEditor = Workbench.GetModule(LocalizationEditor);
+		if (!locEditor)
+			return null;
+		BaseContainer table = locEditor.GetTable();
+		if (!table)
+			return null;
+		s_sTablePath = clean;
+		s_aFingerprints = new array<string>();
+		NoteFingerprint(EMCP_WB_LocalizationUtil.Fingerprint(table.GetObjectArray(EMCP_WB_LocalizationUtil.VAR_ITEMS)));
+		s_iUnsaved = 0;
+		return table;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Forgets the remembered table: EMCP_WB_OpenResource.OpenIn opened another .st, or no table reads
+	//! back after an open. Until RecordOpened remembers one, the open table is not known to this
+	//! handler: open refuses MODAL_HAZARD and save NO_DOCUMENT (review round 1, W3-LOC-2).
 	static void Forget()
 	{
 		s_sTablePath = "";
@@ -1174,9 +1256,11 @@ class EMCP_WB_Localization : NetApiHandler
 		LocalizationEditor locEditor = Editor(resp);
 		if (!locEditor)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.TableStatus#12eb68e3|else");
 		string probe = "GetNumContainers " + locEditor.GetNumContainers().ToString();
 		if (locEditor.GetNumContainers() > 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.TableStatus#83dd2128|then");
 			BaseContainer first = locEditor.GetContainer(0);
 			if (first)
 				probe = probe + ", container 0 " + first.GetClassName() + " '" + EMCP_WB_Guard.ScrubHome(first.GetName()) + "'";
@@ -1350,6 +1434,7 @@ class EMCP_WB_Localization : NetApiHandler
 		EMCP_WB_LocalizationDoc doc = new EMCP_WB_LocalizationDoc();
 		if (!FindDoc(doc, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.ReadSelection#f7a1648e|else");
 		array<int> selectedRows = {};
 		doc.m_Editor.GetSelectedRows(selectedRows);
 		array<int> filteredRows = {};
@@ -1385,29 +1470,36 @@ class EMCP_WB_Localization : NetApiHandler
 		string why = "";
 		if (!EMCP_WB_Guard.CleanRelative(EMCP_WB_LocalizationUtil.StripGuid(req.path), clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#e5560bfd|then");
 			Refuse(resp, INVALID_ARGUMENT, why, "give a project-relative .st path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#e5560bfd|else");
 		string lower = clean;
 		lower.ToLower();
 		if (!lower.EndsWith(".st"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#27b8c1ac|then");
 			Refuse(resp, INVALID_ARGUMENT, "open takes a string table (.st): " + clean, "give a .st path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#27b8c1ac|else");
 		// The engine is only sent a file that resolves in a loaded addon (Workbench.GetAbsolutePath with
 		// mustExist; no file method): what SetOpenedResource does with a missing one is not proven (review L3).
 		string resolved = "";
 		if (!Workbench.GetAbsolutePath(clean, resolved, true))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#0490fa09|then");
 			Refuse(resp, "PATH_NOT_FOUND", "no loaded addon holds " + clean + "; nothing was opened", "check the path (asset_search)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#0490fa09|else");
 		// A {GUID} must name this path, case aside, as EMCP_WB_Audio.ResourceOf checks it: the path is
 		// what open records and save checks, so a GUID of another table is never sent with it (review
 		// round 1, W3-LOC-1). An unknown GUID is left to the engine as before.
 		if (guid != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#3bcb621d|then");
 			ResourceName byGuid = Workbench.GetResourceName(guid);
 			string byGuidText = byGuid;
 			if (byGuidText != "" && byGuidText != guid)
@@ -1420,13 +1512,19 @@ class EMCP_WB_Localization : NetApiHandler
 				}
 			}
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#3bcb621d|else");
+		}
 
 		LocalizationEditor locEditor = Editor(resp);
 		if (!locEditor)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#12eb68e3|else");
 		BaseContainer current = locEditor.GetTable();
 		if (current)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#22b8cf3c|then");
 			BaseContainerList currentItems = current.GetObjectArray(EMCP_WB_LocalizationUtil.VAR_ITEMS);
 			string known = KnownPath(currentItems);
 			if (known != "" && EMCP_WB_Guard.Fold(known) == EMCP_WB_Guard.Fold(clean))
@@ -1441,7 +1539,7 @@ class EMCP_WB_Localization : NetApiHandler
 			}
 			if (known == "")
 			{
-				Refuse(resp, MODAL_HAZARD, "a table is open that was not opened through open, or its items changed by hand; no call tells whether it has unsaved edits, and replacing it over unsaved edits opens an engine prompt", "save or close that table in the Localization Editor, then open again");
+				Refuse(resp, MODAL_HAZARD, "a table is open that was not opened through open or wb_module setResource, or its items changed by hand; no call tells whether it has unsaved edits, and replacing it over unsaved edits opens an engine prompt", "save or close that table in the Localization Editor, then open again");
 				return;
 			}
 			if (s_iUnsaved > 0)
@@ -1449,6 +1547,10 @@ class EMCP_WB_Localization : NetApiHandler
 				Refuse(resp, MODAL_HAZARD, s_iUnsaved.ToString() + " handler edit(s) on " + known + " are not saved; replacing it would open the engine's save prompt", "wb_localization save with confirm true, or undo the edits, then open again");
 				return;
 			}
+		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.OpenTable#22b8cf3c|else");
 		}
 
 		bool opened = Workbench.OpenModule(LocalizationEditor);
@@ -1459,17 +1561,13 @@ class EMCP_WB_Localization : NetApiHandler
 			Answer(resp, "error", ENGINE_FALSE, "SetOpenedResource returned false for " + guid + clean + " (OpenModule " + EMCP_WB_LocalizationUtil.BoolText(opened) + "; the path forms are probe P-W3-08)", "check the path (asset_search) or give the {GUID} form");
 			return;
 		}
-		BaseContainer table = locEditor.GetTable();
+		BaseContainer table = RecordOpened(clean);
 		if (!table)
 		{
 			Answer(resp, "error", NO_DOCUMENT, "SetOpenedResource answered true but GetTable answers no table", "wb_localization status");
 			return;
 		}
 		BaseContainerList items = table.GetObjectArray(EMCP_WB_LocalizationUtil.VAR_ITEMS);
-		s_sTablePath = clean;
-		s_aFingerprints = new array<string>();
-		NoteFingerprint(EMCP_WB_LocalizationUtil.Fingerprint(items));
-		s_iUnsaved = 0;
 		resp.table = clean;
 		resp.inProject = InProject(clean);
 		if (items)
@@ -1735,12 +1833,15 @@ class EMCP_WB_Localization : NetApiHandler
 	{
 		if (req.column == "" || req.filter == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.FilterRows#95e1f8fa|then");
 			Refuse(resp, INVALID_ARGUMENT, "give column and filter", COLUMNS_NEXT);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.FilterRows#95e1f8fa|else");
 		EMCP_WB_LocalizationDoc doc = new EMCP_WB_LocalizationDoc();
 		if (!FindDoc(doc, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.FilterRows#f7a1648e|else");
 		int count = doc.m_Items.Count();
 		string needle = req.filter;
 		needle.ToLower();
@@ -1762,14 +1863,18 @@ class EMCP_WB_Localization : NetApiHandler
 		}
 		if (!fieldSeen)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.FilterRows#e5dc682b|then");
 			Refuse(resp, INVALID_ARGUMENT, "no item has a field " + req.column, COLUMNS_NEXT);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.FilterRows#e5dc682b|else");
 		if (rowsIdx.IsEmpty())
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.FilterRows#0e8fa240|then");
 			Refuse(resp, ITEM_NOT_FOUND, "no item's " + req.column + " contains '" + req.filter + "'; no filter was added", "another text");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.FilterRows#0e8fa240|else");
 
 		doc.m_Editor.AddUserFilter(rowsIdx, "EMCP " + req.column + " ~ " + req.filter);
 		doc.m_Editor.RefreshUI();
@@ -1792,26 +1897,34 @@ class EMCP_WB_Localization : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "save needs the handlers installed in the open project; nothing was saved", "install the handlers in the project you have open");
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.SaveTable#77eb97e2|then");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "save needs the handlers installed in the open project: " + projectWhy + "; nothing was saved", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.SaveTable#77eb97e2|else");
 		EMCP_WB_LocalizationDoc doc = new EMCP_WB_LocalizationDoc();
 		if (!FindDoc(doc, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.SaveTable#f7a1648e|else");
 		string known = KnownPath(doc.m_Items);
 		if (known == "")
 		{
-			Refuse(resp, NO_DOCUMENT, "the open table was not opened through wb_localization open, or its items changed by hand, so its file is not known (probe P-W3-17); nothing was saved", "save it in the Localization Editor by hand, or open the .st through wb_localization open first");
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.SaveTable#225218fd|then");
+			Refuse(resp, NO_DOCUMENT, "the open table was not opened through wb_localization open or wb_module setResource, or its items changed by hand, so its file is not known (probe P-W3-17); nothing was saved", "save it in the Localization Editor by hand, or open the .st through wb_localization open first");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.SaveTable#225218fd|else");
 		resp.table = known;
 		string absolute = "";
 		string why = "";
 		if (!EMCP_WB_Guard.TargetExistsInProject(known, absolute, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Localization.SaveTable#559d78fe|then");
 			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why + "; nothing was saved", "copy the table into the project and open the copy");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Localization.SaveTable#559d78fe|else");
 		resp.warnings.Insert(OD5_SAVE);
 		resp.warnings.Insert(SAVE_PLUGINS);
 		resp.warnings.Insert(SAME_IDS_LIMIT);

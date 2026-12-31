@@ -14,7 +14,8 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { WorkbenchError, type WorkbenchClient } from "../workbench/client.js";
+import type { WorkbenchClient } from "../workbench/client.js";
+import { codeOfClientError } from "./wb-module.js";
 import {
   AUTH_GATED,
   AUTH_GATED_NEXT,
@@ -149,23 +150,8 @@ async function callAction(
   try {
     resp = await callVerifiedRead(deps.client, handler, parsed.data);
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    if (e instanceof WorkbenchError) {
-      if (e.code === "MODAL_OPEN" || e.code === "LOST" || e.code === "WEDGED") {
-        return fail("call", target, e.code, message);
-      }
-      if (e.code === "API_ERROR") return fail("call", target, "HANDLER_ERROR", message);
-    }
-    if (e instanceof WorkbenchError && (e.code === "TIMEOUT" || e.code === "PROTOCOL_ERROR")) {
-      return fail(
-        "call",
-        target,
-        "UNREACHABLE",
-        message,
-        "No answer or an early reset: a modal (authorization prompt) or a cold load may hold the queue; check the Workbench window before retrying.",
-      );
-    }
-    return fail("call", target, "UNREACHABLE", message);
+    const c = codeOfClientError(e);
+    return fail("call", target, c.code, c.message, c.next);
   }
   const warnings = LIVE_NOTES[handler] ? [LIVE_NOTES[handler]] : [];
   if (MODAL_HAZARD.has(handler)) warnings.push(MODAL_HAZARD_WARNING);

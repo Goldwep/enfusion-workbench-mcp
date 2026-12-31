@@ -1,6 +1,6 @@
 {
-  "scrapedAt": "2026-09-03T15:56:48.756Z",
-  "workbenchPath": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Arma Reforger Tools",
+  "scrapedAt": "2026-12-01T09:36:36.829Z",
+  "workbenchPath": "C:/Program Files (x86)/Steam/steamapps/common/Arma Reforger Tools",
   "sources": {
     "enfusion": {
       "present": true,
@@ -13,10 +13,10 @@
       "mtime": "2026-08-13T12:12:40.019Z"
     }
   },
-  "buildBranch": "stable_1_88_80",
+  "buildBranch": "stable_1_89_80",
   "sourceBackfill": {
-    "build": "1.8.0.13",
-    "inputsSha256": "07a4b21cfe67f641008d968d976013b3c4d8ca3dd0e442f1b5e25d89b2bd8045",
+    "build": "1.9.0.42",
+    "inputsSha256": "ce8e0a6b3f6782cdf0b5992d3126883cf7fa46442e9116fcf3c72e40ec721c18",
     "files": [
       "enfusion-classes.json",
       "arma-classes.json"

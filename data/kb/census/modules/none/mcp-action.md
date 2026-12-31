@@ -1,30 +1,30 @@
 # Census: no module, kind mcp-action
 
-370 rows (0 aggregate excluded).
+371 rows (0 aggregate excluded).
 
 ## What it is
 
-Module none: mcp 370. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module none: mcp 371. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 ## By dimension and tier
 
 | dim | T0 | T1 | T2 | T3 | T4 | T5 | total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| mcp | 5 | 0 | 75 | 149 | 5 | 136 | 370 |
+| mcp | 1 | 0 | 69 | 146 | 5 | 150 | 371 |
 
 ## By kind
 
-- mcp-action: 370
+- mcp-action: 371
 
 ## By risk
 
 - external: 1
-- mutating: 305
+- mutating: 306
 - safe: 64
 
 ## Rows by kind
 
-### mcp-action (370)
+### mcp-action (371)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ Module none: mcp 370. Seen in builds 1.8.0.13 to 1.9.0.37.
 | mcp:action/animation_set.unmap | T3/T5 | candidate: none-known | [animation_set.unmap](../../tools/animation_set.md) drive |
 | mcp:action/animation_set.validate | T5/T5 | file-format | [animation_set.validate](../../tools/animation_set.md) drive |
 | mcp:action/animation_workspace.create | T5/T5 | file-format | [animation_workspace.create](../../tools/animation_workspace.md) drive |
-| mcp:action/animation_workspace.duplicate | T3/T5 | candidate: file-format | [animation_workspace.duplicate](../../tools/animation_workspace.md) drive |
+| mcp:action/animation_workspace.duplicate | T5/T5 | file-format | [animation_workspace.duplicate](../../tools/animation_workspace.md) drive |
 | mcp:action/animation_workspace.files | T5/T5 | file-format | [animation_workspace.files](../../tools/animation_workspace.md) drive |
 | mcp:action/animation_workspace.read | T5/T5 | file-format | [animation_workspace.read](../../tools/animation_workspace.md) drive |
 | mcp:action/animation_workspace.set | T5/T5 | file-format | [animation_workspace.set](../../tools/animation_workspace.md) drive |
@@ -69,13 +69,13 @@ Module none: mcp 370. Seen in builds 1.8.0.13 to 1.9.0.37.
 | mcp:action/audio.refs | T5/T5 | file-format | [audio.refs](../../tools/audio.md) drive |
 | mcp:action/audio.removeNode | T3/T5 | candidate: none-known | [audio.removeNode](../../tools/audio.md) drive |
 
-330 more: wb_census find with module=none kind=mcp-action.
+331 more: wb_census find with module=none kind=mcp-action.
 
-## Below target (233)
+## Below target (220)
 
-- T0 to T5: 5
-- T2 to T5: 74
-- T3 to T5: 149
+- T0 to T5: 1
+- T2 to T5: 68
+- T3 to T5: 146
 - T4 to T5: 5
 
 | id | tier | path |
@@ -89,7 +89,6 @@ Module none: mcp 370. Seen in builds 1.8.0.13 to 1.9.0.37.
 | mcp:action/animation_set.addColumn | T3/T5 | candidate: none-known |
 | mcp:action/animation_set.addGroup | T3/T5 | candidate: none-known |
 | mcp:action/animation_set.unmap | T3/T5 | candidate: none-known |
-| mcp:action/animation_workspace.duplicate | T3/T5 | candidate: file-format |
 | mcp:action/api_search.run | T2/T5 | candidate: none-known |
 | mcp:action/asset_orphan_scan.run | T2/T5 | candidate: none-known |
 | mcp:action/asset_search.run | T2/T5 | candidate: none-known |
@@ -112,9 +111,7 @@ Module none: mcp 370. Seen in builds 1.8.0.13 to 1.9.0.37.
 | mcp:action/behavior_tree.inspect | T3/T5 | candidate: none-known |
 | mcp:action/behavior_tree.nodes | T3/T5 | candidate: none-known |
 | mcp:action/behavior_tree.validate | T3/T5 | candidate: none-known |
-| mcp:action/building_setup.run | T2/T5 | candidate: file-format |
 | mcp:action/component_search.run | T2/T5 | candidate: none-known |
-| mcp:action/config_create.run | T2/T5 | candidate: file-format |
 | mcp:action/config_edit.override | T3/T5 | candidate: none-known |
 | mcp:action/faction_create.run | T2/T5 | candidate: none-known |
 | mcp:action/faction_list_units.run | T2/T5 | candidate: none-known |
@@ -122,29 +119,33 @@ Module none: mcp 370. Seen in builds 1.8.0.13 to 1.9.0.37.
 | mcp:action/find_references.run | T2/T5 | candidate: none-known |
 | mcp:action/find_unused_resources.run | T2/T5 | candidate: none-known |
 | mcp:action/game_browse.run | T2/T5 | candidate: none-known |
-| mcp:action/game_duplicate.run | T2/T5 | candidate: file-format |
 | mcp:action/game_read.run | T2/T5 | candidate: none-known |
 | mcp:action/gm_spawn_list_export.run | T2/T5 | candidate: none-known |
 | mcp:action/inheritance_chain.run | T2/T5 | candidate: none-known |
-| mcp:action/layout_create.run | T2/T5 | candidate: file-format |
 | mcp:action/layout_edit.genClass | T3/T5 | candidate: none-known |
 | mcp:action/layout_edit.saveAsPrefab | T3/T5 | candidate: none-known |
 | mcp:action/list_dependencies.run | T2/T5 | candidate: none-known |
 | mcp:action/list_resources.run | T2/T5 | candidate: none-known |
-| mcp:action/logs_filter.run | T0/T5 | candidate: none-known |
+| mcp:action/logs_filter.run | T2/T5 | candidate: none-known |
 | mcp:action/logs_list.run | T2/T5 | candidate: none-known |
-| mcp:action/logs_summarize_errors.run | T0/T5 | candidate: none-known |
-| mcp:action/logs_tail.run | T0/T5 | candidate: none-known |
+| mcp:action/logs_summarize_errors.run | T2/T5 | candidate: none-known |
+| mcp:action/logs_tail.run | T2/T5 | candidate: none-known |
 | mcp:action/material_diff.run | T2/T5 | candidate: none-known |
 | mcp:action/material_find_unused_textures.run | T2/T5 | candidate: none-known |
 | mcp:action/material_inspect.run | T2/T5 | candidate: none-known |
 | mcp:action/mod.build | T3/T5 | candidate: none-known |
-| mcp:action/mod.create | T3/T5 | candidate: file-format |
+| mcp:action/mod.validate | T3/T5 | candidate: none-known |
+| mcp:action/navmesh.overrideConfig | T3/T5 | candidate: none-known |
+| mcp:action/particle.addEmitter | T3/T5 | candidate: none-known |
+| mcp:action/particle.cloneEmitter | T3/T5 | candidate: none-known |
+| mcp:action/particle.copyEmitter | T3/T5 | candidate: none-known |
+| mcp:action/particle.moveEmitter | T3/T5 | candidate: none-known |
 
-173 more: wb_census find with module=none.
+160 more: wb_census find with module=none.
 
-## Dispositions (1)
+## Dispositions (2)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
+| mcp:action/wb_cli_run.navmeshGenerate | absent-in-build | the verb was removed from wb_cli_run (not in data/census/observations/E11/1.9.0.42.jsonl): it built the same argv as navmeshBake, which is now the one navmesh verb; -autogenerate needs -wbModule=NavmeshGeneratorMain -run and -saveDir (EV-DEC126-003) | EV-DEC126-003 |
 | mcp:action/wb_cli_run.publishAddon | excluded-policy | DEC-056 ruling 15: risk external (plan 1.4): documented and walked read-only, never committed by a tool; the owner signed the exclusion of the external rows, this verb row was emitted after the risk list was drawn (E11 re-run of the exit-gate tooling) | EV-P4-exit-003 |

@@ -1,10 +1,10 @@
 # Census: ResourceManager.Material
 
-65 rows (2 aggregate excluded).
+77 rows (2 aggregate excluded).
 
 ## What it is
 
-Module ResourceManager.Material: api 5, ui 60. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module ResourceManager.Material: api 5, ui 72. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
@@ -22,13 +22,14 @@ Hand page: [Material Editor](../hand/MaterialEditor.md)
 | dim | T0 | T1 | T2 | T3 | T4 | T5 | total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | api | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| ui | 16 | 13 | 31 | 0 | 0 | 0 | 60 |
+| ui | 0 | 13 | 55 | 4 | 0 | 0 | 72 |
 
 ## By kind
 
 - control: 8
 - method: 5
 - panel: 1
+- property: 12
 - property-group: 6
 - region: 8
 - tab: 3
@@ -39,7 +40,7 @@ Hand page: [Material Editor](../hand/MaterialEditor.md)
 ## By risk
 
 - mutating: 40
-- safe: 25
+- safe: 37
 
 ## Rows by kind
 
@@ -47,11 +48,11 @@ Hand page: [Material Editor](../hand/MaterialEditor.md)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:ResourceManager.Material/control/@QPushButton.1 | T0/T5 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/control/@QPushButton.2 | T0/T5 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/control/@QPushButton.3 | T0/T5 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/control/@WBEditBox.1 | T0/T5 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/control/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/control/@QPushButton.1 | T2/T5 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/control/@QPushButton.2 | T2/T5 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/control/@QPushButton.3 | T2/T5 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/control/@WBEditBox.1 | T2/T5 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/control/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
 | ui:ResourceManager.Material/control/Change Class | T2/T5 | candidate: gui-automation | none |
 | ui:ResourceManager.Material/control/Parent Material | T2/T5 | candidate: gui-automation | none |
 | ui:ResourceManager.Material/control/Resource Variants | T2/T5 | candidate: gui-automation | none |
@@ -70,13 +71,30 @@ Hand page: [Material Editor](../hand/MaterialEditor.md)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:ResourceManager.Material/panel/#qt_tabwidget_tabbar | T2/T3 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/panel/#qt_tabwidget_tabbar | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+
+### property (12)
+
+| id | tier | path | tool actions |
+| --- | --- | --- | --- |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/AO Texcoords From BCR | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Color | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Global MCR Mode | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Global Maps UV Transform | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Mask Blue Scale | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Mask Green Scale | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Mask Red Scale | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Normal Power | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Overlay Black Power | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Overlay White Power | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/UV Src Global Maps | T2/T2 | candidate: net-api-handler | none |
+| ui:ResourceManager.Material/property/@PropertyGridBC.1/Use Glob AO Only | T2/T2 | candidate: net-api-handler | none |
 
 ### property-group (6)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:ResourceManager.Material/property-group/@PropertyGridBC.1 | T0/T3 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/property-group/@PropertyGridBC.1 | T1/T3 | candidate: gui-automation | none |
 | ui:ResourceManager.Material/property-group/@PropertyGridBC.1/Basic material maps and its modifiers | T1/T3 | candidate: gui-automation | none |
 | ui:ResourceManager.Material/property-group/@PropertyGridBC.1/Global MCR Map | T1/T3 | candidate: gui-automation | none |
 | ui:ResourceManager.Material/property-group/@PropertyGridBC.1/Global NMO Map | T1/T3 | candidate: gui-automation | none |
@@ -87,29 +105,29 @@ Hand page: [Material Editor](../hand/MaterialEditor.md)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:ResourceManager.Material/region/@QLabel.1 | T0/T2 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/region/@QLabel.2 | T0/T2 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/region/@QSplitterHandle.1 | T0/T2 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/region/@QToolBar.1/@QWidget.1 | T0/T2 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/region/@QToolBar.1/@QWidget.2 | T0/T2 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/region/@QToolBar.2/@QWidget.1 | T0/T2 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/region/@QWidget.1 | T0/T2 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/region/@SceneRenderWindow.1 | T0/T2 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/region/@QLabel.1 | T2/T2 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/region/@QLabel.2 | T2/T2 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/region/@QSplitterHandle.1 | T2/T2 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/region/@QToolBar.1/@QWidget.1 | T2/T2 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/region/@QToolBar.1/@QWidget.2 | T2/T2 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/region/@QToolBar.2/@QWidget.1 | T2/T2 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/region/@QWidget.1 | T2/T2 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/region/@SceneRenderWindow.1 | T2/T2 | candidate: gui-automation | none |
 
 ### tab (3)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | ui:ResourceManager.Material/tab/#DockingTabBar | T1/T3 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/tab/qt_tabwidget_tabbar/Details | T1/T3 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/tab/qt_tabwidget_tabbar/Details | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:ResourceManager.Material/tab/qt_tabwidget_tabbar/Import Settings | T1/T3 | candidate: gui-automation | none |
 
 ### toolbar (2)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:ResourceManager.Material/toolbar/@QToolBar.1 | T0/T3 | candidate: gui-automation | none |
-| ui:ResourceManager.Material/toolbar/@QToolBar.2 | T0/T3 | candidate: gui-automation | none |
+| ui:ResourceManager.Material/toolbar/@QToolBar.1 | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:ResourceManager.Material/toolbar/@QToolBar.2 | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 
 ### toolbar-button (27)
 
@@ -153,14 +171,11 @@ Hand page: [Material Editor](../hand/MaterialEditor.md)
 | ui:ResourceManager.Material/window/Ragdoll (.ragdoll) | T1/T3 | candidate: file-format | none |
 | ui:ResourceManager.Material/window/Styles Editor (.styles) | T1/T3 | candidate: file-format, gui-automation | none |
 
-## Below target (65)
+## Below target (53)
 
-- T0 to T2: 8
-- T0 to T3: 3
-- T0 to T5: 10
+- T0 to T5: 5
 - T1 to T3: 13
-- T2 to T3: 1
-- T2 to T5: 30
+- T2 to T5: 35
 
 | id | tier | path |
 | --- | --- | --- |
@@ -169,31 +184,21 @@ Hand page: [Material Editor](../hand/MaterialEditor.md)
 | api:method/Material validation rules | T0/T5 | candidate: builtin-net-handler, net-api-handler |
 | api:method/Read material | T0/T5 | candidate: builtin-net-handler, file-format |
 | api:method/Unused textures | T0/T5 | candidate: file-format |
-| ui:ResourceManager.Material/control/@QPushButton.1 | T0/T5 | candidate: gui-automation |
-| ui:ResourceManager.Material/control/@QPushButton.2 | T0/T5 | candidate: gui-automation |
-| ui:ResourceManager.Material/control/@QPushButton.3 | T0/T5 | candidate: gui-automation |
-| ui:ResourceManager.Material/control/@WBEditBox.1 | T0/T5 | candidate: gui-automation |
-| ui:ResourceManager.Material/control/@WBEditBox.1/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation |
+| ui:ResourceManager.Material/control/@QPushButton.1 | T2/T5 | candidate: gui-automation |
+| ui:ResourceManager.Material/control/@QPushButton.2 | T2/T5 | candidate: gui-automation |
+| ui:ResourceManager.Material/control/@QPushButton.3 | T2/T5 | candidate: gui-automation |
+| ui:ResourceManager.Material/control/@WBEditBox.1 | T2/T5 | candidate: gui-automation |
+| ui:ResourceManager.Material/control/@WBEditBox.1/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation |
 | ui:ResourceManager.Material/control/Change Class | T2/T5 | candidate: gui-automation |
 | ui:ResourceManager.Material/control/Parent Material | T2/T5 | candidate: gui-automation |
 | ui:ResourceManager.Material/control/Resource Variants | T2/T5 | candidate: gui-automation |
-| ui:ResourceManager.Material/panel/#qt_tabwidget_tabbar | T2/T3 | candidate: gui-automation |
-| ui:ResourceManager.Material/property-group/@PropertyGridBC.1 | T0/T3 | candidate: gui-automation |
+| ui:ResourceManager.Material/property-group/@PropertyGridBC.1 | T1/T3 | candidate: gui-automation |
 | ui:ResourceManager.Material/property-group/@PropertyGridBC.1/Basic material maps and its modifiers | T1/T3 | candidate: gui-automation |
 | ui:ResourceManager.Material/property-group/@PropertyGridBC.1/Global MCR Map | T1/T3 | candidate: gui-automation |
 | ui:ResourceManager.Material/property-group/@PropertyGridBC.1/Global NMO Map | T1/T3 | candidate: gui-automation |
 | ui:ResourceManager.Material/property-group/@PropertyGridBC.1/Mask Map | T1/T3 | candidate: gui-automation |
 | ui:ResourceManager.Material/property-group/@PropertyGridBC.1/VFX Map | T1/T3 | candidate: gui-automation |
-| ui:ResourceManager.Material/region/@QLabel.1 | T0/T2 | candidate: gui-automation |
-| ui:ResourceManager.Material/region/@QLabel.2 | T0/T2 | candidate: gui-automation |
-| ui:ResourceManager.Material/region/@QSplitterHandle.1 | T0/T2 | candidate: gui-automation |
-| ui:ResourceManager.Material/region/@QToolBar.1/@QWidget.1 | T0/T2 | candidate: gui-automation |
-| ui:ResourceManager.Material/region/@QToolBar.1/@QWidget.2 | T0/T2 | candidate: gui-automation |
-| ui:ResourceManager.Material/region/@QToolBar.2/@QWidget.1 | T0/T2 | candidate: gui-automation |
-| ui:ResourceManager.Material/region/@QWidget.1 | T0/T2 | candidate: gui-automation |
-| ui:ResourceManager.Material/region/@SceneRenderWindow.1 | T0/T2 | candidate: gui-automation |
 | ui:ResourceManager.Material/tab/#DockingTabBar | T1/T3 | candidate: gui-automation |
-| ui:ResourceManager.Material/tab/qt_tabwidget_tabbar/Details | T1/T3 | candidate: gui-automation |
 | ui:ResourceManager.Material/tab/qt_tabwidget_tabbar/Import Settings | T1/T3 | candidate: gui-automation |
 | ui:ResourceManager.Material/toolbar-button/@QToolBar.1/BSP | T2/T5 | candidate: execute-action, gui-automation |
 | ui:ResourceManager.Material/toolbar-button/@QToolBar.1/Background color | T2/T5 | candidate: execute-action, gui-automation |
@@ -222,10 +227,11 @@ Hand page: [Material Editor](../hand/MaterialEditor.md)
 | ui:ResourceManager.Material/toolbar-button/@QToolBar.2/Overlay | T2/T5 | candidate: execute-action, gui-automation |
 | ui:ResourceManager.Material/toolbar-button/@QToolBar.2/Shading | T2/T5 | candidate: execute-action, gui-automation |
 | ui:ResourceManager.Material/toolbar-button/@QToolBar.2/View | T2/T5 | candidate: execute-action, gui-automation |
-| ui:ResourceManager.Material/toolbar/@QToolBar.1 | T0/T3 | candidate: gui-automation |
-| ui:ResourceManager.Material/toolbar/@QToolBar.2 | T0/T3 | candidate: gui-automation |
-
-5 more: wb_census find with module=ResourceManager.Material.
+| ui:ResourceManager.Material/window/Font Viewer (.fnt, .ttf) | T1/T3 | candidate: gui-automation |
+| ui:ResourceManager.Material/window/Material Editor (.emat) UI | T1/T3 | candidate: gui-automation |
+| ui:ResourceManager.Material/window/Prefab preview (.et) in RM | T1/T3 | candidate: net-api-handler |
+| ui:ResourceManager.Material/window/Ragdoll (.ragdoll) | T1/T3 | candidate: file-format |
+| ui:ResourceManager.Material/window/Styles Editor (.styles) | T1/T3 | candidate: file-format, gui-automation |
 
 ## Dispositions (0)
 

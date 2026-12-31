@@ -27,7 +27,7 @@ describe("project_validate scope=scenario", () => {
   it("accepts the native World property of a mission header", async () => {
     const text = await run(
       "native.conf",
-      `SCR_MissionHeaderCampaign {\n World "{853E92315D1D9EFE}worlds/Eden/Eden.ent"\n m_sName "X"\n}\n`,
+      "SCR_MissionHeaderCampaign {\n World \"{853E92315D1D9EFE}worlds/Eden/Eden.ent\"\n m_sName \"X\"\n}\n",
     );
     expect(text).toContain("0 errors");
   });
@@ -46,12 +46,12 @@ describe("project_validate scope=scenario", () => {
   });
 
   it("still accepts the legacy m_sWorld key", async () => {
-    const text = await run("legacy.conf", `SCR_MissionHeader {\n m_sWorld "{DC924A8DDECC73AD}worlds/MP/CTI.ent"\n}\n`);
+    const text = await run("legacy.conf", "SCR_MissionHeader {\n m_sWorld \"{DC924A8DDECC73AD}worlds/MP/CTI.ent\"\n}\n");
     expect(text).toContain("0 errors");
   });
 
   it("reports an error when no world is declared", async () => {
-    const text = await run("noworld.conf", `SCR_MissionHeader {\n m_sName "X"\n}\n`);
+    const text = await run("noworld.conf", "SCR_MissionHeader {\n m_sName \"X\"\n}\n");
     expect(text).toContain("1 error");
     expect(text).toContain("Scenario does not declare a world");
   });

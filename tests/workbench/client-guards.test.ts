@@ -164,6 +164,17 @@ async function offlineClient(config: Config): Promise<WorkbenchClient> {
   return client;
 }
 
+/**
+ * Let a launch get past the exe lookup to the install and the spawn: the exe
+ * named here does not exist, so the spawn fails with ENOENT and nothing runs.
+ * The exe check comes before any handler is copied (A003/A138).
+ */
+function pastExeCheck(client: WorkbenchClient, root: string): WorkbenchClient {
+  (client as unknown as { findWorkbenchExe: () => string | null }).findWorkbenchExe = () =>
+    join(root, "absent", "ArmaReforgerWorkbenchSteamDiag.exe");
+  return client;
+}
+
 async function codeOf(p: Promise<unknown>): Promise<string> {
   try {
     await p;
@@ -206,6 +217,12 @@ describe("WorkbenchClient guards", () => {
       const err = await client.call("EMCP_WB_GetState").catch((e: unknown) => e);
       expect((err as WorkbenchError).code).toBe("AUTOLAUNCH_REFUSED");
       expect((err as WorkbenchError).message).toContain("refusing to pick a fallback addon");
+      // Says nothing listens before the auto-launch refusal, with the NET API and env hints.
+      const msg = (err as WorkbenchError).message;
+      expect(msg).toMatch(/^Nothing is listening on 127\.0\.0\.1:\d+ \(connection refused\)/);
+      expect(msg.indexOf("Nothing is listening")).toBeLessThan(msg.indexOf("Auto-launch refused"));
+      expect(msg).toContain("File > Options > General > Net API");
+      expect(msg).toContain("ENFUSION_WORKBENCH_HOST / ENFUSION_WORKBENCH_PORT");
       expect(existsSync(handlerDir(join(sb.addons, "OnlyAddon")))).toBe(false);
       expect(existsSync(join(sb.addons, "EnfusionMCP"))).toBe(false);
     });
@@ -250,6 +267,23 @@ describe("WorkbenchClient guards", () => {
 
       expect(await codeOf(client.ensureRunning())).toBe("AUTOLAUNCH_REFUSED");
       expect(anyHandlersUnder(sb.root)).toBe(false);
+    });
+
+    it("a refused connection with no auto-launch says nothing is listening and what to check", async () => {
+      sb = makeSandbox();
+      const port = await closedPort();
+      const client = new WorkbenchClient("127.0.0.1", port, sb.config);
+
+      const err = await client
+        .call("EMCP_WB_GetState", {}, { skipAutoLaunch: true })
+        .catch((e: unknown) => e);
+      expect((err as WorkbenchError).code).toBe("CONNECTION_REFUSED");
+      const msg = (err as WorkbenchError).message;
+      expect(msg).toContain(`Cannot connect to Workbench at 127.0.0.1:${port}.`);
+      expect(msg).toContain(`Nothing is listening on 127.0.0.1:${port}`);
+      expect(msg).not.toContain("Auto-launch refused");
+      expect(msg).toContain("File > Options > General > Net API");
+      expect(msg).toContain("ENFUSION_WORKBENCH_HOST / ENFUSION_WORKBENCH_PORT");
     });
 
     it("launches an explicit project even while the marker exists", async () => {
@@ -336,7 +370,8 @@ describe("WorkbenchClient guards", () => {
 
       await client.call("EMCP_WB_GetState");
       expect(readLease(sb.leasePath)!.session).toBe(OUR_SESSION);
-      expect(mock.requests).toEqual(["EMCP_WB_GetState"]);
+      // An unclassified call from a fresh client pings once for the build stamp first (DEC-116).
+      expect(mock.requests).toEqual(["EMCP_WB_Ping", "EMCP_WB_GetState"]);
     });
 
     it("acquires a free lease on the first call and proceeds", async () => {
@@ -348,7 +383,8 @@ describe("WorkbenchClient guards", () => {
       expect(lease.session).toBe(OUR_SESSION);
       expect(lease.purpose).toBe("registered-server");
       expect(lease.wb_pid).toBeNull();
-      expect(mock.requests).toEqual(["EMCP_WB_GetState"]);
+      // An unclassified call from a fresh client pings once for the build stamp first (DEC-116).
+      expect(mock.requests).toEqual(["EMCP_WB_Ping", "EMCP_WB_GetState"]);
     });
 
     it("refuses ensureRunning(explicit) under a held lease and installs nothing", async () => {
@@ -487,8 +523,39 @@ describe("WorkbenchClient guards", () => {
       expect((err as WorkbenchError).code).toBe("LAUNCH_FAILED");
       expect((err as WorkbenchError).message).toContain("open project could not be resolved");
       expect((err as WorkbenchError).message).toContain("wb_launch");
+      // Names the folder searched, the ENFUSION_PROJECT_PATH remedy and the unresolved names.
+      expect((err as WorkbenchError).message).toContain(`Searched folder: ${sb.addons}.`);
+      expect((err as WorkbenchError).message).toContain(
+        "ENFUSION_PROJECT_PATH must point at the folder that contains the addon",
+      );
+      expect((err as WorkbenchError).message).toContain("Not resolved: NotOnDisk.");
       expect(anyHandlersUnder(sb.root)).toBe(false);
     });
+
+    it("a recompile timeout names the install folder, the reload action and the retry", async () => {
+      sb = makeSandbox();
+      makeAddon(sb.addons, "OpenMod");
+      const openDir = join(sb.addons, "OpenMod");
+      // Workbench never compiles the handlers: every handler call stays undefined.
+      mock = createMockWorkbench((apiFunc) =>
+        apiFunc === "GetLoadedProjects"
+          ? { json: { "Loaded Projects": ["ArmaReforger", "OpenMod"] } }
+          : { status: "Undefined API func" },
+      );
+      const client = new WorkbenchClient("127.0.0.1", mock.port, sb.config);
+      client.handlerRecompileTimeoutMs = 1;
+
+      const err = await client.call("EMCP_WB_GetState").catch((e: unknown) => e);
+      expect((err as WorkbenchError).code).toBe("LAUNCH_FAILED");
+      const msg = (err as WorkbenchError).message;
+      expect(msg).toContain(`installed into ${handlerDir(openDir)}`);
+      expect(msg).toContain("Workbench has not compiled them yet");
+      expect(msg).toContain("Plugins > Settings > Reload WB Scripts");
+      expect(msg).toContain("compile error in your own addon's scripts");
+      expect(msg).toContain("Then retry the call.");
+      // Handlers really were copied: the message describes what happened.
+      expect(existsSync(join(handlerDir(openDir), "EMCP_WB_Ping.c"))).toBe(true);
+    }, 20_000);
 
     it("refuses when several loaded projects resolve to addons on disk", async () => {
       sb = makeSandbox();
@@ -546,11 +613,12 @@ describe("WorkbenchClient guards", () => {
       sb = makeSandbox();
       const userDir = join(sb.addons, "EnfusionMCP");
       makeUserEnfusionMcpAddon(userDir);
-      const client = await offlineClient(sb.config);
+      const client = pastExeCheck(await offlineClient(sb.config), sb.root);
 
       const err = await client.ensureRunning(join(userDir, "EnfusionMCP.gproj")).catch((e) => e);
-      // No executable in the sandbox: the launch stops after install + cleanup.
-      expect((err as WorkbenchError).message).toContain("Cannot find");
+      // The exe named by the stub does not exist: the launch stops at the spawn,
+      // after install + cleanup.
+      expect((err as WorkbenchError).message).toContain("could not be started");
       expect(existsSync(join(userDir, "EnfusionMCP.gproj"))).toBe(true);
       expect(existsSync(join(userDir, "Scripts", "Game", "MyThing.c"))).toBe(true);
       expect(existsSync(join(handlerDir(userDir), "EMCP_WB_Ping.c"))).toBe(true);
@@ -563,7 +631,7 @@ describe("WorkbenchClient guards", () => {
       mkdirSync(handlerDir(userDir), { recursive: true });
       writeFileSync(join(handlerDir(userDir), "EMCP_WB_Ping.c"), "// left by an earlier session");
       const gproj = makeAddon(sb.addons, "ModA");
-      const client = await offlineClient(sb.config);
+      const client = pastExeCheck(await offlineClient(sb.config), sb.root);
 
       await client.ensureRunning(gproj).catch(() => undefined);
       expect(existsSync(join(userDir, "Scripts", "Game", "MyThing.c"))).toBe(true);
@@ -573,7 +641,7 @@ describe("WorkbenchClient guards", () => {
       sb = makeSandbox();
       const dir = join(sb.addons, "EnfusionMCP");
       makeLegacyStandalone(dir);
-      const client = await offlineClient(sb.config);
+      const client = pastExeCheck(await offlineClient(sb.config), sb.root);
 
       await client.ensureRunning(join(dir, "EnfusionMCP.gproj")).catch(() => undefined);
       expect(existsSync(join(dir, "EnfusionMCP.gproj"))).toBe(true);
@@ -584,7 +652,7 @@ describe("WorkbenchClient guards", () => {
       const dir = join(sb.addons, "EnfusionMCP");
       makeLegacyStandalone(dir);
       const gproj = makeAddon(sb.addons, "ModA");
-      const client = await offlineClient(sb.config);
+      const client = pastExeCheck(await offlineClient(sb.config), sb.root);
 
       await client.ensureRunning(gproj).catch(() => undefined);
       expect(existsSync(dir)).toBe(false);
@@ -597,10 +665,25 @@ describe("WorkbenchClient guards", () => {
       makeLegacyStandalone(dir);
       writeFileSync(join(dir, "notes.txt"), "mine");
       const gproj = makeAddon(sb.addons, "ModA");
-      const client = await offlineClient(sb.config);
+      const client = pastExeCheck(await offlineClient(sb.config), sb.root);
 
       await client.ensureRunning(gproj).catch(() => undefined);
       expect(existsSync(join(dir, "notes.txt"))).toBe(true);
+    });
+
+    it("A003/A138: a launch refused for a missing exe installs and removes nothing", async () => {
+      sb = makeSandbox();
+      const dir = join(sb.addons, "EnfusionMCP");
+      makeLegacyStandalone(dir);
+      const gproj = makeAddon(sb.addons, "ModA");
+      const client = await offlineClient(sb.config);
+
+      const err = await client.ensureRunning(gproj).catch((e: unknown) => e);
+      expect((err as WorkbenchError).code).toBe("LAUNCH_FAILED");
+      expect((err as WorkbenchError).message).toContain("Cannot find");
+      expect((err as WorkbenchError).message).toContain("Nothing was installed");
+      expect(existsSync(handlerDir(join(sb.addons, "ModA")))).toBe(false);
+      expect(existsSync(join(dir, "EnfusionMCP.gproj"))).toBe(true);
     });
   });
 });

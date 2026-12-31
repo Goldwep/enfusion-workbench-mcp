@@ -2,7 +2,7 @@
 
 Stop game mode and return to the World Editor.
 
-Row: mcp:tool/wb_stop. Tier T0/T5.
+Row: mcp:tool/wb_stop. Tier T2/T5.
 
 ## Actions (1)
 

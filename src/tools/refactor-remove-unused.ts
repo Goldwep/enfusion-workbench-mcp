@@ -179,9 +179,10 @@ export function registerRefactorRemoveUnused(
         "Live-delete is intentionally NOT provided to prevent LLM-induced data loss. " +
         "Composes with `find_unused_resources` for the underlying query and shares its blind spots: " +
         "references are parsed from .gproj/.conf/.et/.layout/.ent/.emat/.ptc/.styles/.st/.acp/.sig/.afm files; " +
-        ".layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, and meshes (.xob) are not read, " +
-        "so a resource used only by a bare path with no {GUID} (e.g. in a script), only in a later root of a multi-root parsed file, " +
-        "or only by a mesh still lands in the script; verify each line before running it.",
+        ".layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, " +
+        "so a resource used only by a bare path or in a later root of a multi-root file " +
+        "still lands in the script; verify each line first. Materials (.emat) named by a mesh (its .xob.meta sidecar or .xob bytes) count as used; " +
+        "script string references are not indexed.",
       inputSchema: {
         source: z
           .enum(["user", "core", "workshop"])

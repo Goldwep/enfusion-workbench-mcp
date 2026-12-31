@@ -27,4 +27,4 @@ Ledger rows whose `mcp` links name `mcp:action/refactor_replace_guid.<action>`. 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 6 | T2 6 | `file:.conf`, `file:.ent`, `file:.et` |
+| `run` | 6 | T2 1, T3 4, T5 1 | `file:.conf`, `file:.ent`, `file:.et` |

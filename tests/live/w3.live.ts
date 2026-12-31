@@ -95,6 +95,9 @@ import {
 import { readStIds, runLocalizationAudit } from "../../src/tools/ui-localization-audit.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { UPDATE_BASELINE_FLAG, applyBaselineGuard } from "./baseline.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
@@ -317,7 +320,7 @@ export const NOT_TESTABLE: Readonly<Record<string, string>> = {
   "P-W3-22":
     "the CLI build needs a second, headless Workbench process; this battery runs inside the one GUI launch and the -build switch for string tables is unverified",
   "P-W3-26":
-    "no shipped handler or module id names DialogueEditor (vocabulary MODULE_IDS and EMCP_WB_Guard.ModuleType list 10 modules without it) and the battery loads no probe pack; OD-8 keeps the rows blocked:P-U23",
+    "this battery loads no probe pack and does not call wb_module open DialogueEditor (MODULE_IDS and EMCP_WB_Guard.ModuleType list it since G-3, for the L1 U8 re-check on 1.9.0.42); OD-8 keeps the rows blocked:P-U23",
 };
 
 /** The probe ids P-W3-01 .. P-W3-26. */
@@ -1313,16 +1316,16 @@ const MEM_ROLLBACK =
 export function fixtureInstruction(sandboxDir: string): string {
   const folder = abs(sandboxDir, ST_DIR);
   return [
-    `OD-1 fixture, by hand in the String Editor window (title "String Editor"; the battery opened it):`,
-    `(1) File > New (Ctrl+N).`,
+    "OD-1 fixture, by hand in the String Editor window (title \"String Editor\"; the battery opened it):",
+    "(1) File > New (Ctrl+N).",
     `(2) In the "Create string table" dialog: the folder ${folder} (in the project EMCP2_sandbox: _throwaway/W3/st/), the name ${FIXTURE_NAME}; confirm with the dialog's Save / OK / Create button.`,
-    `(3) In "Choose String Table Item class" (it has no OK button): double-click CustomStringTableItem (if it is not listed, the first class listed, and write its name as itemClass).`,
-    `(3a) The info dialog "Create string table" ("StringTable successfully created. Don't forget to add it to project config in Workbench->Options.") follows: OK (it writes nothing; do not add the table to the project config).`,
-    `(4) Any other dialog: record its exact title and text; answer it with the button that writes only under _throwaway/W3/ (Cancel / No when it would register the table in the project settings or write elsewhere); never Publish.`,
-    `(5) File > Save (Ctrl+S) once (a "String table saved" toast shows).`,
-    `(6) Close the String Editor window with its title-bar X (not File > Exit); run 1 raised no prompt; a save prompt, if one shows, is answered No / Don't Save (the table is saved) and recorded.`,
-    `(7) Check both monitors: no dialog is left.`,
-    `Then write {"done": true, "file": "<the path the dialog showed>", "itemClass": "CustomStringTableItem", "dialogs": [{"title": "...", "text": "...", "pressed": "..."}], "filesMade": ["<every file the editor said it made>"], "closed": true}; on a problem {"done": false, "why": "..."}`,
+    "(3) In \"Choose String Table Item class\" (it has no OK button): double-click CustomStringTableItem (if it is not listed, the first class listed, and write its name as itemClass).",
+    "(3a) The info dialog \"Create string table\" (\"StringTable successfully created. Don't forget to add it to project config in Workbench->Options.\") follows: OK (it writes nothing; do not add the table to the project config).",
+    "(4) Any other dialog: record its exact title and text; answer it with the button that writes only under _throwaway/W3/ (Cancel / No when it would register the table in the project settings or write elsewhere); never Publish.",
+    "(5) File > Save (Ctrl+S) once (a \"String table saved\" toast shows).",
+    "(6) Close the String Editor window with its title-bar X (not File > Exit); run 1 raised no prompt; a save prompt, if one shows, is answered No / Don't Save (the table is saved) and recorded.",
+    "(7) Check both monitors: no dialog is left.",
+    "Then write {\"done\": true, \"file\": \"<the path the dialog showed>\", \"itemClass\": \"CustomStringTableItem\", \"dialogs\": [{\"title\": \"...\", \"text\": \"...\", \"pressed\": \"...\"}], \"filesMade\": [\"<every file the editor said it made>\"], \"closed\": true}; on a problem {\"done\": false, \"why\": \"...\"}",
   ].join(" ");
 }
 
@@ -3369,7 +3372,7 @@ export function buildSteps(): StepDef[] {
     {
       id: "w3-43-loc-save",
       block: "W3.3",
-      title: `save of the work table after an insert: dry run writes nothing, confirm writes the StringTable/Items text; the temp item deleted and saved again (P-W3-16)`,
+      title: "save of the work table after an insert: dry run writes nothing, confirm writes the StringTable/Items text; the temp item deleted and saved again (P-W3-16)",
       risk: "mutating",
       timeout_ms: TIMEOUTS.step,
       expected:
@@ -3477,7 +3480,7 @@ export function buildSteps(): StepDef[] {
     {
       id: "w3-44-loc-paths",
       block: "W3.3",
-      title: `the fixture opened by its {GUID}path form, status names it; the work table opened again by its plain path (P-W3-08 GUID half, P-W3-17)`,
+      title: "the fixture opened by its {GUID}path form, status names it; the work table opened again by its plain path (P-W3-08 GUID half, P-W3-17)",
       risk: "mutating",
       timeout_ms: TIMEOUTS.step,
       expected:
@@ -5654,8 +5657,10 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
   }
   const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
   // An evidence record without a build cannot be tied to the Tools build that answered (A277).
-  if (evidenceDir && !o.build) {
-    say("--really writes evidence and needs --build <the Tools build pre-flight step 2 read>");
+  // The build must also be the census build wb_gui drives on (DEC-119 item 5).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
     return EXIT.usage;
   }
   mkdirSync(runDir, { recursive: true });
@@ -5672,7 +5677,7 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       sandboxDir: resolve(o.sandbox),
       evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
     });
     for (const l of resultTable(r.records)) say(l);
     for (const l of applyBaselineGuard(r, {

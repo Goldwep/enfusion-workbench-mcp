@@ -75,7 +75,7 @@ export function lintLayout(
         findings.push({
           severity: "warning",
           rule: "empty-widget-name",
-          message: `Widget has an empty Name property`,
+          message: "Widget has an empty Name property",
           where: localPath,
         });
       } else if (seenNames.has(name)) {

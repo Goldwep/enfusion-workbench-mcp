@@ -39,12 +39,19 @@ function formatGuidSample(swaps: GuidSwap[], n = 3): string[] {
   return swaps.slice(0, n).map((s) => `  - ${s.old} → ${s.new}`);
 }
 
+/** The rule line for entities with no `coords` of their own (world, terrain): never cloned. */
+function leftOutLine(names: string[]): string {
+  const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ", ..." : "");
+  return `- Left out by rule (no coords of their own, e.g. world or terrain; never cloned): ${names.length} (${shown})`;
+}
+
 function formatPlan(opts: {
   sourcePath: string;
   destPath: string;
   count: number;
   swaps: GuidSwap[];
   translate: Translate;
+  leftOutNoCoords: string[];
   mode: "dry-run" | "written";
 }): string {
   const lines: string[] = [];
@@ -59,6 +66,7 @@ function formatPlan(opts: {
       opts.translate.x === 0 && opts.translate.z === 0 ? " — no offset" : ""
     }`,
   );
+  if (opts.leftOutNoCoords.length > 0) lines.push(leftOutLine(opts.leftOutNoCoords));
   if (opts.swaps.length > 0) {
     lines.push("");
     lines.push(`### Sample GUID swaps (${Math.min(3, opts.swaps.length)}/${opts.swaps.length})`);
@@ -197,7 +205,8 @@ export function registerScenarioCloneArea(server: McpServer, config: Config): vo
                 text:
                   `No top-level entities in ${sourceAbs} fell inside area ` +
                   `[${area.minX},${area.minZ}]-[${area.maxX},${area.maxZ}]. ` +
-                  "Check the rectangle bounds, or that the source layer's entities carry a `coords \"X Y Z\"` property.",
+                  "Check the rectangle bounds, or that the source layer's entities carry a `coords \"X Y Z\"` property." +
+                  (result.leftOutNoCoords.length > 0 ? `\n${leftOutLine(result.leftOutNoCoords)}` : ""),
               },
             ],
           };
@@ -220,6 +229,7 @@ export function registerScenarioCloneArea(server: McpServer, config: Config): vo
                   count: result.clonedCount,
                   swaps: result.guidSwaps,
                   translate: result.translate,
+                  leftOutNoCoords: result.leftOutNoCoords,
                   mode: "dry-run",
                 }),
               },
@@ -249,7 +259,7 @@ export function registerScenarioCloneArea(server: McpServer, config: Config): vo
                       `Refusing to create ${destAbs}: parent directory has uncommitted git changes (` +
                       `${state.modified_files.slice(0, 5).join(", ")}` +
                       `${state.modified_files.length > 5 ? ", ..." : ""}` +
-                      `). Pass \`force: true\` to override.`,
+                      "). Pass `force: true` to override.",
                   },
                 ],
                 isError: true,
@@ -270,6 +280,7 @@ export function registerScenarioCloneArea(server: McpServer, config: Config): vo
                 count: result.clonedCount,
                 swaps: result.guidSwaps,
                 translate: result.translate,
+                leftOutNoCoords: result.leftOutNoCoords,
                 mode: "written",
               }),
             },

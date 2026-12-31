@@ -89,7 +89,7 @@ export function decodeUtf8Strict(buf: Buffer, filePath: string): string {
   } catch {
     throw new Error(
       `Refusing to edit ${filePath}: file contains bytes that are not valid UTF-8 ` +
-        `(rewriting it would replace them with U+FFFD). Convert the file to UTF-8 first.`,
+        "(rewriting it would replace them with U+FFFD). Convert the file to UTF-8 first.",
     );
   }
 }
@@ -120,7 +120,7 @@ function assertUnchangedSincePlan(edit: PendingEdit, phase: string): void {
     throw new Error(
       `Refusing to write ${edit.filePath}: file changed since plan (${phase}; ` +
         `mtime ${edit.expectedMtimeMs ?? "?"} → ${stat.mtimeMs}, size ${edit.expectedSize ?? "?"} → ${stat.size}). ` +
-        `Re-run the dry-run and commit again.`,
+        "Re-run the dry-run and commit again.",
     );
   }
 }
@@ -1118,7 +1118,7 @@ function processJournalFile(
     result.errors.push(
       `Journal ${journalFile} left in place, nothing reverted: ` +
         diverged.map((t) => t.path).join(", ") +
-        ` changed since the commit (matches neither its backup nor the staged write)`,
+        " changed since the commit (matches neither its backup nor the staged write)",
     );
     return;
   }

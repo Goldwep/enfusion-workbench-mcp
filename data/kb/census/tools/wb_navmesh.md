@@ -15,8 +15,9 @@ Row: mcp:tool/wb_navmesh. Tier T2/T2.
 | status | safe | mcp action 'wb_navmesh.status' in WorldEditor under wb_navmesh |
 | tile | mutating | mcp action 'wb_navmesh.tile' in WorldEditor under wb_navmesh |
 
-## Rows linked to this tool (12)
+## Rows linked to this tool (13)
 
+- api:WorldEditorAPI.FindEntityByID/1 (rebuildEntity read)
 - mcp:action/wb_navmesh.load (load drive)
 - mcp:action/wb_navmesh.reachable (reachable drive)
 - mcp:action/wb_navmesh.rebuild (rebuild drive)

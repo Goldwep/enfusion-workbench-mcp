@@ -27,6 +27,19 @@
  *                TrackEraseEvent, TrackSetCustomProperty, TrackClearCustomProperties, TrackExport, then a
  *                reload) is built and refuses UNPROVEN until probe P-W4-06 shows where TrackExport writes
  *                after TrackLoad (TXA_EDIT_PROVEN).
+ *   aeRead       a .ae event table loaded by the engine and read back (criterion 7, FINISH-PLAN A9). The
+ *                data/api index names no event-table reader (AnimEditor has no methods), and
+ *                BaseContainerTools.LoadContainer refuses every .ae, vanilla too (W11 run 1). So the
+ *                engine's generic loader Resource.Load is tried first, LoadContainer second; then
+ *                GetResource, ToBaseContainer, GetClassName and each variable of the root: a string
+ *                array answers one entry per element, an object array one per item (EventText), any
+ *                other variable a name=value prop (EMCP_WB_Container.ReadValueText; a single object
+ *                its class, a type that reader does not handle <TYPE> and a warning). A bare path is
+ *                resolved to its {GUID}path with Workbench.GetResourceName first (as PrefabOf and
+ *                ResourceOf do). result is true only once the root was read. Resource.Load may answer
+ *                from its cache, so a file rewritten in the same session can read back stale: load
+ *                it by its new {GUID}path. Neither loader valid: ENGINE_FALSE. Read-only; no module
+ *                is fetched.
  *
  * OI-W4-1 (DEC-067, OD-2): no .apr ships in the game. Until one is found in a loaded addon every txa*
  * action refuses RESOURCE_NOT_FOUND with the owner's step in next. No profile is synthesised.
@@ -39,7 +52,7 @@
  * API answers (GetModule would open a closed module, DEC-053). Keys: contracts/EMCP_WB_Anim.json.
  */
 
-class EMCP_WB_AnimRequest : JsonApiStruct
+class EMCP_WB_AnimRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! txaProfiles: one addon id; empty searches every loaded addon
@@ -108,7 +121,7 @@ class EMCP_WB_AnimRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_AnimResponse : JsonApiStruct
+class EMCP_WB_AnimResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -143,6 +156,10 @@ class EMCP_WB_AnimResponse : JsonApiStruct
 	bool rebuilt;
 	ref array<string> before;
 	ref array<string> after;
+	//! aeRead: the engine call that loaded the table (Resource.Load or BaseContainerTools.LoadContainer)
+	string loader;
+	//! aeRead: the resource name given to the loaders ({GUID}path, or the bare path when none resolves)
+	string resource;
 
 	void EMCP_WB_AnimResponse()
 	{
@@ -181,6 +198,8 @@ class EMCP_WB_AnimResponse : JsonApiStruct
 		RegV("rebuilt");
 		RegV("before");
 		RegV("after");
+		RegV("loader");
+		RegV("resource");
 	}
 }
 
@@ -208,6 +227,8 @@ class EMCP_WB_Anim : NetApiHandler
 	static const string MODULE_NOT_SUPPORTED = "MODULE_NOT_SUPPORTED";
 	static const string APR_EXTENSION = "apr";
 	static const string TXA_SUFFIX = ".txa";
+	static const string AE_SUFFIX = ".ae";
+	static const string ENGINE_FALSE = "ENGINE_FALSE";
 	static const string REBUILD_CONFIGURATION = "PC";
 	//! The held owner item OI-W4-1 (DEC-067): the step every txa* action answers in next until a profile exists.
 	static const string OWNER_STEP = "owner step OI-W4-1: export one animation export profile (.apr) with the Enfusion Blender Tools add-on into the open project, then call again";
@@ -247,8 +268,10 @@ class EMCP_WB_Anim : NetApiHandler
 			TxaExport(req, resp);
 		else if (req.action == "txaEdit")
 			TxaEdit(req, resp);
+		else if (req.action == "aeRead")
+			AeRead(req, resp);
 		else
-			Answer(resp, "error", INVALID_ARGUMENT, "unknown action: " + req.action, "one of txaProfiles, txaChannels, txaRead, check, txaExport, txaEdit");
+			Answer(resp, "error", INVALID_ARGUMENT, "unknown action: " + req.action, "one of txaProfiles, txaChannels, txaRead, check, txaExport, txaEdit, aeRead");
 
 		return resp;
 	}
@@ -272,7 +295,7 @@ class EMCP_WB_Anim : NetApiHandler
 		string why = "";
 		if (EMCP_WB_Guard.Project(addonId, projectDir, why))
 			return false;
-		Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, why + "; nothing was changed", "install the handlers in the project you have open");
+		Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, why + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(why));
 		return true;
 	}
 
@@ -307,11 +330,14 @@ class EMCP_WB_Anim : NetApiHandler
 		bool addonSeen = false;
 		foreach (string addonGuid : loaded)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.FindProfiles#e7dd02da|then");
 			string addonId = GameProject.GetAddonID(addonGuid);
 			if (addonId == "")
 				continue;
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.FindProfiles#ceeaa035|else");
 			if (addonFilter != "" && addonId != addonFilter)
 				continue;
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.FindProfiles#fda0cdbf|else");
 			addonSeen = true;
 
 			SearchResourcesFilter filter = new SearchResourcesFilter();
@@ -326,12 +352,17 @@ class EMCP_WB_Anim : NetApiHandler
 			s_aAprHits.Clear();
 			if (!searched)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.FindProfiles#d145afbf|then");
 				warnings.Insert("SearchResources returned false for $" + addonId + ":");
 				continue;
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.FindProfiles#d145afbf|else");
 			hits.Sort();
 			foreach (string hit : hits)
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.FindProfiles#3b4d29a5|then");
 				AddProfile(addonId, hit, found, warnings);
+			}
 		}
 		if (addonFilter != "" && !addonSeen)
 		{
@@ -363,9 +394,15 @@ class EMCP_WB_Anim : NetApiHandler
 		string absolute = "";
 		bool resolved = false;
 		if (rel != "" && !rel.Contains(":"))
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.AddProfile#5ec3602c|then");
 			resolved = Workbench.GetAbsolutePath("$" + addonId + ":" + rel, absolute, true);
+		}
 		if (!resolved)
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.AddProfile#d86859f8|then");
 			resolved = Workbench.GetAbsolutePath(hit, absolute, false);
+		}
 		if (!resolved || absolute == "")
 		{
 			warnings.Insert("profile " + EMCP_WB_Guard.ScrubHome(hit) + " is not a file on disk; skipped");
@@ -377,7 +414,10 @@ class EMCP_WB_Anim : NetApiHandler
 		p.m_Folder = FilePath.StripFileName(absolute);
 		p.m_Name = FilePath.StripExtension(FilePath.StripPath(absolute));
 		if (rel != "" && !rel.Contains(":"))
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.AddProfile#5ec3602c|then");
 			p.m_Shown = "$" + addonId + ":" + rel;
+		}
 		else
 			p.m_Shown = EMCP_WB_Guard.ScrubHome(absolute);
 		found.Insert(p);
@@ -436,6 +476,15 @@ class EMCP_WB_Anim : NetApiHandler
 		string lower = path;
 		lower.ToLower();
 		return lower.EndsWith(TXA_SUFFIX);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! True for a path that ends in .ae (any case).
+	static bool IsAe(string path)
+	{
+		string lower = path;
+		lower.ToLower();
+		return lower.EndsWith(AE_SUFFIX);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -524,17 +573,21 @@ class EMCP_WB_Anim : NetApiHandler
 		string why = "";
 		if (!FindProfiles(req.addon, found, resp.warnings, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaProfiles#83e2517c|then");
 			Answer(resp, "error", INVALID_ARGUMENT, why, "an addon id wb_resources addons lists, or omit addon");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaProfiles#83e2517c|else");
 		if (found.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaProfiles#cd8bba53|then");
 			string scope = "any loaded addon";
 			if (req.addon != "")
 				scope = "the addon " + req.addon;
 			NoProfile(resp, scope);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaProfiles#cd8bba53|else");
 
 		array<string> folders = {};
 		array<string> shownFolders = {};
@@ -554,6 +607,7 @@ class EMCP_WB_Anim : NetApiHandler
 		string lastError = "";
 		for (int k = 0; k < folders.Count(); k++)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaProfiles#4f17b8a4|then");
 			string folderAbs = "";
 			foreach (EMCP_WB_AnimProfile owner : found)
 			{
@@ -567,10 +621,12 @@ class EMCP_WB_Anim : NetApiHandler
 			TxaErrCode err = Outcome(exporter, exporter.LoadProfiles(folderAbs));
 			if (err == TxaErrCode.TXAERR_ERROR)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaProfiles#fd030405|then");
 				lastError = "LoadProfiles " + shownFolders.Get(k) + ": " + ErrText(exporter);
 				resp.warnings.Insert(lastError);
 				continue;
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaProfiles#fd030405|else");
 			if (err == TxaErrCode.TXAERR_WARNING)
 				resp.warnings.Insert("LoadProfiles " + shownFolders.Get(k) + ": " + ErrText(exporter));
 			loadedFolders++;
@@ -578,6 +634,7 @@ class EMCP_WB_Anim : NetApiHandler
 			int numProfiles = exporter.GetNumProfiles();
 			for (int i = 0; i < numProfiles; i++)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaProfiles#33127706|then");
 				string profileName = exporter.GetProfileName(i);
 				int channelTotal = exporter.GetProfileChannelCount(i);
 				string shownPath = "";
@@ -628,21 +685,27 @@ class EMCP_WB_Anim : NetApiHandler
 		FindProfiles("", found, notes, why);
 		if (found.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#cd8bba53|then");
 			NoProfile(resp, "any loaded addon");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#cd8bba53|else");
 		int matches = 0;
 		EMCP_WB_AnimProfile p = PickProfile(req.profile, found, matches);
 		if (!p)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#7df5afa7|then");
 			Answer(resp, "error", RESOURCE_NOT_FOUND, "no profile " + req.profile + " in the loaded addons", "a profile txaProfiles lists");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#7df5afa7|else");
 		if (matches > 1)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#519a833c|then");
 			Answer(resp, "error", INVALID_ARGUMENT, matches.ToString() + " profiles match " + req.profile, "name the profile by the path txaProfiles answers");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#519a833c|else");
 
 		TxaExporter exporter = new TxaExporter();
 		TxaErrCode err = Outcome(exporter, exporter.LoadProfiles(p.m_Folder));
@@ -650,18 +713,25 @@ class EMCP_WB_Anim : NetApiHandler
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, "LoadProfiles: " + resp.errMsg, "check the profile with the Enfusion Blender Tools add-on");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#fd030405|else");
 		int profileIndex = exporter.GetProfileIndex(p.m_Name);
 		if (profileIndex == -1)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#553712e2|then");
 			Answer(resp, "error", RESOURCE_NOT_FOUND, "LoadProfiles did not load the profile " + p.m_Name + " from " + p.m_Shown, "check the profile with the Enfusion Blender Tools add-on");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#553712e2|else");
 		int channelTotal = exporter.GetProfileChannelCount(profileIndex);
 		for (int c = 0; c < channelTotal; c++)
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaChannels#4693bbf7|then");
 			resp.channels.Insert(c.ToString() + "|" + exporter.GetProfileChannelName(profileIndex, c) + "|" + exporter.GetProfileChannelGenFn(profileIndex, c));
+		}
 		resp.total = channelTotal;
 		string note = "";
 		if (err == TxaErrCode.TXAERR_WARNING)
@@ -678,28 +748,36 @@ class EMCP_WB_Anim : NetApiHandler
 		string why = "";
 		if (!CleanPath(req.path, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#8f201376|then");
 			Answer(resp, "error", INVALID_ARGUMENT, why, "a project-relative .txa path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#8f201376|else");
 		if (!IsTxa(clean))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#bd749b73|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "path must name a .txa, got " + clean, "a project-relative .txa path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#bd749b73|else");
 		array<ref EMCP_WB_AnimProfile> found = new array<ref EMCP_WB_AnimProfile>();
 		array<string> notes = {};
 		FindProfiles("", found, notes, why);
 		if (found.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#cd8bba53|then");
 			NoProfile(resp, "any loaded addon");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#cd8bba53|else");
 		string absolute = "";
 		if (!Workbench.GetAbsolutePath(clean, absolute, true))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#2350ee17|then");
 			Answer(resp, "error", PATH_NOT_FOUND, "no file " + clean + " on disk", "a .txa that exists (txaExport writes one)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#2350ee17|else");
 
 		int start = 0;
 		int issuedFor = -1;
@@ -718,16 +796,20 @@ class EMCP_WB_Anim : NetApiHandler
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, "TrackLoad " + clean + ": " + resp.errMsg, "check the file; txaExport writes a fresh one");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#fd030405|else");
 		int total = exporter.TrackGetEventCount();
 		resp.eventCount = total;
 		if (req.cursor != "" && issuedFor != total)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#94eeac31|then");
 			Answer(resp, "error", STALE_CURSOR, "the cursor was issued for " + issuedFor.ToString() + " events, the track now has " + total.ToString(), "read again without a cursor");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#94eeac31|else");
 
 		int pageSize = req.limit;
 		if (pageSize <= 0)
@@ -738,14 +820,19 @@ class EMCP_WB_Anim : NetApiHandler
 		if (end > total)
 			end = total;
 		for (int i = start; i < end; i++)
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#4b1bac30|then");
 			resp.events.Insert(EventText(i, exporter.TrackGetEvent(i)));
+		}
 		if (end < total)
 			resp.nextCursor = end.ToString() + ":" + total.ToString();
 
 		foreach (string propKey : req.propNames)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#1b289c9e|then");
 			if (propKey == "")
 				continue;
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaRead#a5ee1191|else");
 			resp.props.Insert(propKey + "=" + EMCP_WB_Guard.ScrubHome(exporter.TrackGetCustomProperty(propKey)));
 		}
 		int shown = end - start;
@@ -778,21 +865,194 @@ class EMCP_WB_Anim : NetApiHandler
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! aeRead: a root variable that is not a string or object array as text. A single object answers
+	//! "<class>" (BaseContainer.GetObject); the types EMCP_WB_Container.ReadValueText reads go through
+	//! it; any other type answers "<TYPE>" with a warning naming the var, as ReadValueText answers ""
+	//! for it. Types are matched by name, so no enum member is named this mod has not compiled against.
+	protected static string AeValueText(BaseContainer root, string varName, DataVarType dataType, array<string> warnings)
+	{
+		string typeName = typename.EnumToString(DataVarType, dataType);
+		if (typeName == "OBJECT")
+		{
+			BaseContainer child = root.GetObject(varName);
+			if (!child)
+				return "<null>";
+			return "<" + child.GetClassName() + ">";
+		}
+		if (EMCP_WB_Container.IsScalar(dataType) || typeName == "VECTOR2" || typeName == "VECTOR3" || typeName == "STRING_ARRAY" || typeName == "RESOURCE_NAME_ARRAY" || typeName == "INTEGER_ARRAY" || typeName == "SCALAR_ARRAY" || typeName == "BOOLEAN_ARRAY")
+			return EMCP_WB_Container.ReadValueText(root, varName, dataType);
+		warnings.Insert(varName + " is a " + typeName + ", which aeRead does not read: answered as <" + typeName + ">");
+		return "<" + typeName + ">";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! aeRead: a .ae loaded by the engine (Resource.Load, else BaseContainerTools.LoadContainer) and its
+	//! root read back. entries: var|index|class|value (a string element has no class; an object item
+	//! has its class and var=value;...). Nothing is opened, fetched or written.
+	protected static void AeRead(EMCP_WB_AnimRequest req, EMCP_WB_AnimResponse resp)
+	{
+		resp.path = req.path;
+		string clean = "";
+		string why = "";
+		if (!CleanPath(req.path, clean, why))
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.AeRead#8f201376|then");
+			Answer(resp, "error", INVALID_ARGUMENT, why, "a project-relative .ae path");
+			return;
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.AeRead#8f201376|else");
+		if (!IsAe(clean))
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.AeRead#86941631|then");
+			Answer(resp, "error", INVALID_ARGUMENT, "path must name a .ae, got " + clean, "a project-relative .ae path");
+			return;
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.AeRead#86941631|else");
+		string absolute = "";
+		if (!Workbench.GetAbsolutePath(clean, absolute, true))
+			resp.warnings.Insert("no loose file " + clean + " (a packed resource, or none)");
+
+		// A {GUID}path request keeps its GUID: the loaders get the full resource name. A bare path is
+		// resolved by the resource database (Workbench.GetResourceName, as PrefabOf and ResourceOf do);
+		// the bare path is loaded only when that names no {GUID}path.
+		string resourceText = clean;
+		int guidEnd = req.path.IndexOf("}");
+		if (req.path.StartsWith("{") && guidEnd > 0)
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.AeRead#60b39b76|then");
+			resourceText = req.path.Substring(0, guidEnd + 1) + clean;
+			// The loader may resolve a {GUID}path by its GUID: a GUID that is not the one the resource
+			// database holds for clean would read another resource and report it as this .ae.
+			ResourceName registered = Workbench.GetResourceName(clean);
+			string registeredText = registered;
+			if (registeredText.StartsWith("{") && registeredText.IndexOf("}") == 17)
+			{
+				string askedGuid = req.path.Substring(0, guidEnd + 1);
+				string heldGuid = registeredText.Substring(0, 18);
+				askedGuid.ToLower();
+				heldGuid.ToLower();
+				if (askedGuid != heldGuid)
+				{
+					Answer(resp, "error", INVALID_ARGUMENT, "the GUID of " + req.path + " is not " + clean + "'s: the resource database names " + registeredText, "pass the .ae bare or with its own GUID");
+					return;
+				}
+			}
+			else
+				resp.warnings.Insert("Workbench.GetResourceName gave no {GUID}path for " + clean + " (got '" + registeredText + "'): the request's GUID is not checked against it");
+		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.AeRead#60b39b76|else");
+			ResourceName named = Workbench.GetResourceName(clean);
+			string namedText = named;
+			if (namedText.StartsWith("{") && namedText.IndexOf("}") == 17)
+				resourceText = namedText;
+			else
+				resp.warnings.Insert("Workbench.GetResourceName gave no {GUID}path for " + clean + " (got '" + namedText + "'); the bare path is loaded");
+		}
+		resp.resource = resourceText;
+		resp.warnings.Insert("Resource.Load may answer from its cache: a file rewritten in this session can read back stale unless it is loaded by its new {GUID}path");
+		ResourceName resourceName = resourceText;
+
+		Resource holder = Resource.Load(resourceName);
+		resp.loader = "Resource.Load";
+		if (!holder || !holder.IsValid())
+		{
+			resp.warnings.Insert("Resource.Load found no valid resource at " + resourceText);
+			holder = BaseContainerTools.LoadContainer(resourceName);
+			resp.loader = "BaseContainerTools.LoadContainer";
+		}
+		if (!holder || !holder.IsValid())
+		{
+			resp.loader = "";
+			Answer(resp, "error", ENGINE_FALSE, "neither Resource.Load nor BaseContainerTools.LoadContainer loaded " + resourceText, "compare the file with a vanilla .ae; register it first (wb_resources register)");
+			return;
+		}
+		// result stays false until the root is read: a table the loader took but no entry of which can
+		// be read proves nothing about the file.
+		BaseResourceObject loadedObject = holder.GetResource();
+		if (!loadedObject)
+		{
+			resp.warnings.Insert("GetResource returned null: the table was loaded but cannot be read");
+			Answer(resp, "ok", "", resp.loader + " loaded " + clean + "; GetResource returned null, nothing read (result false)", "");
+			return;
+		}
+		// The .ae check again on the resource actually loaded, after the engine resolved the name. A
+		// warning, not a refusal: what GetResourceName answers for a loaded .ae is unproven live, and
+		// the pre-load GUID check above is the guard; a refusal here could break the read that works.
+		ResourceName loadedName = loadedObject.GetResourceName();
+		string loadedPath = loadedName;
+		if (loadedPath.StartsWith("{"))
+			loadedPath = loadedName.GetPath();
+		if (loadedPath == "")
+			resp.warnings.Insert("the loaded resource names no path: its .ae extension is checked on the request only");
+		else if (!IsAe(loadedPath))
+			resp.warnings.Insert(resp.loader + " loaded " + EMCP_WB_Guard.ScrubHome(loadedPath) + ", not a .ae, for " + resourceText + ": the entries below may be another file's");
+		BaseContainer root = loadedObject.ToBaseContainer();
+		if (!root)
+		{
+			resp.warnings.Insert("the loaded resource is not a BaseContainer: its entries cannot be read");
+			Answer(resp, "ok", "", resp.loader + " loaded " + clean + "; not a BaseContainer, nothing read (result false)", "");
+			return;
+		}
+		resp.result = true;
+		resp.docClass = root.GetClassName();
+
+		int varCount = root.GetNumVars();
+		for (int v = 0; v < varCount; v++)
+		{
+			string varName = root.GetVarName(v);
+			DataVarType dataType = root.GetDataVarType(v);
+			if (dataType == DataVarType.STRING_ARRAY)
+			{
+				array<string> names = {};
+				if (!root.Get(varName, names))
+				{
+					resp.warnings.Insert("Get " + varName + " returned false");
+					continue;
+				}
+				for (int k = 0; k < names.Count(); k++)
+					resp.events.Insert(varName + "|" + k.ToString() + "||" + EMCP_WB_Guard.ScrubHome(names.Get(k)));
+			}
+			else if (dataType == DataVarType.OBJECT_ARRAY)
+			{
+				BaseContainerList items = root.GetObjectArray(varName);
+				if (!items)
+				{
+					resp.warnings.Insert("GetObjectArray " + varName + " returned null");
+					continue;
+				}
+				for (int n = 0; n < items.Count(); n++)
+					resp.events.Insert(varName + "|" + EventText(n, items.Get(n)));
+			}
+			else
+			{
+				resp.props.Insert(varName + "=" + EMCP_WB_Guard.ScrubHome(AeValueText(root, varName, dataType, resp.warnings)));
+			}
+		}
+		resp.eventCount = resp.events.Count();
+		Answer(resp, "ok", "", resp.loader + " loaded " + clean + ": " + resp.docClass + ", entries: " + resp.eventCount.ToString(), "");
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! txaExport: a new .txa in the project from keys, registered and rebuilt. Every input is checked
 	//! before the dry run answers; nothing is written without confirm.
 	protected static void TxaExport(EMCP_WB_AnimRequest req, EMCP_WB_AnimResponse resp)
 	{
 		if (ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#ad284c18|else");
 		resp.target = req.target;
 		array<ref EMCP_WB_AnimProfile> found = new array<ref EMCP_WB_AnimProfile>();
 		string why = "";
 		FindProfiles("", found, resp.warnings, why);
 		if (found.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#cd8bba53|then");
 			NoProfile(resp, "any loaded addon");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#cd8bba53|else");
 		if (req.profile == "")
 		{
 			Answer(resp, "error", INVALID_ARGUMENT, "profile required", "a profile txaProfiles lists");
@@ -802,87 +1062,113 @@ class EMCP_WB_Anim : NetApiHandler
 		string clean = "";
 		if (!EMCP_WB_Guard.CleanRelative(req.target, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#35dece51|then");
 			Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, why + "; nothing was written", "a project-relative .txa path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#35dece51|else");
 		if (!IsTxa(clean))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#bd749b73|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "target must name a .txa, got " + clean, "a project-relative .txa path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#bd749b73|else");
 		string absolute = "";
 		if (!EMCP_WB_Guard.NewTargetInProject(clean, absolute, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#e73386e4|then");
 			Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, "NewTargetInProject: " + why + "; nothing was written", "a new .txa in a folder of the open project");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#e73386e4|else");
 		string existing = "";
 		if (Workbench.GetAbsolutePath("$" + EMCP_WB_Guard.ProjectId() + ":" + clean, existing, true))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#ab801045|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "the target " + clean + " exists; txaExport writes a new file only, nothing was written", "a target name that is not taken");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#ab801045|else");
 		resp.target = clean;
 
 		if (req.frames <= 0 || req.fps <= 0 || req.channelCount <= 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#069d53ee|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "frames, fps and channelCount must be positive, got " + req.frames.ToString() + ", " + req.fps.ToString() + ", " + req.channelCount.ToString(), "send the keyframe count, the frame rate and the profile's channel count");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#069d53ee|else");
 		array<float> keys = {};
 		if (!ParseFloats(req.keyData, "keyData", keys, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#dae8ac92|then");
 			Answer(resp, "error", INVALID_ARGUMENT, why + "; nothing was written", "keyData as numbers in text");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#dae8ac92|else");
 		array<float> diffs = {};
 		if (!ParseFloats(req.diffData, "diffData", diffs, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#151207d0|then");
 			Answer(resp, "error", INVALID_ARGUMENT, why + "; nothing was written", "diffData as numbers in text, or empty");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#151207d0|else");
 		int perFrameBlock = req.channelCount * req.frames;
 		if (keys.Count() == 0 || keys.Count() % perFrameBlock != 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#2a6b57ec|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "keyData has " + keys.Count().ToString() + " values, not a positive multiple of channelCount * frames = " + perFrameBlock.ToString() + "; nothing was written", "channelCount * frames * N values (the layout probe P-W4-04 records N)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#2a6b57ec|else");
 
 		int matches = 0;
 		EMCP_WB_AnimProfile p = PickProfile(req.profile, found, matches);
 		if (!p)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#7df5afa7|then");
 			Answer(resp, "error", RESOURCE_NOT_FOUND, "no profile " + req.profile + " in the loaded addons", "a profile txaProfiles lists");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#7df5afa7|else");
 		if (matches > 1)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#519a833c|then");
 			Answer(resp, "error", INVALID_ARGUMENT, matches.ToString() + " profiles match " + req.profile, "name the profile by the path txaProfiles answers");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#519a833c|else");
 		TxaExporter exporter = new TxaExporter();
 		TxaErrCode err = Outcome(exporter, exporter.LoadProfiles(p.m_Folder));
 		resp.errCode = err;
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, "LoadProfiles: " + resp.errMsg + "; nothing was written", "check the profile with the Enfusion Blender Tools add-on");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#fd030405|else");
 		if (err == TxaErrCode.TXAERR_WARNING)
 			resp.warnings.Insert("LoadProfiles: " + resp.errMsg);
 		int profileIndex = exporter.GetProfileIndex(p.m_Name);
 		if (profileIndex == -1)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#553712e2|then");
 			Answer(resp, "error", RESOURCE_NOT_FOUND, "LoadProfiles did not load the profile " + p.m_Name + " from " + p.m_Shown + "; nothing was written", "check the profile with the Enfusion Blender Tools add-on");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#553712e2|else");
 		int profileChannels = exporter.GetProfileChannelCount(profileIndex);
 		if (profileChannels != req.channelCount)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#266e9598|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "channelCount " + req.channelCount.ToString() + " is not the profile's " + profileChannels.ToString() + "; nothing was written", "wb_anim txaChannels lists the profile's channels");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#266e9598|else");
 
 		if (!req.confirm)
 		{
@@ -896,9 +1182,11 @@ class EMCP_WB_Anim : NetApiHandler
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, "TrackReset: " + resp.errMsg + "; nothing was written", "check frames, fps and the profile");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#fd030405|else");
 		if (err == TxaErrCode.TXAERR_WARNING)
 			resp.warnings.Insert("TrackReset: " + resp.errMsg);
 		err = Outcome(exporter, exporter.TrackSetChannels(req.channelCount, req.frames, keys, diffs));
@@ -906,9 +1194,11 @@ class EMCP_WB_Anim : NetApiHandler
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, "TrackSetChannels: " + resp.errMsg + "; nothing was written", "check the keyData layout against the message");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#fd030405|else");
 		if (err == TxaErrCode.TXAERR_WARNING)
 			resp.warnings.Insert("TrackSetChannels: " + resp.errMsg);
 		err = Outcome(exporter, exporter.TrackExport());
@@ -916,9 +1206,11 @@ class EMCP_WB_Anim : NetApiHandler
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, "TrackExport: " + resp.errMsg, "read the Workbench log");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#fd030405|else");
 		if (err == TxaErrCode.TXAERR_WARNING)
 			resp.warnings.Insert("TrackExport: " + resp.errMsg);
 
@@ -926,16 +1218,20 @@ class EMCP_WB_Anim : NetApiHandler
 		resp.written = Workbench.GetAbsolutePath("$" + EMCP_WB_Guard.ProjectId() + ":" + clean, writtenAbs, true);
 		if (!resp.written)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#96af0ecb|then");
 			Answer(resp, "error", SAVE_FAILED, "TrackExport answered without error but no file " + clean + " is in the project", "read the Workbench log");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#96af0ecb|else");
 
 		ResourceManager resourceManager = Workbench.GetModule(ResourceManager);
 		if (!resourceManager)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#7fc95492|then");
 			Answer(resp, "error", SAVE_FAILED, "the file was written but the Resource Manager is not open (GetModule returned null), so it was not registered", "wb_resources register " + clean);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaExport#7fc95492|else");
 		bool registerAnswer = resourceManager.RegisterResourceFile(absolute, false);
 		string resourceId = EMCP_WB_ResourcesUtil.MetaIdOf(resourceManager, absolute);
 		resp.registered = resourceId != "";
@@ -956,6 +1252,7 @@ class EMCP_WB_Anim : NetApiHandler
 	{
 		if (ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#ad284c18|else");
 		resp.path = req.path;
 		array<ref EMCP_WB_AnimProfile> found = new array<ref EMCP_WB_AnimProfile>();
 		array<string> notes = {};
@@ -963,55 +1260,73 @@ class EMCP_WB_Anim : NetApiHandler
 		FindProfiles("", found, notes, why);
 		if (found.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#cd8bba53|then");
 			NoProfile(resp, "any loaded addon");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#cd8bba53|else");
 
 		string clean = "";
 		if (!EMCP_WB_Guard.CleanRelative(req.path, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#f39d954e|then");
 			Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, why + "; nothing was changed", "a project-relative .txa path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#f39d954e|else");
 		if (!IsTxa(clean))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#bd749b73|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "path must name a .txa, got " + clean, "a project-relative .txa path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#bd749b73|else");
 		string absolute = "";
 		if (!EMCP_WB_Guard.TargetExistsInProject(clean, absolute, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#fd31d019|then");
 			Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, "TargetExistsInProject: " + why + "; nothing was changed", "a .txa of the open project");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#fd31d019|else");
 		resp.path = clean;
 
 		string op = req.op;
 		if (op != "add" && op != "edit" && op != "erase" && op != "setProp" && op != "clearProps")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#153f4571|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "op must be add, edit, erase, setProp or clearProps, got '" + op + "'", "one of add, edit, erase, setProp, clearProps");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#153f4571|else");
 		if (op == "add" && req.eventType != "generic" && req.eventType != "audio" && req.eventType != "weighted")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#983f6b88|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "eventType must be generic, audio or weighted, got '" + req.eventType + "'", "one of generic, audio, weighted");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#983f6b88|else");
 		if (req.fields.Count() != req.values.Count())
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#6518c3fe|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "fields has " + req.fields.Count().ToString() + " names and values " + req.values.Count().ToString() + "; they pair by position", "one value per field");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#6518c3fe|else");
 		if (op == "edit" && req.fields.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#26b05b17|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "edit needs fields and values", "the event vars to set (txaRead lists them)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#26b05b17|else");
 		if (op == "setProp" && req.propName == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#a70dcdd8|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "setProp needs propName", "the custom property's name");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#a70dcdd8|else");
 
 		TxaExporter exporter = new TxaExporter();
 		TxaErrCode err = Outcome(exporter, exporter.TrackLoad(absolute, ""));
@@ -1019,19 +1334,24 @@ class EMCP_WB_Anim : NetApiHandler
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, "TrackLoad " + clean + ": " + resp.errMsg + "; nothing was changed", "check the file with wb_anim txaRead");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#fd030405|else");
 		int total = exporter.TrackGetEventCount();
 		resp.eventCount = total;
 
 		if (op == "edit" || op == "erase")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#b51d1147|then");
 			if (req.index < 0 || req.index >= total)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#ece21889|then");
 				Answer(resp, "error", ITEM_NOT_FOUND, "no event " + req.index.ToString() + " (the track has " + total.ToString() + "); nothing was changed", "an index txaRead lists");
 				return;
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#ece21889|else");
 			BaseContainer current = exporter.TrackGetEvent(req.index);
 			resp.before.Insert(EventText(req.index, current));
 			if (op == "edit")
@@ -1064,20 +1384,31 @@ class EMCP_WB_Anim : NetApiHandler
 				resp.after.Insert("erased; the events after it move down by one");
 			}
 		}
-		else if (op == "add")
-		{
-			resp.after.Insert(total.ToString() + "|" + req.eventType + "|");
-			for (int a = 0; a < req.fields.Count(); a++)
-				resp.after.Insert(req.fields.Get(a) + "=" + EMCP_WB_Guard.ScrubHome(req.values.Get(a)));
-		}
-		else if (op == "setProp")
-		{
-			resp.before.Insert(req.propName + "=" + EMCP_WB_Guard.ScrubHome(exporter.TrackGetCustomProperty(req.propName)));
-			resp.after.Insert(req.propName + "=" + EMCP_WB_Guard.ScrubHome(req.propValue));
-		}
 		else
 		{
-			resp.after.Insert("every custom property cleared");
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#b51d1147|else");
+			if (op == "add")
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#b36df6c0|then");
+				resp.after.Insert(total.ToString() + "|" + req.eventType + "|");
+				for (int a = 0; a < req.fields.Count(); a++)
+					resp.after.Insert(req.fields.Get(a) + "=" + EMCP_WB_Guard.ScrubHome(req.values.Get(a)));
+			}
+			else
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#b36df6c0|else");
+				if (op == "setProp")
+				{
+					EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#e95ee0a5|then");
+					resp.before.Insert(req.propName + "=" + EMCP_WB_Guard.ScrubHome(exporter.TrackGetCustomProperty(req.propName)));
+					resp.after.Insert(req.propName + "=" + EMCP_WB_Guard.ScrubHome(req.propValue));
+				}
+				else
+				{
+					EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#e95ee0a5|else");
+					resp.after.Insert("every custom property cleared");
+				}
+			}
 		}
 
 		if (!req.confirm)
@@ -1091,9 +1422,11 @@ class EMCP_WB_Anim : NetApiHandler
 		}
 		if (!TXA_EDIT_PROVEN)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#78dc1ff1|then");
 			Answer(resp, EMCP_WB_Guard.REFUSED, UNPROVEN, "txaEdit writes wait for probe P-W4-06 (where TrackExport writes after TrackLoad, and whether edits survive the round trip); nothing was changed", "txaExport a new .txa with the wanted content");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.TxaEdit#78dc1ff1|else");
 		ApplyEdit(req, resp, exporter, clean, absolute);
 	}
 
@@ -1108,6 +1441,7 @@ class EMCP_WB_Anim : NetApiHandler
 		TxaErrCode err = TxaErrCode.TXAERR_OK;
 		if (op == "add")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#b36df6c0|then");
 			touched = exporter.TrackGetEventCount();
 			if (req.eventType == "generic")
 				err = Outcome(exporter, exporter.TrackAddGenericEvent());
@@ -1116,28 +1450,46 @@ class EMCP_WB_Anim : NetApiHandler
 			else
 				err = Outcome(exporter, exporter.TrackAddWeightedEvent());
 		}
-		else if (op == "erase")
+		else
 		{
-			err = Outcome(exporter, exporter.TrackEraseEvent(req.index));
-		}
-		else if (op == "setProp")
-		{
-			err = Outcome(exporter, exporter.TrackSetCustomProperty(req.propName, req.propValue));
-		}
-		else if (op == "clearProps")
-		{
-			err = Outcome(exporter, exporter.TrackClearCustomProperties());
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#b36df6c0|else");
+			if (op == "erase")
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#6bc04d9f|then");
+				err = Outcome(exporter, exporter.TrackEraseEvent(req.index));
+			}
+			else
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#6bc04d9f|else");
+				if (op == "setProp")
+				{
+					EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#e95ee0a5|then");
+					err = Outcome(exporter, exporter.TrackSetCustomProperty(req.propName, req.propValue));
+				}
+				else
+				{
+					EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#e95ee0a5|else");
+					if (op == "clearProps")
+					{
+						EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#5b4d85d9|then");
+						err = Outcome(exporter, exporter.TrackClearCustomProperties());
+					}
+				}
+			}
 		}
 		resp.errCode = err;
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, op + ": " + resp.errMsg + "; nothing was written", "check the request against wb_anim txaRead");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#fd030405|else");
 
 		if ((op == "edit" || op == "add") && req.fields.Count() > 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#29156a97|then");
 			BaseContainer ev = exporter.TrackEditEvent(touched);
 			if (!ev)
 			{
@@ -1161,31 +1513,49 @@ class EMCP_WB_Anim : NetApiHandler
 				}
 			}
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#29156a97|else");
+		}
 
 		err = Outcome(exporter, exporter.TrackExport());
 		resp.errCode = err;
 		resp.errMsg = ErrText(exporter);
 		if (err == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#fd030405|then");
 			Answer(resp, "error", TXA_ERROR, "TrackExport: " + resp.errMsg, "read the Workbench log");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#fd030405|else");
 		resp.written = true;
 
 		TxaExporter reread = new TxaExporter();
 		TxaErrCode reloadErr = Outcome(reread, reread.TrackLoad(absolute, ""));
 		if (reloadErr == TxaErrCode.TXAERR_ERROR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#40162290|then");
 			Answer(resp, "error", SAVE_FAILED, "written, but the reload failed: " + ErrText(reread), "read the track with wb_anim txaRead");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#40162290|else");
 		resp.after.Clear();
 		int total = reread.TrackGetEventCount();
 		resp.eventCount = total;
 		if (op == "setProp")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#e95ee0a5|then");
 			resp.after.Insert(req.propName + "=" + EMCP_WB_Guard.ScrubHome(reread.TrackGetCustomProperty(req.propName)));
-		else if ((op == "edit" || op == "add") && touched >= 0 && touched < total)
-			resp.after.Insert(EventText(touched, reread.TrackGetEvent(touched)));
+		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#e95ee0a5|else");
+			if ((op == "edit" || op == "add") && touched >= 0 && touched < total)
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Anim.ApplyEdit#f87beaae|then");
+				resp.after.Insert(EventText(touched, reread.TrackGetEvent(touched)));
+			}
+		}
 		Answer(resp, "ok", "", op + " written to " + clean + "; events now " + total.ToString(), "");
 	}
 }

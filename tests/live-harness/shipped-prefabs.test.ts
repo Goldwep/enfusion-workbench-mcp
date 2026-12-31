@@ -161,6 +161,24 @@ describe("file writes: project, target, dry run, then the engine", () => {
     );
   });
 
+  it("moveToPrefab refuses a prefab that is not a project file before any edit (A031)", () => {
+    const body = method(src, "MoveToPrefab");
+    inOrder(
+      body,
+      [
+        "EMCP_WB_PrefabsUtil.AncestorName(instance)",
+        "prefabResource.GetPath()",
+        "if (!EMCP_WB_Guard.TargetExistsInProject(prefabPath, targetAbsolute, targetWhy))",
+        "EMCP_WB_PrefabsUtil.BeginEdit(api, undo, resp)",
+        "api.MoveEntitiesToPrefab(",
+      ],
+      "MoveToPrefab",
+    );
+    expect(body).toMatch(
+      /if \(!EMCP_WB_Guard\.TargetExistsInProject\(prefabPath, targetAbsolute, targetWhy\)\)\s*\{\s*EMCP_WB_PrefabsUtil\.Refuse\(resp, EMCP_WB_Guard\.NOT_IN_PROJECT,[^\n]*\s*return;/,
+    );
+  });
+
   it("every dry run says nothing was written", () => {
     for (const m of ["CreateTemplate", "SaveTemplate", "FromPrefab"]) {
       const body = method(src, m);

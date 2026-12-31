@@ -9,15 +9,19 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import AdmZip from "adm-zip";
 import { dirname, join } from "node:path";
 import { checkPlan } from "../../scripts/live/dry-run.js";
 import { REPO_ROOT, SANDBOX_NAME } from "../../scripts/live/paths.js";
 import { loadPolicy } from "../../scripts/live/policy.js";
 import { validateQueue } from "../../scripts/live/preflight.js";
-import { BUSY_GRACE_MS } from "../../scripts/census/live/common.js";
+import { BUSY_GRACE_MS, windowVerdict } from "../../scripts/census/live/common.js";
 import type { WindowInfo } from "../../scripts/live/s-c-natives.js";
 import {
   ANIM_SET,
+  APR,
+  APR_ENTRY,
+  APR_ZIP_REL,
   BATTERY_SNAPSHOT_FILE,
   BLOCKED_OI_W4_1,
   BT,
@@ -44,6 +48,7 @@ import {
   W4_CONTRACTS,
   W4_ROOT,
   WATCH_OPTIONS,
+  WORKBENCH_WINDOWS,
   buildActionPlan,
   buildQueue,
   buildSteps,
@@ -65,7 +70,12 @@ import {
   runPlant,
   runRollback,
   selectSteps,
+  aprZipPath,
+  readZipEntry,
+  APR_MAX_BYTES,
   textResponse,
+  watchOptions,
+  type ExportProfileRead,
   type OfflineIo,
   type ToolResponse,
   type W4Deps,
@@ -748,6 +758,150 @@ describe("W4 battery: runner stop rules", () => {
   });
 });
 
+describe("W4 cold run 3 fix: the Qt menu popup pair on the hand step (w4-90, DEC-122)", () => {
+  const win = (over: Partial<WindowInfo>): WindowInfo => ({
+    hwnd: 1,
+    pid: PID,
+    className: "Qt683QWindowIcon",
+    title: "Enfusion Workbench - EMCP2 sandbox (2.0 live lane)",
+    owner: 0,
+    enabled: true,
+    rect: [0, 0, 10, 10],
+    monitor: [0, 0, 10, 10],
+    primary: true,
+    ...over,
+  });
+  const MAIN = [win({})];
+  /** Cold run 3's windowsAdded on w4-90 exactly: the File menu popup and its shadow. */
+  const PAIR = [
+    win({
+      hwnd: 7,
+      className: "Qt683QWindowPopupDropShadowSaveBits",
+      title: "Arma Reforger Workbench",
+    }),
+    win({ hwnd: 8, className: "SysShadow", title: "" }),
+  ];
+  const step = (id: string) => only(id)[0]!;
+
+  it("only the hand step admits the popup pair; every other option is WATCH_OPTIONS'", () => {
+    expect(step("w4-90-pap-save-hand").hand).toBe(true);
+    expect(watchOptions(step("w4-90-pap-save-hand"))).toEqual({ ...WATCH_OPTIONS, popups: true });
+    expect(watchOptions(step("w4-30-module-info"))).toEqual(WATCH_OPTIONS);
+    expect(
+      buildSteps()
+        .filter((s) => watchOptions(s).popups === true)
+        .map((s) => s.id),
+    ).toEqual(["w4-90-pap-save-hand"]);
+  });
+
+  it("the rule: the pair goes through on the hand step and still stops a non-hand step", () => {
+    const change = { added: PAIR, disabled: [] };
+    expect(
+      windowVerdict(change, WORKBENCH_WINDOWS, watchOptions(step("w4-90-pap-save-hand"))),
+    ).toBeNull();
+    expect(
+      windowVerdict(change, WORKBENCH_WINDOWS, watchOptions(step("w4-30-module-info")))?.kind,
+    ).toBe("stopped");
+  });
+
+  it("a disabled or owned popup-class window is still a handoff on the hand step", () => {
+    const opt = watchOptions(step("w4-90-pap-save-hand"));
+    for (const w of [
+      win({
+        hwnd: 9,
+        className: "Qt683QWindowPopupDropShadowSaveBits",
+        title: "x",
+        enabled: false,
+      }),
+      win({ hwnd: 9, className: "Qt683QWindowPopupDropShadowSaveBits", title: "x", owner: 1 }),
+    ])
+      expect(windowVerdict({ added: [w], disabled: [] }, WORKBENCH_WINDOWS, opt)?.kind).toBe(
+        "handoff",
+      );
+  });
+
+  /** Windows read MAIN until the first tool call, then MAIN plus the pair. */
+  function pairDeps(): ReturnType<typeof fakeDeps> {
+    let menu = false;
+    return fakeDeps({
+      tool: () => {
+        menu = true;
+        return NAMED;
+      },
+      windows: () => (menu ? [...MAIN, ...PAIR] : MAIN),
+    });
+  }
+
+  it("end to end: the hand step with the menu open is not STOPPED (its probe is recorded)", async () => {
+    const o = opts("handpopup");
+    const deps = pairDeps();
+    plantFake(o, deps, [...PLANTED, OFF_PAP]);
+    const write = deps.writeBytes;
+    deps.writeBytes = (p, b) => {
+      write(p, b);
+      if (/hand-.+\.request\.json$/.test(p.replace(/\\/g, "/")))
+        write(p.replace(/\.request\.json$/, ".json"), Buffer.from(JSON.stringify({ saved: true })));
+    };
+    const r = await runBattery(only("w4-90-pap-save-hand"), deps, o);
+    expect(r.records[0]!.status, r.records[0]!.detail).not.toBe("STOPPED");
+    expect(r.records[0]!.probes[0]!.id).toBe("P-W4-12");
+  });
+
+  it("end to end: the same pair on a non-hand step is still a STOP", async () => {
+    const o = opts("nonhandpopup");
+    const deps = pairDeps();
+    plantFake(o, deps);
+    const r = await runBattery(only("w4-30-module-info"), deps, o);
+    expect(r.records[0]!.status).toBe("STOPPED");
+    expect(r.records[0]!.detail).toContain("Qt683QWindowPopupDropShadowSaveBits");
+  });
+});
+
+describe("W4 battery: the export-profile zip read (OI-W4-1, DEC-113)", () => {
+  /** A zip built here, shaped like the Tools' EBT-ArmaReforger-Data.zip (deflated entries). */
+  function fixtureZip(entries: Record<string, string>): string {
+    const z = new AdmZip();
+    for (const [name, text] of Object.entries(entries)) z.addFile(name, Buffer.from(text));
+    const dir = mkdtempSync(join(TMP, "zip-"));
+    const p = join(dir, "EBT-ArmaReforger-Data.zip");
+    z.writeZip(p);
+    return p;
+  }
+  const BODY = "AnimExportProfile {\n " + "Channel x {}\n ".repeat(200) + "}\n";
+
+  it("the zip lies under the configured Tools folder", () => {
+    expect(APR_ZIP_REL).toEqual(["Blender", "EBT-ArmaReforger-Data.zip"]);
+    expect(aprZipPath("D:/Tools").replace(/\\/g, "/")).toBe(
+      "D:/Tools/Blender/EBT-ArmaReforger-Data.zip",
+    );
+  });
+
+  it("reads the entry's bytes back exactly", () => {
+    const zip = fixtureZip({ [APR_ENTRY]: BODY, "anims/export_profiles/999_Empty.apr": "x" });
+    const r = readZipEntry(zip, APR_ENTRY);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.bytes.toString()).toBe(BODY);
+      expect(r.from.endsWith(`!${APR_ENTRY}`)).toBe(true);
+    }
+  });
+
+  it("a missing zip, a missing entry or a non-zip file is a reason, never a throw", () => {
+    const none = readZipEntry(join(TMP, "absent.zip"), APR_ENTRY);
+    expect(none).toMatchObject({ ok: false, reason: expect.stringContaining("no zip at") });
+    const other = readZipEntry(fixtureZip({ "anims/other.apr": "x" }), APR_ENTRY);
+    expect(other).toMatchObject({ ok: false, reason: expect.stringContaining("holds no entry") });
+    const bad = join(mkdtempSync(join(TMP, "bad-")), "x.zip");
+    writeFileSync(bad, "not a zip");
+    expect(readZipEntry(bad, APR_ENTRY).ok).toBe(false);
+  });
+
+  it("an entry larger than APR_MAX_BYTES is refused before it is inflated", () => {
+    const big = readZipEntry(fixtureZip({ [APR_ENTRY]: "x".repeat(APR_MAX_BYTES + 1) }), APR_ENTRY);
+    expect(big).toMatchObject({ ok: false, reason: expect.stringContaining(`over ${APR_MAX_BYTES}`) });
+  });
+});
+
 describe("W4 battery: net-zero", () => {
   function realFsDeps(): W4Deps {
     const base = fakeDeps({});
@@ -821,6 +975,7 @@ describe("W4 battery: net-zero", () => {
 describe("W4 battery: plant and rollback", () => {
   function memIo(
     running: number[] = [],
+    profile: ExportProfileRead = { ok: true, bytes: Buffer.from("APR"), from: "zip!entry" },
   ): OfflineIo & { files: Map<string, Buffer>; dirs: Set<string> } {
     const files = new Map<string, Buffer>();
     const dirs = new Set<string>();
@@ -851,6 +1006,7 @@ describe("W4 battery: plant and rollback", () => {
         for (const d of [...dirs]) if (d === n(p) || d.startsWith(n(p) + "/")) dirs.delete(d);
       },
       readVanilla: async (v) => Buffer.from(`vanilla ${v}`),
+      readExportProfile: async () => profile,
       log: () => undefined,
     };
   }
@@ -876,6 +1032,46 @@ describe("W4 battery: plant and rollback", () => {
     ).toBe(true);
     expect(await runPlant(SB, SIT, true, io)).toBe(EXIT.refused);
     expect(await runPlant(SB, SIT, true, memIo([7]))).toBe(EXIT.refused);
+  });
+
+  it("plants the export profile into _throwaway/W4/txa/ and records it (DEC-113)", async () => {
+    const io = memIo();
+    expect(await runPlant(SB, SIT, true, io)).toBe(EXIT.done);
+    expect(APR.startsWith(`${W4_ROOT}/txa/`)).toBe(true);
+    expect(io.files.get(`${SB}/${APR}`)?.toString()).toBe("APR");
+    const rec = JSON.parse(io.files.get(`${SIT}/${PLANT_FILE}`)!.toString()) as Raw;
+    expect(Object.keys(rec.files as Raw)).toContain(APR);
+    expect(rec.apr).toMatchObject({ entry: APR_ENTRY, rel: APR, status: "planted", bytes: 3 });
+  });
+
+  it("a missing zip or entry is recorded plainly and the plant still succeeds", async () => {
+    const logged: string[] = [];
+    const io = memIo([], { ok: false, reason: "no zip at C:/T/Blender/EBT-ArmaReforger-Data.zip" });
+    io.log = (l) => logged.push(l);
+    expect(await runPlant(SB, SIT, true, io)).toBe(EXIT.done);
+    expect(io.files.has(`${SB}/${APR}`)).toBe(false);
+    for (const rel of PLANTED) expect(io.files.has(`${SB}/${rel}`), rel).toBe(true);
+    const rec = JSON.parse(io.files.get(`${SIT}/${PLANT_FILE}`)!.toString()) as Raw;
+    expect(Object.keys(rec.files as Raw)).not.toContain(APR);
+    expect(rec.apr).toMatchObject({ status: "missing", reason: expect.stringContaining("no zip") });
+    expect(String((rec.apr as Raw).effect)).toContain(BLOCKED_OI_W4_1);
+    expect(logged.some((l) => l.includes("export profile not planted"))).toBe(true);
+  });
+
+  it("rollback counts the planted profile in its listing and removes it", async () => {
+    const logged: string[] = [];
+    const io = memIo();
+    await runPlant(SB, SIT, true, io);
+    io.log = (l) => logged.push(l);
+    expect(runRollback(SB, SIT, true, io)).toBe(EXIT.done);
+    expect(io.files.has(`${SB}/${APR}`)).toBe(false);
+    const listing = JSON.parse(
+      io.files.get(`${SIT}/throwaway-w4-listing.json`)!.toString(),
+    ) as Array<{ rel: string }>;
+    expect(listing.map((f) => `${W4_ROOT}/${f.rel}`)).toContain(APR);
+    expect(logged).toContain(
+      `rollback: ${PLANTED.length + 1} of ${PLANTED.length + 1} planted file(s) listed`,
+    );
   });
 
   it("rollback lists and removes _throwaway/W4/ only", async () => {
@@ -946,7 +1142,9 @@ describe("W4 cold run fix-up: the play-mode transition (w4-60, 1.9.0.37)", () =>
   it("every polled step watches with the W5 busy-window grace (W8's WATCH_OPTIONS)", () => {
     expect(WATCH_OPTIONS).toEqual({ popups: false, busyGraceMs: BUSY_GRACE_MS });
     const src = readFileSync(join(REPO_ROOT, SCRIPT_PATH), "utf8");
-    expect(src).toContain("s.run(ctx), WATCH_OPTIONS)");
+    expect(src).toMatch(/\(\) => s\.run\(ctx\),\s+watchOptions\(s\),?\s*\)/);
+    for (const s of buildSteps().filter((x) => !x.hand))
+      expect(watchOptions(s), s.id).toEqual(WATCH_OPTIONS);
   });
 
   it("a transient tool window during play entry is not a handoff", async () => {

@@ -23,13 +23,13 @@ afterEach(() => rmSync(TMP, { recursive: true, force: true }));
 /** Vanilla shape (Configs/Factions/CIV.conf, Dummy.conf): FactionKey, FactionColor floats, UIInfo.Name. */
 function goodFactionConf(key = "US", name = "United States Army", color = "0.04 0.08 0.12 1"): string {
   return [
-    `SCR_Faction {`,
+    "SCR_Faction {",
     ` FactionKey "${key}"`,
     ` FactionColor ${color}`,
-    ` UIInfo SCR_FactionUIInfo "{56B49118D8D0A9C5}" {`,
+    " UIInfo SCR_FactionUIInfo \"{56B49118D8D0A9C5}\" {",
     `  Name "${name}"`,
-    ` }`,
-    `}`,
+    " }",
+    "}",
   ].join("\n");
 }
 
@@ -37,7 +37,7 @@ describe("validateFactionFile — F1 required fields", () => {
   it("flags missing FactionKey", () => {
     const findings = validateFactionFile(
       "test.conf",
-      [`SCR_Faction {`, ` FactionColor 0 0 0 1`, `}`].join("\n"),
+      ["SCR_Faction {", " FactionColor 0 0 0 1", "}"].join("\n"),
     );
     const keyErr = findings.find((f) => f.path === "FactionKey");
     expect(keyErr?.severity).toBe("error");
@@ -46,7 +46,7 @@ describe("validateFactionFile — F1 required fields", () => {
   it("warns on missing UIInfo and FactionColor on a non-inheriting file", () => {
     const findings = validateFactionFile(
       "test.conf",
-      [`SCR_Faction {`, ` FactionKey "US"`, `}`].join("\n"),
+      ["SCR_Faction {", " FactionKey \"US\"", "}"].join("\n"),
     );
     expect(findings.find((f) => f.path === "UIInfo")?.severity).toBe("warning");
     expect(findings.find((f) => f.path === "FactionColor")?.severity).toBe("warning");
@@ -56,9 +56,9 @@ describe("validateFactionFile — F1 required fields", () => {
     const findings = validateFactionFile(
       "test.conf",
       [
-        `SCR_Faction : "{E7B7EA4823DD81F0}Configs/Factions/BLUFOR.conf" {`,
-        ` FactionKey "US"`,
-        `}`,
+        "SCR_Faction : \"{E7B7EA4823DD81F0}Configs/Factions/BLUFOR.conf\" {",
+        " FactionKey \"US\"",
+        "}",
       ].join("\n"),
     );
     expect(findings).toEqual([]);
@@ -68,13 +68,13 @@ describe("validateFactionFile — F1 required fields", () => {
     const findings = validateFactionFile(
       "test.conf",
       [
-        `SCR_Faction "SCR_Faction" {`,
-        ` m_sFactionKey "US"`,
-        ` m_sFactionName "United States"`,
-        ` m_FactionColor {`,
-        `  R 10`,
-        ` }`,
-        `}`,
+        "SCR_Faction \"SCR_Faction\" {",
+        " m_sFactionKey \"US\"",
+        " m_sFactionName \"United States\"",
+        " m_FactionColor {",
+        "  R 10",
+        " }",
+        "}",
       ].join("\n"),
     );
     for (const bad of ["m_sFactionKey", "m_sFactionName", "m_FactionColor"]) {
@@ -160,13 +160,13 @@ describe("validateFaction (project-wide F5 orphan)", () => {
     const root = setup({
       "Configs/Factions/US.conf": goodFactionConf("US", "United States"),
       "Prefabs/Soldier.et": [
-        `GenericEntity {`,
-        ` components {`,
-        `  SCR_FactionAffiliationComponent {`,
-        `   "faction affiliation" "US"`,
-        `  }`,
-        ` }`,
-        `}`,
+        "GenericEntity {",
+        " components {",
+        "  SCR_FactionAffiliationComponent {",
+        "   \"faction affiliation\" \"US\"",
+        "  }",
+        " }",
+        "}",
       ].join("\n"),
     });
     const orphan = validateFaction(root).find((f) => f.message.includes("Orphan faction"));
@@ -177,7 +177,7 @@ describe("validateFaction (project-wide F5 orphan)", () => {
 describe("validateFaction — file targeting", () => {
   it("validates a single .conf when pointed at the file directly", () => {
     const root = setup({
-      "Configs/Factions/Bad.conf": [`SCR_Faction {`, ` FactionKey "lowercase"`, `}`].join("\n"),
+      "Configs/Factions/Bad.conf": ["SCR_Faction {", " FactionKey \"lowercase\"", "}"].join("\n"),
     });
     const findings = validateFaction(join(root, "Configs", "Factions", "Bad.conf"));
     expect(

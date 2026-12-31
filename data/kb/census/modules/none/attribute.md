@@ -1,28 +1,28 @@
 # Census: no module, kind attribute
 
-9086 rows (0 aggregate excluded).
+9100 rows (0 aggregate excluded).
 
 ## What it is
 
-Module none: api 9086. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module none: api 9100. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 ## By dimension and tier
 
 | dim | T0 | T1 | T2 | T3 | T4 | T5 | total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| api | 1 | 16 | 9069 | 0 | 0 | 0 | 9086 |
+| api | 1 | 16 | 9083 | 0 | 0 | 0 | 9100 |
 
 ## By kind
 
-- attribute: 9086
+- attribute: 9100
 
 ## By risk
 
-- safe: 9086
+- safe: 9100
 
 ## Rows by kind
 
-### attribute (9086)
+### attribute (9100)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Module none: api 9086. Seen in builds 1.8.0.13 to 1.9.0.37.
 | api:AvailableActionLayoutBehavior#attr:m_sCheckHUD | T2/T2 | candidate: net-api-handler | none |
 | api:AvailableActionLayoutBehaviorBase#attr:m_fOffsetY | T2/T2 | candidate: net-api-handler | none |
 
-9046 more: wb_census find with module=none kind=attribute.
+9060 more: wb_census find with module=none kind=attribute.
 
 ## Below target (17)
 
@@ -94,6 +94,23 @@ Module none: api 9086. Seen in builds 1.8.0.13 to 1.9.0.37.
 | api:SCR_WheelSlotInfo#attr:m_iWheelIndex | T1/T2 | candidate: net-api-handler |
 | api:attribute/ButtonAttribute | T0/T2 | candidate: gui-automation |
 
-## Dispositions (0)
+## Dispositions (16)
 
-No row of this module carries a disposition.
+| id | kind | why | evidence |
+| --- | --- | --- | --- |
+| api:SCR_ChangeBallisticPageAction#attr:m_iStep | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:SCR_FlashlightComponent#attr:m_vFlashlightAdjustOffset | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:SCR_GameplaySettings#attr:m_bGamepadFreelookInAircraft | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:SCR_LoiterCustomAnimData#attr:m_eLoiterItemPreset | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:SCR_ParticleContactComponentClass#attr:m_Particle | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_ParticleContactComponent (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_ParticleContactComponent.m_Particle (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_ParticleContactComponentClass#attr:m_bFirstContactOnly | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_ParticleContactComponent (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_ParticleContactComponent.m_bFirstContactOnly (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_ParticleContactComponentClass#attr:m_bParticleOriented | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_ParticleContactComponent (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_ParticleContactComponent.m_bParticleOriented (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_ParticleContactComponentClass#attr:m_bPlayParticle | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_ParticleContactComponent (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_ParticleContactComponent.m_bPlayParticle (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_ParticleContactComponentClass#attr:m_iEffectIndex | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_ParticleContactComponent (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_ParticleContactComponent.m_iEffectIndex (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_ParticleContactComponentClass#attr:m_iGameMaterialEffect | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_ParticleContactComponent (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_ParticleContactComponent.m_iGameMaterialEffect (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_VehicleDustPerWheelClass#attr:m_aWheels | absent-in-build | Removed since 1.8.0.13: only 1.8.0.13 sources; its enumerator ran in full on 1.9.0.42 (carry_over empty) and did not see it; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| api:SCR_VehicleDustPerWheelClass#attr:m_fDustStartSpeed | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_VehicleDustPerWheel (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_VehicleDustPerWheel.m_fDustStartSpeed (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_VehicleDustPerWheelClass#attr:m_fDustTopSpeed | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_VehicleDustPerWheel (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_VehicleDustPerWheel.m_fDustTopSpeed (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_VehicleDustPerWheelClass#attr:m_fMaxDistanceVisible | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_VehicleDustPerWheel (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_VehicleDustPerWheel.m_fMaxDistanceVisible (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_VehicleDustPerWheelClass#attr:m_iVehicleIndex | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_VehicleDustPerWheel (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_VehicleDustPerWheel.m_iVehicleIndex (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |
+| api:SCR_WheelSlotInfo#attr:m_iWheelIndex | duplicate-of | Not absent: on 1.9.0.42 the field is an engine-native variable of SCR_WheelSlotInfo (its 1.9.0.42 script declares no such attribute and the class derives from an engine class), read by the live engine walk L08 as schema:SCR_WheelSlotInfo.m_iWheelIndex (EV-DEC123-008). The script attribute E15 saw on 1.8.0.13 is gone, the field is not; the absent-in-build of EV-F4D1-001 was inferred from the game script alone. | EV-DEC123-008 |

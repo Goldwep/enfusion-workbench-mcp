@@ -10,7 +10,9 @@
  * `layer-cst.ts`. The destination is the source text with three kinds of
  * splice and nothing else:
  *   1. every entity outside the area (or without `coords`) is removed, whole
- *      lines where it stands alone;
+ *      lines where it stands alone; an entity with no `coords` of its own (a
+ *      world's `GenericWorldEntity`, a `GenericTerrainEntity`) is never cloned,
+ *      and the result names it in `leftOutNoCoords`;
  *   2. every GUID slot inside a kept entity gets a fresh GUID, written in the
  *      slot's own shape (quoted or bare, braced or not);
  *   3. with a translate, the kept entity's own `coords` X and Z are moved,
@@ -62,6 +64,13 @@ export interface CloneAreaResult {
   guidSwaps: GuidSwap[];
   /** Applied translate (echoes the option, or {0,0} when none). */
   translate: Translate;
+  /**
+   * The top-level entities left out by rule because they hold no `coords` of
+   * their own (a world's `GenericWorldEntity`, a `GenericTerrainEntity`): they
+   * are not placed in the world plane, so no area holds them, and a clone never
+   * carries one. Each is its header before the colon (`GenericWorldEntity world`).
+   */
+  leftOutNoCoords: string[];
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -176,11 +185,13 @@ export function cloneArea(
   const swaps: GuidSwap[] = [];
   const edits: TextEdit[] = [];
   const cuts: [number, number][] = [];
+  const leftOutNoCoords: string[] = [];
   let cloned = 0;
 
   for (const entity of entitiesOf(layer.block)) {
     const cs = coordsScalar(entity);
     const coords = cs ? coordsOf(cs) : null;
+    if (cs === undefined) leftOutNoCoords.push(entity.head.map((t) => t.text).join(" "));
     const inside =
       coords !== null &&
       coords[0] >= area.minX &&
@@ -216,5 +227,6 @@ export function cloneArea(
     clonedCount: cloned,
     guidSwaps: swaps,
     translate: { x: dx, z: dz },
+    leftOutNoCoords,
   };
 }

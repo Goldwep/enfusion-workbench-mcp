@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/animation_find_unused_clips.<acti
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 5 | T2 5 | `file:.agf`, `file:.agr`, `file:.anm` |
+| `run` | 5 | T2 1, T3 4 | `file:.agf`, `file:.agr`, `file:.anm` |

@@ -8,9 +8,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadContract, regVKeys } from "../../src/manifest/contract.js";
 import { buildDescription } from "../../src/manifest/generate.js";
+import { withoutTraceMarks } from "../handler-source.js";
 
 const DIR = join("mod", "Scripts", "WorkbenchGame", "EnfusionMCP");
-const src = readFileSync(join(DIR, "EMCP_WB_Container.c"), "utf-8");
+const src = withoutTraceMarks(readFileSync(join(DIR, "EMCP_WB_Container.c"), "utf-8"));
 const contract = loadContract(join("contracts", "EMCP_WB_Container.json"));
 const probeMut = readFileSync(join("mod-dev", "probe-mut", "ECEN_ProbeMutActions.c"), "utf-8");
 const probeContainers = readFileSync(join("mod-dev", "probe", "ECEN_ProbeContainers.c"), "utf-8");
@@ -329,6 +330,8 @@ describe("EMCP_WB_Container", () => {
       "resp.value = ScrubHome(ReadValueText(holder, leafName, dataType));",
       "resp.before = ScrubHome(ReadAsText(holder, leafName, dataType));",
       "resp.after = ScrubHome(ReadAsText(holder, leafName, dataType));",
+      "resp.before = ScrubHome(WriteValueText(holder, leafName, dataType));",
+      "resp.after = ScrubHome(WriteValueText(again, againName, dataType));",
       "resp.after = ScrubHome(req.value);",
     ])
       expect(src, s).toContain(s);
@@ -556,15 +559,20 @@ describe("EMCP_WB_Container", () => {
     expect(describeBody).toContain("bool schema = WantsSchema(req.fields);");
     expect(describeBody).toContain("resp.columns = SCHEMA_COLUMN_NAMES;");
     expect(describeBody).toContain(
-      'if (mode == "page" && req.cursor != "" && s_WalkRows && s_WalkTarget == req.target && s_WalkSchema == schema && KeepsWalk(req.target))',
+      'if (mode == "page" && req.cursor != "" && s_WalkRows && s_WalkTarget == req.target && s_WalkSchema == schema && s_WalkLimits == limits && KeepsWalk(req.target))',
     );
-    expect(describeBody).toContain('Walk(t.m_Root, "", MAX_DEPTH, all, schema);');
+    expect(describeBody).toContain('Walk(t.m_Root, "", MAX_DEPTH, all, schema, limits);');
     expect(describeBody).toContain("s_WalkSchema = schema;");
+    expect(describeBody).toContain("s_WalkLimits = limits;");
     expect(method(code(src), "DropWalk")).toContain("s_WalkSchema = false;");
+    expect(method(code(src), "DropWalk")).toContain("s_WalkLimits = false;");
     const walk = method(code(src), "Walk");
+    // GetLimits only on request (DEC-123 item 19): otherwise the limits cell is empty.
     expect(walk).toMatch(
-      /if \(schema\)\s*\{\s*all\.Insert\(cont\.GetUIWidget\(i\)\);\s*all\.Insert\(LimitsText\(cont, i, dataType\)\);/,
+      /if \(schema\)\s*\{\s*all\.Insert\(cont\.GetUIWidget\(i\)\);\s*if \(limits\)\s*all\.Insert\(LimitsText\(cont, i, dataType\)\);\s*else\s*all\.Insert\(""\);/,
     );
+    expect(walk).toContain("Walk(child, path + \".\", depthLeft - 1, all, schema, limits);");
+    expect(walk).toContain("Walk(item, itemPath + \".\", depthLeft - 1, all, schema, limits);");
     expect(walk).toContain("EnumPairs(cont, i, dataType, pairs);");
     // Element rows are padded to the schema stride.
     expect(walk).toMatch(
@@ -595,6 +603,16 @@ describe("EMCP_WB_Container", () => {
       "EnumPairs(holder, varIndex, dataType, resp.enumValues);",
     ])
       expect(body, line).toContain(line);
+    expect(body).toMatch(/if \(req\.limits\)\s*resp\.limits = LimitsText\(holder, varIndex, dataType\);/);
+  });
+
+  it("DEC-123 item 19: GetLimits is opt-in (request limits, default false) and LimitsText has no other caller", () => {
+    expect(src).toMatch(/class EMCP_WB_ContainerRequest[^]*?\bbool limits;[^]*?RegV\("limits"\);/);
+    expect(method(code(src), "Describe")).toContain("bool limits = schema && req.limits;");
+    const calls = code(src).match(/LimitsText\(/g) ?? [];
+    // The definition, the Walk call and the GetPath call.
+    expect(calls).toHaveLength(3);
+    expect(code(src).match(/\.GetLimits\(/g) ?? []).toHaveLength(1);
   });
 
   it("W2: the contract names the new targets and its description stays within 400 characters", () => {

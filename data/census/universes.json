@@ -1,5 +1,5 @@
 {
-  "$comment": "Every countable set of the census (plan 4.6). One universe per kind of the plan 4.3 vocabulary (`kind:<kind>`), plus named sub-universes. `enumerators` declares, per enumerator, what it reads (`inputs`: two enumerators are independent only when their `independence_group` differs, neither lists the other and they share no input), whether it observes the installed build (T2 credit), its generator script, and its emission allow-list (`dims`, `kinds`, `id_prefixes`, `ref_pattern`); build.ts rejects every line outside it. Expected counts quote the plan (`source`); exact unless the plan states a lower bound (`at_least`) or a dispute (`candidates`). `shard_by_kind` routes knowledge kinds to their own ledger shard (main ruling 3). `g7_empty_reasons` explains empty module-by-kind cells. Generator paths, inputs and ref patterns of E02-E19 and L01-L17 are proposals for their authors [unverified]. Written first by the Phase 0 ledger author; main-owned afterwards.",
+  "$comment": "Every countable set of the census (plan 4.6). One universe per kind of the plan 4.3 vocabulary (`kind:<kind>`), plus named sub-universes. `enumerators` declares, per enumerator, what it reads (`inputs`: two enumerators are independent only when their `independence_group` differs, neither lists the other and they share no input), whether it observes the installed build (T2 credit), its generator script, and its emission allow-list (`dims`, `kinds`, `id_prefixes`, `ref_pattern`); build.ts rejects every line outside it. Expected counts quote the plan (`source`); exact unless the plan states a lower bound (`at_least`) or a dispute (`candidates`). `shard_by_kind` routes knowledge kinds to their own ledger shard (main ruling 3). `g7_empty_reasons` explains empty module-by-kind cells. `single_source_rules` on a universe names a rule under which a row seen by one enumerator alone is accepted without a second source; each cites its ruling, and G2 prints the count it accepts. Generator paths, inputs and ref patterns of E02-E19 and L01-L17 are proposals for their authors [unverified]. Written first by the Phase 0 ledger author; main-owned afterwards.",
   "version": 1,
   "enumerators": {
     "E01": {
@@ -91,6 +91,7 @@
       ],
       "name": "Recon import",
       "observes_build": false,
+      "one_time": true,
       "phase": "0",
       "provisional": true,
       "ref_pattern": "^<repo>/docs/v2/recon/[a-z0-9-]+\\.md#L\\d+$"
@@ -584,6 +585,26 @@
       "phase": "1",
       "ref_pattern": "^<tools>/Blender/[^#]+#L\\d+$"
     },
+    "E20": {
+      "dims": [
+        "cli"
+      ],
+      "generator": "scripts/census/enumerators/e20-exe-cli-parsers.ts",
+      "id_prefixes": [
+        "cli:"
+      ],
+      "independence_group": "executable",
+      "inputs": [
+        "executable"
+      ],
+      "kinds": [
+        "cli-switch"
+      ],
+      "name": "Executable engine command-line parser reads",
+      "observes_build": true,
+      "phase": "1",
+      "ref_pattern": "^exe:0x[0-9a-f]+$"
+    },
     "L01": {
       "dims": [
         "ui"
@@ -664,7 +685,8 @@
         "panel",
         "region",
         "window",
-        "tool"
+        "tool",
+        "control"
       ],
       "name": "Toolbars, docks, tabs, status bar",
       "observes_build": true,
@@ -688,7 +710,8 @@
         "control",
         "property-group",
         "option",
-        "tab"
+        "tab",
+        "shortcut"
       ],
       "name": "Dialog census",
       "observes_build": true,
@@ -734,7 +757,8 @@
         "property-group",
         "property",
         "property-editor",
-        "dialog"
+        "dialog",
+        "control"
       ],
       "name": "Property grids",
       "observes_build": true,
@@ -770,7 +794,7 @@
         "schema",
         "ui"
       ],
-      "generator": "not built: deferred to W2 (DEC-056 ruling 8)",
+      "generator": "scripts/census/live/L08-schema.ts",
       "id_prefixes": [
         "schema:",
         "ui:"
@@ -856,7 +880,7 @@
       "dims": [
         "net"
       ],
-      "generator": "not built: deferred to W1 (DEC-056 ruling 8)",
+      "generator": "scripts/census/live/L12-netapi.ts",
       "id_prefixes": [
         "net:"
       ],
@@ -878,7 +902,7 @@
       "dims": [
         "cli"
       ],
-      "generator": "not built: deferred to W1 (DEC-056 ruling 8)",
+      "generator": "scripts/census/live/L13-cli.ts",
       "id_prefixes": [
         "cli:"
       ],
@@ -1899,33 +1923,561 @@
       "kind": "menu-item",
       "why_ref": "EV-W8-rewalk-003",
       "reason": "The Font tab adds no menu title (W8 run 8 L01, EV-W8-rewalk-003), so neither L02 nor L09 has a menu item of its own to read or drive. (A*, DEC-088: W8 run 8 re-walk.)"
-    }
-  ],
-  "g7_open_cells": [
+    },
+    {
+      "module": "Shared",
+      "kind": "context-item",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind context-item is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "context-item",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind context-item is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "context-menu",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind context-menu is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "dock",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind dock is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "menu",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind menu is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "menu-item",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind menu-item is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "panel",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind panel is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "property",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind property is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "property",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind property is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "property-group",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind property-group is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "property-group",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind property-group is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "region",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind region is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "region",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind region is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "shortcut",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind shortcut is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "status-item",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind status-item is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "status-item",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind status-item is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "tab",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind tab is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "tool",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind tool is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "tool-button",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind tool-button is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "tool-button",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind tool-button is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "toolbar",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind toolbar is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "toolbar-button",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind toolbar-button is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "Shared",
+      "kind": "window",
+      "why_ref": "DEC-056",
+      "reason": "Shared owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind window is filed under Shared (DEC-056 ruling 5)."
+    },
+    {
+      "module": "none",
+      "kind": "canvas-gesture",
+      "why_ref": "DEC-056",
+      "reason": "none owns no module window, and a live walker files a ui row under the window it reads, so no ui row of kind canvas-gesture is filed under none (DEC-056 ruling 5)."
+    },
+    {
+      "module": "*",
+      "kind": "resource-class",
+      "why_ref": "EV-F4D6-001",
+      "reason": "E09 emits one resource-class row per .meta file in the paks and its 1.9.0.42 run recorded 0 .meta files (72 file-type rows, 0 resource-class; the .meta file-type row says '0 files in the 1.9.0.42 paks'), so no enumerator has a row of this kind to file under any module."
+    },
+    {
+      "module": "ResourceManager",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager."
+    },
+    {
+      "module": "ScriptEditor",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ScriptEditor."
+    },
+    {
+      "module": "LocalizationEditor",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under LocalizationEditor."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under DialogueEditor."
+    },
+    {
+      "module": "AnimEditor",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under AnimEditor."
+    },
+    {
+      "module": "ProcAnimEditor",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ProcAnimEditor."
+    },
+    {
+      "module": "BehaviorEditor",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under BehaviorEditor."
+    },
+    {
+      "module": "AudioEditor",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under AudioEditor."
+    },
+    {
+      "module": "ParticleEditor",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ParticleEditor."
+    },
+    {
+      "module": "NavmeshGeneratorMain",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under NavmeshGeneratorMain."
+    },
+    {
+      "module": "ResourceManager.Config",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager.Config."
+    },
+    {
+      "module": "ResourceManager.Layout",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager.Layout."
+    },
+    {
+      "module": "ResourceManager.Imageset",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager.Imageset."
+    },
+    {
+      "module": "ResourceManager.Model",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager.Model."
+    },
+    {
+      "module": "ResourceManager.Texture",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager.Texture."
+    },
+    {
+      "module": "ResourceManager.Material",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager.Material."
+    },
+    {
+      "module": "ResourceManager.Font",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager.Font."
+    },
+    {
+      "module": "ResourceManager.Styles",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under ResourceManager.Styles."
+    },
+    {
+      "module": "Launcher",
+      "kind": "hazard-dialog",
+      "why_ref": "DEC-056",
+      "reason": "L16 has no script: its rows are hand-recorded from evidence (DEC-056 ruling 8) and a hazard dialog appears only on a fault; the only one recorded is the World Editor assertion box (EV-P4-1-025), so no hazard-dialog row exists under Launcher."
+    },
+    {
+      "module": "ParticleEditor",
+      "kind": "context-item",
+      "why_ref": "DEC-042",
+      "reason": "No walker has read the Particle Editor: its S-D module read crashed the Workbench (DEC-042) and the owner's deferral stands (DEC-068 OD-6, DEC-076 OI-W8-4), so no row of kind context-item is filed under it. Held as a deferral under the R6 default (blocked), not a finding that the editor has none."
+    },
+    {
+      "module": "ParticleEditor",
+      "kind": "context-menu",
+      "why_ref": "DEC-042",
+      "reason": "No walker has read the Particle Editor: its S-D module read crashed the Workbench (DEC-042) and the owner's deferral stands (DEC-068 OD-6, DEC-076 OI-W8-4), so no row of kind context-menu is filed under it. Held as a deferral under the R6 default (blocked), not a finding that the editor has none."
+    },
+    {
+      "module": "ParticleEditor",
+      "kind": "dialog",
+      "why_ref": "DEC-042",
+      "reason": "No walker has read the Particle Editor: its S-D module read crashed the Workbench (DEC-042) and the owner's deferral stands (DEC-068 OD-6, DEC-076 OI-W8-4), so no row of kind dialog is filed under it. Held as a deferral under the R6 default (blocked), not a finding that the editor has none."
+    },
+    {
+      "module": "ParticleEditor",
+      "kind": "region",
+      "why_ref": "DEC-042",
+      "reason": "No walker has read the Particle Editor: its S-D module read crashed the Workbench (DEC-042) and the owner's deferral stands (DEC-068 OD-6, DEC-076 OI-W8-4), so no row of kind region is filed under it. Held as a deferral under the R6 default (blocked), not a finding that the editor has none."
+    },
+    {
+      "module": "ParticleEditor",
+      "kind": "status-item",
+      "why_ref": "DEC-042",
+      "reason": "No walker has read the Particle Editor: its S-D module read crashed the Workbench (DEC-042) and the owner's deferral stands (DEC-068 OD-6, DEC-076 OI-W8-4), so no row of kind status-item is filed under it. Held as a deferral under the R6 default (blocked), not a finding that the editor has none."
+    },
+    {
+      "module": "ParticleEditor",
+      "kind": "tool-button",
+      "why_ref": "DEC-042",
+      "reason": "No walker has read the Particle Editor: its S-D module read crashed the Workbench (DEC-042) and the owner's deferral stands (DEC-068 OD-6, DEC-076 OI-W8-4), so no row of kind tool-button is filed under it. Held as a deferral under the R6 default (blocked), not a finding that the editor has none."
+    },
+    {
+      "module": "ParticleEditor",
+      "kind": "window",
+      "why_ref": "DEC-042",
+      "reason": "No walker has read the Particle Editor: its S-D module read crashed the Workbench (DEC-042) and the owner's deferral stands (DEC-068 OD-6, DEC-076 OI-W8-4), so no row of kind window is filed under it. Held as a deferral under the R6 default (blocked), not a finding that the editor has none."
+    },
     {
       "module": "ScriptEditor",
       "kind": "canvas-gesture",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[E-L07-no-gesture] L07 writes no canvas-gesture line by design (L07-screens.ts header: gestures are the ANNOTATOR's reading of the screenshots). Proposed: the module's wave. Was: L07."
+      "why_ref": "EV-P4-2-063",
+      "reason": "L07 at 1.9.0.42 read the ScriptEditor window and found no viewport region (EV-P4-2-063, EV-P4-3-106: pass, regions none), and L07 files a canvas gesture only on a region, so the module has no canvas to gesture on."
     },
     {
       "module": "LocalizationEditor",
       "kind": "canvas-gesture",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[E-L07-no-gesture] L07 writes no canvas-gesture line by design (L07-screens.ts header: gestures are the ANNOTATOR's reading of the screenshots). Proposed: the module's wave. Was: L07."
+      "why_ref": "EV-P4-2-038",
+      "reason": "L07 at 1.9.0.42 read the LocalizationEditor window and found no viewport region (EV-P4-2-038, EV-P4-3-066: pass, regions none), and L07 files a canvas gesture only on a region, so the module has no canvas to gesture on."
+    },
+    {
+      "module": "ResourceManager.Font",
+      "kind": "canvas-gesture",
+      "why_ref": "EV-P4-9-076",
+      "reason": "L07 at 1.9.0.42 read the ResourceManager.Font window and found no viewport region (EV-P4-9-076: pass, regions none), and L07 files a canvas gesture only on a region, so the module has no canvas to gesture on."
+    },
+    {
+      "module": "ResourceManager.Styles",
+      "kind": "canvas-gesture",
+      "why_ref": "EV-P4-9-081",
+      "reason": "L07 at 1.9.0.42 read the ResourceManager.Styles window and found no viewport region (EV-P4-9-081: pass, regions none), and L07 files a canvas gesture only on a region, so the module has no canvas to gesture on."
+    },
+    {
+      "module": "NavmeshGeneratorMain",
+      "kind": "mcp-tool",
+      "why_ref": "DEC-068",
+      "reason": "The NavmeshGeneratorMain script type is not in the 1.9.0.42 Workbench API (E02 and E03 hold no class row for it, and DEC-068 OD-5 took it off the module lists because its type does not resolve), so no handler can obtain the module and no tool of this server reaches it; the module itself is still in the executable (E05), which the other kinds' cells record."
+    },
+    {
+      "module": "NavmeshGeneratorMain",
+      "kind": "mcp-action",
+      "why_ref": "DEC-068",
+      "reason": "The NavmeshGeneratorMain script type is not in the 1.9.0.42 Workbench API (E02 and E03 hold no class row for it, and DEC-068 OD-5 took it off the module lists because its type does not resolve), so no handler can obtain the module and no tool of this server reaches it; the module itself is still in the executable (E05), which the other kinds' cells record."
+    },
+    {
+      "module": "NavmeshGeneratorMain",
+      "kind": "handler-action",
+      "why_ref": "DEC-068",
+      "reason": "The NavmeshGeneratorMain script type is not in the 1.9.0.42 Workbench API (E02 and E03 hold no class row for it, and DEC-068 OD-5 took it off the module lists because its type does not resolve), so no handler can obtain the module and no tool of this server reaches it; the module itself is still in the executable (E05), which the other kinds' cells record."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "window",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind window is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "menu",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind menu is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "menu-item",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind menu-item is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "toolbar-button",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind toolbar-button is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "panel",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind panel is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "tab",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind tab is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "dialog",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind dialog is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "control",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind control is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "property-group",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind property-group is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "property",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind property is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "context-menu",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind context-menu is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "context-item",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind context-item is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "tool",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind tool is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "tool-button",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind tool-button is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "region",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind region is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "status-item",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind status-item is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "option",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind option is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "setting-key",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001), so no row of kind setting-key is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "schema-class",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001); L08 (scripts/census/live/L08-schema.ts) walks only the schema classes E10 names and E10 at 1.9.0.42 names none under DialogueEditor, and the open route (the module's wave reads its live containers) needs the module open, so no row of kind schema-class is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "schema-key",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001); L08 (scripts/census/live/L08-schema.ts) walks only the schema classes E10 names and E10 at 1.9.0.42 names none under DialogueEditor, and the open route (the module's wave reads its live containers) needs the module open, so no row of kind schema-key is filed under it. An unopenable module, not a finding that the editor has none."
     },
     {
       "module": "DialogueEditor",
       "kind": "canvas-gesture",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[E-L07-no-gesture] L07 writes no canvas-gesture line by design (L07-screens.ts header: gestures are the ANNOTATOR's reading of the screenshots). Proposed: the module's wave. Was: L07."
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001); no screenshot of its canvas can exist for the annotator to read, so no row of kind canvas-gesture is filed under it. An unopenable module, not a finding that the editor has none."
     },
+    {
+      "module": "DialogueEditor",
+      "kind": "debug-panel",
+      "why_ref": "DEC-120",
+      "reason": "No walker or wave can read the Dialogue Editor: OpenModule(DialogueEditor) returns false on 1.9.0.42 and wb_module list names 8 modules without it (U8, re-confirmed by EV-F4-L2-036), and the static rows that name it took the out-of-scope route (DEC-120 item 3, EV-F4R5-DIALOGUE-001); no W8 sitting can show a debug panel of a module that does not open, so no row of kind debug-panel is filed under it. An unopenable module, not a finding that the editor has none."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "mcp-tool",
+      "why_ref": "EV-F4-L2-036",
+      "reason": "No tool or handler of this server names the DialogueEditor, because OpenModule(DialogueEditor) answers false (U8 in DEC-042, re-confirmed at 1.9.0.42 by the cited EV) and the handlers' module list (EMCP_WB_Guard.ModuleType) leaves it out, so no row of this kind can carry it."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "mcp-action",
+      "why_ref": "EV-F4-L2-036",
+      "reason": "No tool or handler of this server names the DialogueEditor, because OpenModule(DialogueEditor) answers false (U8 in DEC-042, re-confirmed at 1.9.0.42 by the cited EV) and the handlers' module list (EMCP_WB_Guard.ModuleType) leaves it out, so no row of this kind can carry it."
+    },
+    {
+      "module": "DialogueEditor",
+      "kind": "handler-action",
+      "why_ref": "EV-F4-L2-036",
+      "reason": "No tool or handler of this server names the DialogueEditor, because OpenModule(DialogueEditor) answers false (U8 in DEC-042, re-confirmed at 1.9.0.42 by the cited EV) and the handlers' module list (EMCP_WB_Guard.ModuleType) leaves it out, so no row of this kind can carry it."
+    },
+    {
+      "module": "ResourceManager.Model",
+      "kind": "menu-item",
+      "why_ref": "EV-P4-9-062",
+      "reason": "The 1.9.0.42 L01 walk of the Model tab (EV-P4-9-062) reads only the Resource Manager menu bar, which is filed under ResourceManager (DEC-059); the tab adds no menu title of its own, so neither L02 nor L09 has a menu item of its own to file under the Model sub-editor. An empty cell, not an unread one."
+    },
+    {
+      "module": "ResourceManager.Config",
+      "kind": "option",
+      "why_ref": "EV-F4-L1-034",
+      "reason": "L04 kinds option only inside an option host (an Options page, a World Editor tool panel, a Resource Browser drop-down). The 1.9.0.42 Options dialog has 8 pages (Animation Editor, Audio Editor, Behavior Editor, General, Music Editor, Script Editor, Shortcuts, World Editor; EV-F4-L1-034), none a sub-editor's, and a sub-editor tab carries no tool panel, so no option line is filed under it."
+    },
+    {
+      "module": "ResourceManager.Layout",
+      "kind": "option",
+      "why_ref": "EV-F4-L1-034",
+      "reason": "L04 kinds option only inside an option host (an Options page, a World Editor tool panel, a Resource Browser drop-down). The 1.9.0.42 Options dialog has 8 pages (Animation Editor, Audio Editor, Behavior Editor, General, Music Editor, Script Editor, Shortcuts, World Editor; EV-F4-L1-034), none a sub-editor's, and a sub-editor tab carries no tool panel, so no option line is filed under it."
+    },
+    {
+      "module": "ResourceManager.Imageset",
+      "kind": "option",
+      "why_ref": "EV-F4-L1-034",
+      "reason": "L04 kinds option only inside an option host (an Options page, a World Editor tool panel, a Resource Browser drop-down). The 1.9.0.42 Options dialog has 8 pages (Animation Editor, Audio Editor, Behavior Editor, General, Music Editor, Script Editor, Shortcuts, World Editor; EV-F4-L1-034), none a sub-editor's, and a sub-editor tab carries no tool panel, so no option line is filed under it."
+    },
+    {
+      "module": "ResourceManager.Model",
+      "kind": "option",
+      "why_ref": "EV-F4-L1-034",
+      "reason": "L04 kinds option only inside an option host (an Options page, a World Editor tool panel, a Resource Browser drop-down). The 1.9.0.42 Options dialog has 8 pages (Animation Editor, Audio Editor, Behavior Editor, General, Music Editor, Script Editor, Shortcuts, World Editor; EV-F4-L1-034), none a sub-editor's, and a sub-editor tab carries no tool panel, so no option line is filed under it."
+    },
+    {
+      "module": "ResourceManager.Texture",
+      "kind": "option",
+      "why_ref": "EV-F4-L1-034",
+      "reason": "L04 kinds option only inside an option host (an Options page, a World Editor tool panel, a Resource Browser drop-down). The 1.9.0.42 Options dialog has 8 pages (Animation Editor, Audio Editor, Behavior Editor, General, Music Editor, Script Editor, Shortcuts, World Editor; EV-F4-L1-034), none a sub-editor's, and a sub-editor tab carries no tool panel, so no option line is filed under it."
+    },
+    {
+      "module": "ResourceManager.Material",
+      "kind": "option",
+      "why_ref": "EV-F4-L1-034",
+      "reason": "L04 kinds option only inside an option host (an Options page, a World Editor tool panel, a Resource Browser drop-down). The 1.9.0.42 Options dialog has 8 pages (Animation Editor, Audio Editor, Behavior Editor, General, Music Editor, Script Editor, Shortcuts, World Editor; EV-F4-L1-034), none a sub-editor's, and a sub-editor tab carries no tool panel, so no option line is filed under it."
+    },
+    {
+      "module": "ResourceManager.Font",
+      "kind": "option",
+      "why_ref": "EV-F4-L1-034",
+      "reason": "L04 kinds option only inside an option host (an Options page, a World Editor tool panel, a Resource Browser drop-down). The 1.9.0.42 Options dialog has 8 pages (Animation Editor, Audio Editor, Behavior Editor, General, Music Editor, Script Editor, Shortcuts, World Editor; EV-F4-L1-034), none a sub-editor's, and a sub-editor tab carries no tool panel, so no option line is filed under it."
+    },
+    {
+      "module": "ResourceManager.Styles",
+      "kind": "option",
+      "why_ref": "EV-F4-L1-034",
+      "reason": "L04 kinds option only inside an option host (an Options page, a World Editor tool panel, a Resource Browser drop-down). The 1.9.0.42 Options dialog has 8 pages (Animation Editor, Audio Editor, Behavior Editor, General, Music Editor, Script Editor, Shortcuts, World Editor; EV-F4-L1-034), none a sub-editor's, and a sub-editor tab carries no tool panel, so no option line is filed under it."
+    }
+  ],
+  "g7_open_cells": [
     {
       "module": "ProcAnimEditor",
       "kind": "canvas-gesture",
@@ -1983,31 +2535,7 @@
       "note": "[E-L07-no-gesture] L07 writes no canvas-gesture line by design (L07-screens.ts header: gestures are the ANNOTATOR's reading of the screenshots). Proposed: the module's wave. Was: L07."
     },
     {
-      "module": "ResourceManager.Font",
-      "kind": "canvas-gesture",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-L07-no-gesture] L07 writes no canvas-gesture line by design (L07-screens.ts header: gestures are the ANNOTATOR's reading of the screenshots). Proposed: the module's wave. Was: L07."
-    },
-    {
-      "module": "ResourceManager.Styles",
-      "kind": "canvas-gesture",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-L07-no-gesture] L07 writes no canvas-gesture line by design (L07-screens.ts header: gestures are the ANNOTATOR's reading of the screenshots). Proposed: the module's wave. Was: L07."
-    },
-    {
       "module": "Launcher",
-      "kind": "canvas-gesture",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-L07-no-gesture] L07 writes no canvas-gesture line by design (L07-screens.ts header: gestures are the ANNOTATOR's reading of the screenshots). Proposed: the module's wave. Was: L07."
-    },
-    {
-      "module": "none",
       "kind": "canvas-gesture",
       "awaits": [
         "W8"
@@ -2040,28 +2568,12 @@
       "note": "DEC-056 exit remainder: L01, L05, L09 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: L01, L05, L09."
     },
     {
-      "module": "DialogueEditor",
-      "kind": "context-item",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L05, L09."
-    },
-    {
       "module": "ProcAnimEditor",
       "kind": "context-item",
       "awaits": [
         "W4"
       ],
       "note": "DEC-056 exit remainder: L01, L05, L09 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: L01, L05, L09."
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "context-item",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-Particle] The Particle Editor is opened and fronted only, its walk deferred (DEC-042; L10 EV-P4-1-026 lists it unread). Proposed: W5. Was: L01, L05, L09."
     },
     {
       "module": "NavmeshGeneratorMain",
@@ -2143,22 +2655,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no context-item; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L05, L09."
     },
     {
-      "module": "Shared",
-      "kind": "context-item",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L05, L09."
-    },
-    {
-      "module": "none",
-      "kind": "context-item",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; none owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L05, L09."
-    },
-    {
       "module": "ScriptEditor",
       "kind": "context-menu",
       "awaits": [
@@ -2173,14 +2669,6 @@
         "W3"
       ],
       "note": "DEC-056 exit remainder: L01, L05 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: L01, L05."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "context-menu",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L05."
     },
     {
       "module": "AnimEditor",
@@ -2205,14 +2693,6 @@
         "W4"
       ],
       "note": "DEC-056 exit remainder: L01, L05 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: L01, L05."
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "context-menu",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-Particle] The Particle Editor is opened and fronted only, its walk deferred (DEC-042; L10 EV-P4-1-026 lists it unread). Proposed: W5. Was: L01, L05."
     },
     {
       "module": "NavmeshGeneratorMain",
@@ -2287,14 +2767,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no context-menu; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L05."
     },
     {
-      "module": "Shared",
-      "kind": "context-menu",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L05."
-    },
-    {
       "module": "LocalizationEditor",
       "kind": "control",
       "awaits": [
@@ -2302,14 +2774,6 @@
         "L04",
         "L17"
       ]
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "control",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L04, L14, L17."
     },
     {
       "module": "BehaviorEditor",
@@ -2391,14 +2855,6 @@
     },
     {
       "module": "LocalizationEditor",
-      "kind": "debug-panel",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-L15-WE-only] L15 writes debug-panel lines only under WorldEditor (its walk reads the World Editor window). Proposed: W8 (Diag Menu and in-play debug surfaces). Was: L15."
-    },
-    {
-      "module": "DialogueEditor",
       "kind": "debug-panel",
       "awaits": [
         "W8"
@@ -2551,14 +3007,6 @@
       "note": "DEC-056 exit remainder: L01, L04, L06 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: L01, L04, L06."
     },
     {
-      "module": "DialogueEditor",
-      "kind": "dialog",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L04, L06, L14."
-    },
-    {
       "module": "ProcAnimEditor",
       "kind": "dialog",
       "awaits": [
@@ -2581,14 +3029,6 @@
         "W5"
       ],
       "note": "DEC-056 exit remainder: L01, L04, L06 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: L01, L04, L06."
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "dialog",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-Particle] The Particle Editor is opened and fronted only, its walk deferred (DEC-042; L10 EV-P4-1-026 lists it unread). Proposed: W5. Was: L01, L04, L06, L14."
     },
     {
       "module": "ResourceManager.Config",
@@ -2751,14 +3191,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no dock; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L03, L07, L17."
     },
     {
-      "module": "Shared",
-      "kind": "dock",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03, L07, L17."
-    },
-    {
       "module": "WorldEditor",
       "kind": "hazard-dialog",
       "awaits": [
@@ -2766,166 +3198,6 @@
       ]
     },
     {
-      "module": "ResourceManager",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ScriptEditor",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "LocalizationEditor",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "AnimEditor",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W4"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ProcAnimEditor",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W4"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "BehaviorEditor",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W4"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "AudioEditor",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "NavmeshGeneratorMain",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ResourceManager.Config",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ResourceManager.Layout",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ResourceManager.Imageset",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ResourceManager.Model",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ResourceManager.Texture",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ResourceManager.Material",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ResourceManager.Font",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "ResourceManager.Styles",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "Launcher",
-      "kind": "hazard-dialog",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[B-noscript] L16 has no script (main-recorded as met); no hazard dialog of this module was met in the Phase 4 sittings. Proposed: the module's wave records it when met. Was: L16."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "menu",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L02, L14."
-    },
-    {
       "module": "ProcAnimEditor",
       "kind": "menu",
       "awaits": [
@@ -2990,32 +3262,7 @@
       ]
     },
     {
-      "module": "Shared",
-      "kind": "menu",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L02, L14."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "menu-item",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L02, L09, L14."
-    },
-    {
       "module": "AudioEditor",
-      "kind": "menu-item",
-      "awaits": [
-        "L01",
-        "L02",
-        "L09"
-      ]
-    },
-    {
-      "module": "ResourceManager.Config",
       "kind": "menu-item",
       "awaits": [
         "L01",
@@ -3033,42 +3280,6 @@
       ]
     },
     {
-      "module": "ResourceManager.Model",
-      "kind": "menu-item",
-      "awaits": [
-        "L01",
-        "L02",
-        "L09"
-      ]
-    },
-    {
-      "module": "ResourceManager.Texture",
-      "kind": "menu-item",
-      "awaits": [
-        "L01",
-        "L02",
-        "L09"
-      ]
-    },
-    {
-      "module": "ResourceManager.Material",
-      "kind": "menu-item",
-      "awaits": [
-        "L01",
-        "L02",
-        "L09"
-      ]
-    },
-    {
-      "module": "ResourceManager.Font",
-      "kind": "menu-item",
-      "awaits": [
-        "L01",
-        "L02",
-        "L09"
-      ]
-    },
-    {
       "module": "ResourceManager.Styles",
       "kind": "menu-item",
       "awaits": [
@@ -3076,22 +3287,6 @@
         "L02",
         "L09"
       ]
-    },
-    {
-      "module": "Shared",
-      "kind": "menu-item",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L02, L09, L14."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "option",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L04."
     },
     {
       "module": "AudioEditor",
@@ -3108,70 +3303,6 @@
         "W5"
       ],
       "note": "DEC-056 exit remainder: L04 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: L04."
-    },
-    {
-      "module": "ResourceManager.Config",
-      "kind": "option",
-      "awaits": [
-        "L04"
-      ]
-    },
-    {
-      "module": "ResourceManager.Layout",
-      "kind": "option",
-      "awaits": [
-        "L04"
-      ]
-    },
-    {
-      "module": "ResourceManager.Imageset",
-      "kind": "option",
-      "awaits": [
-        "L04"
-      ]
-    },
-    {
-      "module": "ResourceManager.Model",
-      "kind": "option",
-      "awaits": [
-        "L04"
-      ]
-    },
-    {
-      "module": "ResourceManager.Texture",
-      "kind": "option",
-      "awaits": [
-        "L04"
-      ]
-    },
-    {
-      "module": "ResourceManager.Material",
-      "kind": "option",
-      "awaits": [
-        "L04"
-      ]
-    },
-    {
-      "module": "ResourceManager.Font",
-      "kind": "option",
-      "awaits": [
-        "L04"
-      ]
-    },
-    {
-      "module": "ResourceManager.Styles",
-      "kind": "option",
-      "awaits": [
-        "L04"
-      ]
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "panel",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L03, L07, L17."
     },
     {
       "module": "ResourceManager.Config",
@@ -3222,14 +3353,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no panel; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L03, L07, L17."
     },
     {
-      "module": "Shared",
-      "kind": "panel",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03, L07, L17."
-    },
-    {
       "module": "WorldEditor",
       "kind": "property",
       "awaits": [
@@ -3244,14 +3367,6 @@
         "W3"
       ],
       "note": "DEC-056 exit remainder: L06, L08 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: L06, L08."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "property",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L06, L08."
     },
     {
       "module": "ProcAnimEditor",
@@ -3326,22 +3441,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no property; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L06, L08."
     },
     {
-      "module": "Shared",
-      "kind": "property",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L06, L08."
-    },
-    {
-      "module": "none",
-      "kind": "property",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; none owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L06, L08."
-    },
-    {
       "module": "ScriptEditor",
       "kind": "property-group",
       "awaits": [
@@ -3357,14 +3456,6 @@
         "L04",
         "L06"
       ]
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "property-group",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L04, L06."
     },
     {
       "module": "ResourceManager.Config",
@@ -3438,22 +3529,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no property-group; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L04, L06."
     },
     {
-      "module": "Shared",
-      "kind": "property-group",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L04, L06."
-    },
-    {
-      "module": "none",
-      "kind": "property-group",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; none owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L04, L06."
-    },
-    {
       "module": "WorldEditor",
       "kind": "region",
       "awaits": [
@@ -3494,14 +3569,6 @@
       ]
     },
     {
-      "module": "DialogueEditor",
-      "kind": "region",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L03, L07, L17."
-    },
-    {
       "module": "AnimEditor",
       "kind": "region",
       "awaits": [
@@ -3540,14 +3607,6 @@
         "L07",
         "L17"
       ]
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "region",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-Particle] The Particle Editor is opened and fronted only, its walk deferred (DEC-042; L10 EV-P4-1-026 lists it unread). Proposed: W5. Was: L01, L03, L07, L17."
     },
     {
       "module": "NavmeshGeneratorMain",
@@ -3648,36 +3707,12 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no region; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L03, L07, L17."
     },
     {
-      "module": "Shared",
-      "kind": "region",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03, L07, L17."
-    },
-    {
-      "module": "none",
-      "kind": "region",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; none owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03, L07, L17."
-    },
-    {
-      "module": "ResourceManager",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
       "module": "ScriptEditor",
       "kind": "schema-class",
       "awaits": [
         "W3"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "LocalizationEditor",
@@ -3685,15 +3720,7 @@
       "awaits": [
         "W3"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "schema-class",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "NavmeshGeneratorMain",
@@ -3701,7 +3728,7 @@
       "awaits": [
         "W5"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ResourceManager.Model",
@@ -3709,7 +3736,7 @@
       "awaits": [
         "W2"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ResourceManager.Texture",
@@ -3717,7 +3744,7 @@
       "awaits": [
         "W2"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ResourceManager.Material",
@@ -3725,7 +3752,7 @@
       "awaits": [
         "W2"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ResourceManager.Font",
@@ -3733,7 +3760,7 @@
       "awaits": [
         "W2"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "Launcher",
@@ -3741,7 +3768,7 @@
       "awaits": [
         "W8"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ScriptEditor",
@@ -3749,7 +3776,7 @@
       "awaits": [
         "W3"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "LocalizationEditor",
@@ -3757,15 +3784,7 @@
       "awaits": [
         "W3"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "schema-key",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "NavmeshGeneratorMain",
@@ -3773,7 +3792,7 @@
       "awaits": [
         "W5"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ResourceManager.Model",
@@ -3781,7 +3800,7 @@
       "awaits": [
         "W2"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ResourceManager.Texture",
@@ -3789,7 +3808,7 @@
       "awaits": [
         "W2"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ResourceManager.Material",
@@ -3797,7 +3816,7 @@
       "awaits": [
         "W2"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ResourceManager.Font",
@@ -3805,7 +3824,7 @@
       "awaits": [
         "W2"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "Launcher",
@@ -3813,15 +3832,7 @@
       "awaits": [
         "W8"
       ],
-      "note": "[B-noscript] L08 has no script (phase 2 introspection never built). Proposed: the module's wave reads its live containers. Was: L08."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "setting-key",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: E06."
+      "note": "L08 has a script (scripts/census/live/L08-schema.ts) but it walks only the schema classes E10 names, and E10 at 1.9.0.42 names no schema-class or schema-key under this module, so L08 files no row here. The module's wave reads its live containers. Was: L08."
     },
     {
       "module": "ProcAnimEditor",
@@ -3840,68 +3851,76 @@
       "note": "E06 read one registry export and files a key under the module of its top-level section; the export is taken again on the sandbox profile in Phase 4. DEC-056 exit remainder: E06 ran in Phase 4 and found none in this module; the module's wave reads the cell. Was: E06."
     },
     {
-      "module": "DialogueEditor",
-      "kind": "shortcut",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L02."
-    },
-    {
       "module": "ResourceManager.Config",
       "kind": "shortcut",
       "awaits": [
-        "L02"
-      ]
+        "E06",
+        "L04"
+      ],
+      "note": "[E-L02-no-shortcut] L02 writes no shortcut line by design: a menu item's key goes on its menu-item line as shortcut_default (scripts/census/live/L02-menus.ts:317-339), and no L02 file at any build holds a shortcut line (refuter G7-H4, docs/v2/inbox/f4-triage/g3g7.md:176). The fillers are L04's Options > Shortcuts page, which L04 kinds shortcut since DEC-121 item 3 but read only Camera and Common on 1.9.0.42 (P-F4-L04-rewalk: 406 rows, 19 read), and E06 rerun on a sandbox registry export taken after the sub-editor was opened. E06 and E05 at 1.9.0.42 file no shortcut under any sub-editor. Was: L02."
     },
     {
       "module": "ResourceManager.Layout",
       "kind": "shortcut",
       "awaits": [
-        "L02"
-      ]
+        "E06",
+        "L04"
+      ],
+      "note": "[E-L02-no-shortcut] L02 writes no shortcut line by design: a menu item's key goes on its menu-item line as shortcut_default (scripts/census/live/L02-menus.ts:317-339), and no L02 file at any build holds a shortcut line (refuter G7-H4, docs/v2/inbox/f4-triage/g3g7.md:176). The fillers are L04's Options > Shortcuts page, which L04 kinds shortcut since DEC-121 item 3 but read only Camera and Common on 1.9.0.42 (P-F4-L04-rewalk: 406 rows, 19 read), and E06 rerun on a sandbox registry export taken after the sub-editor was opened. E06 and E05 at 1.9.0.42 file no shortcut under any sub-editor. Was: L02."
     },
     {
       "module": "ResourceManager.Imageset",
       "kind": "shortcut",
       "awaits": [
-        "L02"
-      ]
+        "E06",
+        "L04"
+      ],
+      "note": "[E-L02-no-shortcut] L02 writes no shortcut line by design: a menu item's key goes on its menu-item line as shortcut_default (scripts/census/live/L02-menus.ts:317-339), and no L02 file at any build holds a shortcut line (refuter G7-H4, docs/v2/inbox/f4-triage/g3g7.md:176). The fillers are L04's Options > Shortcuts page, which L04 kinds shortcut since DEC-121 item 3 but read only Camera and Common on 1.9.0.42 (P-F4-L04-rewalk: 406 rows, 19 read), and E06 rerun on a sandbox registry export taken after the sub-editor was opened. E06 and E05 at 1.9.0.42 file no shortcut under any sub-editor. Was: L02."
     },
     {
       "module": "ResourceManager.Model",
       "kind": "shortcut",
       "awaits": [
-        "L02"
-      ]
+        "E06",
+        "L04"
+      ],
+      "note": "[E-L02-no-shortcut] L02 writes no shortcut line by design: a menu item's key goes on its menu-item line as shortcut_default (scripts/census/live/L02-menus.ts:317-339), and no L02 file at any build holds a shortcut line (refuter G7-H4, docs/v2/inbox/f4-triage/g3g7.md:176). The fillers are L04's Options > Shortcuts page, which L04 kinds shortcut since DEC-121 item 3 but read only Camera and Common on 1.9.0.42 (P-F4-L04-rewalk: 406 rows, 19 read), and E06 rerun on a sandbox registry export taken after the sub-editor was opened. E06 and E05 at 1.9.0.42 file no shortcut under any sub-editor. Was: L02."
     },
     {
       "module": "ResourceManager.Texture",
       "kind": "shortcut",
       "awaits": [
-        "L02"
-      ]
+        "E06",
+        "L04"
+      ],
+      "note": "[E-L02-no-shortcut] L02 writes no shortcut line by design: a menu item's key goes on its menu-item line as shortcut_default (scripts/census/live/L02-menus.ts:317-339), and no L02 file at any build holds a shortcut line (refuter G7-H4, docs/v2/inbox/f4-triage/g3g7.md:176). The fillers are L04's Options > Shortcuts page, which L04 kinds shortcut since DEC-121 item 3 but read only Camera and Common on 1.9.0.42 (P-F4-L04-rewalk: 406 rows, 19 read), and E06 rerun on a sandbox registry export taken after the sub-editor was opened. E06 and E05 at 1.9.0.42 file no shortcut under any sub-editor. Was: L02."
     },
     {
       "module": "ResourceManager.Material",
       "kind": "shortcut",
       "awaits": [
-        "L02"
-      ]
+        "E06",
+        "L04"
+      ],
+      "note": "[E-L02-no-shortcut] L02 writes no shortcut line by design: a menu item's key goes on its menu-item line as shortcut_default (scripts/census/live/L02-menus.ts:317-339), and no L02 file at any build holds a shortcut line (refuter G7-H4, docs/v2/inbox/f4-triage/g3g7.md:176). The fillers are L04's Options > Shortcuts page, which L04 kinds shortcut since DEC-121 item 3 but read only Camera and Common on 1.9.0.42 (P-F4-L04-rewalk: 406 rows, 19 read), and E06 rerun on a sandbox registry export taken after the sub-editor was opened. E06 and E05 at 1.9.0.42 file no shortcut under any sub-editor. Was: L02."
     },
     {
       "module": "ResourceManager.Font",
       "kind": "shortcut",
       "awaits": [
-        "L02"
-      ]
+        "E06",
+        "L04"
+      ],
+      "note": "[E-L02-no-shortcut] L02 writes no shortcut line by design: a menu item's key goes on its menu-item line as shortcut_default (scripts/census/live/L02-menus.ts:317-339), and no L02 file at any build holds a shortcut line (refuter G7-H4, docs/v2/inbox/f4-triage/g3g7.md:176). The fillers are L04's Options > Shortcuts page, which L04 kinds shortcut since DEC-121 item 3 but read only Camera and Common on 1.9.0.42 (P-F4-L04-rewalk: 406 rows, 19 read), and E06 rerun on a sandbox registry export taken after the sub-editor was opened. E06 and E05 at 1.9.0.42 file no shortcut under any sub-editor. Was: L02."
     },
     {
       "module": "ResourceManager.Styles",
       "kind": "shortcut",
       "awaits": [
-        "L02"
-      ]
+        "E06",
+        "L04"
+      ],
+      "note": "[E-L02-no-shortcut] L02 writes no shortcut line by design: a menu item's key goes on its menu-item line as shortcut_default (scripts/census/live/L02-menus.ts:317-339), and no L02 file at any build holds a shortcut line (refuter G7-H4, docs/v2/inbox/f4-triage/g3g7.md:176). The fillers are L04's Options > Shortcuts page, which L04 kinds shortcut since DEC-121 item 3 but read only Camera and Common on 1.9.0.42 (P-F4-L04-rewalk: 406 rows, 19 read), and E06 rerun on a sandbox registry export taken after the sub-editor was opened. E06 and E05 at 1.9.0.42 file no shortcut under any sub-editor. Was: L02."
     },
     {
       "module": "Launcher",
@@ -3910,14 +3929,6 @@
         "W8"
       ],
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no shortcut; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L02."
-    },
-    {
-      "module": "none",
-      "kind": "shortcut",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; none owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L02."
     },
     {
       "module": "WorldEditor",
@@ -3952,14 +3963,6 @@
       ]
     },
     {
-      "module": "DialogueEditor",
-      "kind": "status-item",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L03."
-    },
-    {
       "module": "AnimEditor",
       "kind": "status-item",
       "awaits": [
@@ -3990,14 +3993,6 @@
         "L01",
         "L03"
       ]
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "status-item",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-Particle] The Particle Editor is opened and fronted only, its walk deferred (DEC-042; L10 EV-P4-1-026 lists it unread). Proposed: W5. Was: L01, L03."
     },
     {
       "module": "ResourceManager.Config",
@@ -4072,36 +4067,12 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no status-item; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L03."
     },
     {
-      "module": "Shared",
-      "kind": "status-item",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03."
-    },
-    {
-      "module": "none",
-      "kind": "status-item",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; none owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03."
-    },
-    {
       "module": "ScriptEditor",
       "kind": "tab",
       "awaits": [
         "L01",
         "L03"
       ]
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "tab",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L03."
     },
     {
       "module": "AnimEditor",
@@ -4168,22 +4139,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no tab; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L03."
     },
     {
-      "module": "Shared",
-      "kind": "tab",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "tool",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L03."
-    },
-    {
       "module": "ResourceManager.Config",
       "kind": "tool",
       "awaits": [
@@ -4234,14 +4189,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no tool; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L03."
     },
     {
-      "module": "none",
-      "kind": "tool",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; none owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L03."
-    },
-    {
       "module": "WorldEditor",
       "kind": "tool-button",
       "awaits": [
@@ -4274,14 +4221,6 @@
       "note": "[B-tool-state] A tool button appears only with a tool active, a state the matrix does not schedule (DEC-055 ruling 7); L01 read the default state only. Proposed: W8 (native-tool panels). Was: L01."
     },
     {
-      "module": "DialogueEditor",
-      "kind": "tool-button",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01."
-    },
-    {
       "module": "AnimEditor",
       "kind": "tool-button",
       "awaits": [
@@ -4312,14 +4251,6 @@
         "W8"
       ],
       "note": "[B-tool-state] A tool button appears only with a tool active, a state the matrix does not schedule (DEC-055 ruling 7); L01 read the default state only. Proposed: W8 (native-tool panels). Was: L01."
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "tool-button",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-Particle] The Particle Editor is opened and fronted only, its walk deferred (DEC-042; L10 EV-P4-1-026 lists it unread). Proposed: W5. Was: L01."
     },
     {
       "module": "NavmeshGeneratorMain",
@@ -4394,22 +4325,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no tool-button; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01."
     },
     {
-      "module": "Shared",
-      "kind": "tool-button",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01."
-    },
-    {
-      "module": "none",
-      "kind": "tool-button",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; none owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01."
-    },
-    {
       "module": "ScriptEditor",
       "kind": "toolbar",
       "awaits": [
@@ -4458,14 +4373,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no toolbar; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L03."
     },
     {
-      "module": "Shared",
-      "kind": "toolbar",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03."
-    },
-    {
       "module": "ScriptEditor",
       "kind": "toolbar-button",
       "awaits": [
@@ -4473,14 +4380,6 @@
         "L03",
         "L09"
       ]
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "toolbar-button",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L03, L09."
     },
     {
       "module": "ProcAnimEditor",
@@ -4554,14 +4453,6 @@
       "note": "[B-Launcher] L14 is the launcher's walker and its allow-list holds no toolbar-button; L01/L03/L05/L06/L07 never target the launcher. L14's passive walk read 7 rows, a window and 6 controls (EV-P4-4-001/002). Proposed: W8, or an explained reason on that evidence if the owner rules the L14 walk complete. Was: L01, L03, L09."
     },
     {
-      "module": "Shared",
-      "kind": "toolbar-button",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03, L09."
-    },
-    {
       "module": "WorldEditor",
       "kind": "window",
       "awaits": [
@@ -4602,14 +4493,6 @@
       ]
     },
     {
-      "module": "DialogueEditor",
-      "kind": "window",
-      "awaits": [
-        "W3"
-      ],
-      "note": "[B-Dialogue] DialogueEditor is absent from the module list on this build (L10, EV-P4-1-026) and was never sat (design D15). Proposed: W3 (wb_dialogue). Was: L01, L03, L07, L14, L17."
-    },
-    {
       "module": "AnimEditor",
       "kind": "window",
       "awaits": [
@@ -4638,14 +4521,6 @@
         "L07",
         "L17"
       ]
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "window",
-      "awaits": [
-        "W5"
-      ],
-      "note": "[B-Particle] The Particle Editor is opened and fronted only, its walk deferred (DEC-042; L10 EV-P4-1-026 lists it unread). Proposed: W5. Was: L01, L03, L07, L14, L17."
     },
     {
       "module": "NavmeshGeneratorMain",
@@ -4689,22 +4564,6 @@
       ]
     },
     {
-      "module": "Shared",
-      "kind": "window",
-      "awaits": [
-        "W8"
-      ],
-      "note": "[E-no-window] Every live walker attributes a line to the module whose window it reads; Shared owns no window (L06 writes Shared only for the deferred property-editor rows). Proposed: W8 pending a ruling; an explained reason is the likelier end state. Was: L01, L03, L07, L14, L17."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "mcp-tool",
-      "awaits": [
-        "W3"
-      ],
-      "note": "No tool of this server reaches the module yet; a coverage wave adds one."
-    },
-    {
       "module": "AnimEditor",
       "kind": "mcp-tool",
       "awaits": [
@@ -4741,22 +4600,6 @@
       "kind": "mcp-tool",
       "awaits": [
         "W5"
-      ],
-      "note": "No tool of this server reaches the module yet; a coverage wave adds one."
-    },
-    {
-      "module": "NavmeshGeneratorMain",
-      "kind": "mcp-tool",
-      "awaits": [
-        "W5"
-      ],
-      "note": "No tool of this server reaches the module yet; a coverage wave adds one."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "mcp-action",
-      "awaits": [
-        "W3"
       ],
       "note": "No tool of this server reaches the module yet; a coverage wave adds one."
     },
@@ -4801,22 +4644,6 @@
       "note": "No tool of this server reaches the module yet; a coverage wave adds one."
     },
     {
-      "module": "NavmeshGeneratorMain",
-      "kind": "mcp-action",
-      "awaits": [
-        "W5"
-      ],
-      "note": "No tool of this server reaches the module yet; a coverage wave adds one."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "handler-action",
-      "awaits": [
-        "W3"
-      ],
-      "note": "No tool of this server reaches the module yet; a coverage wave adds one."
-    },
-    {
       "module": "AnimEditor",
       "kind": "handler-action",
       "awaits": [
@@ -4850,14 +4677,6 @@
     },
     {
       "module": "ParticleEditor",
-      "kind": "handler-action",
-      "awaits": [
-        "W5"
-      ],
-      "note": "No tool of this server reaches the module yet; a coverage wave adds one."
-    },
-    {
-      "module": "NavmeshGeneratorMain",
       "kind": "handler-action",
       "awaits": [
         "W5"
@@ -4927,174 +4746,6 @@
         "W8"
       ],
       "note": "[B-RMsub-E06] The sub-editor was never opened in a sitting, so no sandbox registry export can hold its keys. Proposed: W8 (settings store). Was: E06."
-    },
-    {
-      "module": "WorldEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ScriptEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "LocalizationEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "DialogueEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "AnimEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ProcAnimEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "BehaviorEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "AudioEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ParticleEditor",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "NavmeshGeneratorMain",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ResourceManager.Config",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ResourceManager.Layout",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ResourceManager.Imageset",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ResourceManager.Model",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ResourceManager.Texture",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ResourceManager.Material",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ResourceManager.Font",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "ResourceManager.Styles",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "Launcher",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "Shared",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
-    },
-    {
-      "module": "none",
-      "kind": "resource-class",
-      "awaits": [
-        "W2"
-      ],
-      "note": "[E-allowlist] L08's kinds allow-list (schema-class, schema-key, property, module) cannot emit resource-class, so the DEC-025 ruling cannot be met as written. Proposed: W2 (meta read with per-variable schema); the alternative is adding resource-class to L08's kinds. Was: L08."
     }
   ],
   "shard_by_kind": {
@@ -5773,6 +5424,7 @@
         "E07",
         "E08",
         "E13",
+        "E20",
         "L13"
       ],
       "id": "kind:cli-switch",
@@ -5838,6 +5490,14 @@
       "id": "kind:schema-class",
       "kind": "schema-class",
       "leaf": false,
+      "single_source_rules": [
+        {
+          "basis": "DEC-123 item 20 (owner ruling 2026-12-18)",
+          "enumerator": "L08",
+          "reason": "live-engine-read: L08 reads the class's own schema from the engine (wb_container describe of a fresh container of the class), so a schema-class it lists exists on the build even when no data file writes it and E10 cannot see it. The ledger entries are refreshed per game update by scripts/census/update-schema.ts (npm run census:update-schema).",
+          "rule": "live-engine-read"
+        }
+      ],
       "what": "Every schema-class row"
     },
     {
@@ -5853,6 +5513,14 @@
       "id": "kind:schema-key",
       "kind": "schema-key",
       "leaf": true,
+      "single_source_rules": [
+        {
+          "basis": "DEC-123 item 20 (owner ruling 2026-12-18)",
+          "enumerator": "L08",
+          "reason": "live-engine-read: L08 reads the class's own schema from the engine (wb_container describe of a fresh container of the class), so a schema-key it lists exists on the build even when no data file writes it and E10 cannot see it. The ledger entries are refreshed per game update by scripts/census/update-schema.ts (npm run census:update-schema).",
+          "rule": "live-engine-read"
+        }
+      ],
       "what": "Every schema-key row"
     },
     {
@@ -6029,8 +5697,8 @@
       ],
       "expected": {
         "enumerator": "E12",
-        "source": "DEC-027: the index holds all 124 proto external methods of WorldEditorAPI, 96 from the scrape and the 28 an /endcode typo hid from Doxygen back-filled from the script source; the private constructor and destructor are not index entries",
-        "value": 124
+        "source": "DEC-027 re-measured on 1.9.0.42 by the E12 re-run: the index holds 123 of the 125 WorldEditorAPI script-source methods (the 124 of 1.8.0.13 minus one); the private constructor and destructor are not index entries",
+        "value": 123
       },
       "id": "api:WorldEditorAPI-methods-index",
       "id_prefix": "api:WorldEditorAPI.",

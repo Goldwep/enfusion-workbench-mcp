@@ -417,6 +417,36 @@ describe("runView request mapping and responses", () => {
     expect(res.ok && (res.readback as Record<string, unknown>).distance).toBe(1.5);
   });
 
+  it("focus with distance 0 warns that it was replaced, with or without the handler's text (live run 2026-11-30)", async () => {
+    for (const tail of ["", "; the requested distance 0 was replaced by the framing distance"]) {
+      const { client, sent } = fakeClient(() =>
+        ok({
+          id: ID,
+          before: "0 10 0",
+          after: "14.026 5.07929 12.5",
+          message:
+            "camera at 14.026 5.07929 12.5 looking at id:ab (14.026 5.07929 14, radius 0.122349 m) from distance 1.5 m" +
+            tail,
+        }),
+      );
+      const res = await runView(client, { action: "focus", entity: "id:ab", distance: 0 });
+      expect(sent[0].params).toEqual({ action: "focus", entity: ID, distance: "0" });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      const replaced = res.warnings.filter((w) => w.includes("requested distance 0 was replaced"));
+      expect(replaced).toHaveLength(1);
+      expect((res.readback as Record<string, unknown>).distance).toBe(1.5);
+    }
+  });
+
+  it("focus without a distance does not warn about a replaced distance", async () => {
+    const { client } = fakeClient(() =>
+      ok({ id: ID, after: "0 0.1 -1.5", message: "camera at 0 0.1 -1.5 looking at id:ab (0 0.1 0, radius 0.12 m) from distance 1.5 m" }),
+    );
+    const res = await runView(client, { action: "focus", entity: "id:ab" });
+    expect(res.ok && res.warnings.join(" ")).not.toContain("replaced");
+  });
+
   it("trace: hit arrives as 1/0 and a miss has no entity", async () => {
     const { client, sent } = fakeClient((_p, n) =>
       n === 0

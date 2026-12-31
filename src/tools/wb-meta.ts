@@ -56,6 +56,10 @@ export function wbMetaDescription(): string {
   return checkedDescription(META_CONTRACT);
 }
 
+/** Said when vars keeps the limits column without limits: true (DEC-123 item 19). */
+export const META_LIMITS_OFF_WARNING =
+  "limits column not read (limits: false, the default): GetLimits can raise assertion dialogs on Workbench 1.9.0.42; send limits: true to read it";
+
 /** The handler's actions, as the contract names them. */
 export const HANDLER_ACTIONS: readonly string[] = META_CONTRACT.actions.map((a) => a.name);
 
@@ -218,6 +222,9 @@ export function prepareRequest(input: unknown): Prepared {
   }
   const mutating = MUTATING.has(action);
   const params: Raw = { ...req, path };
+  // GetLimits is opt-in (DEC-123 item 19): send the flag only when it is true.
+  if (req.limits === true) params.limits = true;
+  else delete params.limits;
   // A write is a dry run unless confirm is true: send the flag explicitly.
   if (mutating) params.confirm = req.confirm === true;
   return { ok: true, action, target: `path:${path}`, mutating, params };
@@ -394,6 +401,9 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ActionOk 
         nextCursor: cursor || null,
       };
       if (cursor) next = `wb_meta vars with cursor "${cursor}" for the next page`;
+      if (params.limits !== true && columns.split(",").includes("limits")) {
+        warnings.push(META_LIMITS_OFF_WARNING);
+      }
       break;
     }
     default: {

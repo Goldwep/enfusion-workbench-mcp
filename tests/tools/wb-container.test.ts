@@ -7,8 +7,12 @@ import {
   CONTAINER_CONTRACT,
   ENTITY_UNPROVEN_ACTIONS,
   checkPropertyPath,
+  compareReadBack,
   WB_CONTAINER_DESCRIPTION,
   flatInputShape,
+  LIMITS_ASSERT_CLASS,
+  LIMITS_LINE,
+  LIMITS_OFF_WARNING,
   parseEditorTarget,
   prepareRequest,
   rowsToObjects,
@@ -1363,6 +1367,33 @@ describe("W4: open:<editor> targets (phase5-w4-spec.md 2.3)", () => {
   });
 });
 
+describe("compareReadBack for vectors and scalar arrays (audit S48)", () => {
+  it("compares VECTOR2/VECTOR3 component by component as numbers", () => {
+    expect(compareReadBack("VECTOR3", "10.0 0 5", "10 0 5")).toBe("same");
+    expect(compareReadBack("VECTOR3", " 1.5  2 3 ", "1.5 2 3")).toBe("same");
+    expect(compareReadBack("VECTOR3", "0.1 0.2 0.3", "0.1000000001 0.2 0.3")).toBe("same");
+    expect(compareReadBack("VECTOR3", "10 0 5", "10 0 6")).toBe("differs");
+    expect(compareReadBack("VECTOR3", "10 0", "10 0 0")).toBe("differs");
+    expect(compareReadBack("VECTOR2", "1.50 2", "1.5 2")).toBe("same");
+    expect(compareReadBack("VECTOR3", "1 2 3", "<VECTOR3>")).toBe("uncompared");
+  });
+
+  it("compares *_ARRAY element by element after splitting on ','", () => {
+    expect(compareReadBack("SCALAR_ARRAY", "1.0, 2.50", "1,2.5")).toBe("same");
+    expect(compareReadBack("INTEGER_ARRAY", "1,2,3", "1,2,4")).toBe("differs");
+    expect(compareReadBack("INTEGER_ARRAY", "1,2", "1,2,3")).toBe("differs");
+    expect(compareReadBack("BOOLEAN_ARRAY", "true,0", "1,false")).toBe("same");
+    expect(compareReadBack("STRING_ARRAY", "a, b", "a,b")).toBe("same");
+    expect(compareReadBack("STRING_ARRAY", "a,b", "a,c")).toBe("differs");
+    expect(compareReadBack("STRING_ARRAY", "", "")).toBe("same");
+    expect(compareReadBack("RESOURCE_NAME_ARRAY", "C:/Users/x/a.et", "C:<home-path>/a.et")).toBe("uncompared");
+  });
+
+  it("other types still compare exactly", () => {
+    expect(compareReadBack("STRING", "10.0", "10")).toBe("differs");
+  });
+});
+
 // Census rows this file tests (W1 promotion, EV-W1-119; written by the session 023 close-out).
 // census:mcp:action/wb_container.arrayAdd
 // census:mcp:action/wb_container.arrayMove
@@ -1373,3 +1404,117 @@ describe("W4: open:<editor> targets (phase5-w4-spec.md 2.3)", () => {
 // census:mcp:action/wb_container.save
 // census:mcp:action/wb_container.set
 // census:mcp:action/wb_container.setClass
+
+describe("limits is opt-in (DEC-123 item 19: GetLimits asserts on 1.9.0.42)", () => {
+  it("the description says limits is off by default and why; the input schema names the class", () => {
+    expect(WB_CONTAINER_DESCRIPTION.endsWith(`\n${LIMITS_LINE}`)).toBe(true);
+    expect(LIMITS_LINE).toContain("off by default");
+    expect(LIMITS_LINE).toContain("1.9.0.42");
+    const note = flatInputShape().limits?.description ?? "";
+    expect(note).toContain("Default false");
+    expect(note).toContain("1.9.0.42");
+    expect(note).toContain("dismisses each one");
+    expect(note).toContain(LIMITS_ASSERT_CLASS);
+    expect(LIMITS_ASSERT_CLASS).toBe("AnimSrcJiggleConstraintLinear");
+  });
+
+  it("the contract takes limits on describe and get only, and lists it as a request key", () => {
+    expect(CONTAINER_CONTRACT.request).toContain("limits");
+    const takes = CONTAINER_CONTRACT.actions
+      .filter((a) => a.params.some((p) => p.key === "limits"))
+      .map((a) => a.name);
+    expect(takes).toEqual(["describe", "get"]);
+    const set = prepareRequest({ action: "set", target: "path:a.conf", path: "A", value: "1", limits: true });
+    expect(set.ok).toBe(false);
+  });
+
+  it("describe with fields schema sends no limits by default; the limits column comes back empty with a warning", async () => {
+    const p = prepareRequest({ action: "describe", target: "class:Foo", fields: "schema" });
+    expect(p.ok && p.params.limits).toBe(undefined);
+    expect(p.ok && p.limits).toBe(false);
+    const cells = [...row("A", "SCALAR", "1"), "slider", "", ""];
+    const { client, sent } = fakeClient(() => ok({ rootClass: "Foo", total: 1, rows: cells, nextCursor: "" }));
+    const res = await runContainer(client, {
+      action: "describe",
+      target: "class:Foo",
+      mode: "page",
+      fields: "schema",
+    });
+    expect(sent[0].params).not.toHaveProperty("limits");
+    expect(sent[0].params.fields).toBe("schema");
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const rows = (res.readback as { rows: Array<Record<string, string>> }).rows;
+    expect(rows[0]).toMatchObject({ widget: "slider", limits: "" });
+    expect(res.warnings).toContain(LIMITS_OFF_WARNING);
+  });
+
+  it("describe with limits: true sends it with the schema token and reads the column, no warning", async () => {
+    const cells = [...row("A", "SCALAR", "1"), "slider", "0,10,1", ""];
+    const { client, sent } = fakeClient(() => ok({ rootClass: "Foo", total: 1, rows: cells, nextCursor: "" }));
+    const res = await runContainer(client, {
+      action: "describe",
+      target: "class:Foo",
+      mode: "page",
+      fields: "schema",
+      limits: true,
+    });
+    expect(sent[0].params).toMatchObject({ fields: "schema", limits: true });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const rows = (res.readback as { rows: Array<Record<string, string>> }).rows;
+    expect(rows[0].limits).toBe("0,10,1");
+    expect(res.warnings).not.toContain(LIMITS_OFF_WARNING);
+  });
+
+  it("a spilled schema walk carries limits on every page only when asked", async () => {
+    for (const limits of [false, true]) {
+      const dir = mkdtempSync(join(tmpdir(), "wbc-lim-"));
+      try {
+        const { client, sent } = fakeClient(() =>
+          ok({ rootClass: "World", total: 1, rows: [...row("A", "SCALAR", "1"), "", "", ""], nextCursor: "" }),
+        );
+        await runContainer(
+          client,
+          { action: "describe", target: "open:WorldEditor", fields: "schema", ...(limits ? { limits } : {}) },
+          { artifactsRoot: dir },
+        );
+        expect(sent.length).toBeGreaterThan(1);
+        for (const s of sent) expect(s.params.limits === true).toBe(limits);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("describe refuses limits: true without the schema columns, before sending", async () => {
+    const { client, sent } = fakeClient(() => ok());
+    const res = await runContainer(client, { action: "describe", target: "class:Foo", limits: true });
+    expect(res.ok).toBe(false);
+    expect(!res.ok && res.code).toBe("INVALID_ARGUMENT");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("get sends no limits by default and warns on a scalar; limits: true sends it and answers them", async () => {
+    const off = fakeClient(() => ok({ varType: "SCALAR", value: "1.5", widget: "slider" }));
+    const r1 = await runContainer(off.client, { action: "get", target: "class:Foo", path: "Speed" });
+    expect(off.sent[0].params).not.toHaveProperty("limits");
+    expect(r1.ok && (r1.readback as Record<string, unknown>).limits).toBe(undefined);
+    expect(r1.warnings).toContain(LIMITS_OFF_WARNING);
+
+    const str = fakeClient(() => ok({ varType: "STRING", value: "x" }));
+    const r2 = await runContainer(str.client, { action: "get", target: "class:Foo", path: "Name" });
+    expect(r2.warnings).not.toContain(LIMITS_OFF_WARNING);
+
+    const on = fakeClient(() => ok({ varType: "SCALAR", value: "1.5", limits: "0,2,0.1" }));
+    const r3 = await runContainer(on.client, {
+      action: "get",
+      target: "class:Foo",
+      path: "Speed",
+      limits: true,
+    });
+    expect(on.sent[0].params.limits).toBe(true);
+    expect(r3.ok && (r3.readback as Record<string, unknown>).limits).toBe("0,2,0.1");
+    expect(r3.warnings).not.toContain(LIMITS_OFF_WARNING);
+  });
+});

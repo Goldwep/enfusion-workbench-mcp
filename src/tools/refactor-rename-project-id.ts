@@ -140,7 +140,7 @@ export function registerRefactorRenameProjectId(server: McpServer, config?: Conf
         if (gproj_path.startsWith("-")) {
           return {
             content: [
-              { type: "text" as const, text: `Invalid gproj_path: must not start with '-'` },
+              { type: "text" as const, text: "Invalid gproj_path: must not start with '-'" },
             ],
             isError: true,
           };

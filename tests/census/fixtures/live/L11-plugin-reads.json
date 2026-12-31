@@ -1,5 +1,5 @@
 {
- "source": "P3-3 gate 2 step p33-g2-03 (sliced)",
+ "source": "P3-3 gate 2 step p33-g2-03 (sliced) plus a NewMlodBakerPlugin entry copied in shape from the Copy class fixture (DEC-115 item 3)",
  "plugins": {
   "SCR_SnapAndOrientToTerrainPlugin": {
    "describe": {
@@ -121,6 +121,39 @@
      "nextCursor": null
     }
    }
+  },
+  "NewMlodBakerPlugin": {
+   "describe": {
+    "ok": true,
+    "code": null,
+    "readback": {
+     "module": "ResourceManager",
+     "className": "NewMlodBakerPlugin",
+     "present": 1,
+     "instance": 1,
+     "instanceClass": "NewMlodBakerPlugin",
+     "message": "GetPlugin returned an instance"
+    },
+    "warnings": [
+     "GetPlugin may bring the module window to the front (DEC-042 U10: 1 of 3 plugins)"
+    ]
+   },
+   "getSettings": {
+    "ok": true,
+    "code": null,
+    "readback": {
+     "module": "ResourceManager",
+     "className": "NewMlodBakerPlugin",
+     "present": 1,
+     "instance": 1,
+     "instanceClass": "NewMlodBakerPlugin",
+     "message": "plugin variables read",
+     "variableCount": 0,
+     "attributeCount": 0,
+     "settings": [],
+     "nextCursor": null
+    }
+   }
   }
  },
  "e03": [
@@ -168,6 +201,15 @@
     "class": "SCR_SnapAndOrientToTerrainPlugin"
    },
    "signature": "WorkbenchPluginAttribute(name: \"Snap and Orient Entities to Terrain\", shortcut: \"Ctrl+PageDown\", wbModules: { \"WorldEditor\" }, category: SCR_PluginCategory.WORLDEDITOR_MASS_PROCESSING, awesomeFontCode: 0xF2D1)"
+  },
+  {
+   "kind": "plugin",
+   "module": "ResourceManager",
+   "class_name": "NewMlodBakerPlugin",
+   "key": {
+    "class": "NewMlodBakerPlugin"
+   },
+   "signature": "WorkbenchPluginAttribute(name : \"EBT: Bake XOB MLOD\", wbModules : {\"ResourceManager\"}, resourceTypes : {\"xob\"}, awesomeFontCode : 0xf7ec)"
   }
  ]
 }

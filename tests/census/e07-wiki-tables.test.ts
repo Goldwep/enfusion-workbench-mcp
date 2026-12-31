@@ -12,6 +12,7 @@ import { buildLedger } from "../../src/census/build-ledger.js";
 import { containsMachinePath } from "../../src/census/hygiene.js";
 import { deriveId } from "../../src/census/ids.js";
 import { censusPaths } from "../../src/census/ledger-io.js";
+import { mergeParent } from "../../src/census/parent-merge.js";
 import type { Observation } from "../../src/census/schemas.js";
 import {
   CLI_RISK,
@@ -1325,7 +1326,7 @@ describe("finalize", () => {
     expect(f.rows.find((r) => r.id === "ui:WorldEditor/menu/M")?.obs.children_count).toBe(2);
   });
 
-  it("a row that stands beside an item takes the item (same key path, other kind), else the nearest emitted ancestor by key path, as its parent; `unverified` reaches the observation", () => {
+  it("a gesture row that stands beside an item takes the item (same key path, other kind), else the nearest emitted ancestor by key path, as its parent; a shortcut row placed by path states no parent; `unverified` reaches the observation", () => {
     const ctx = ctxFor("x", "ResourceManager");
     const ref = (kind: DraftRef["kind"], path: string[]): DraftRef => ({
       dim: "ui",
@@ -1343,8 +1344,8 @@ describe("finalize", () => {
     ctx.c.add({ ...ref("menu-item", ["File", "Save"]), parent: ref("menu", ["File"]), ...base });
     // Same key path as the item: the item is the parent, whatever `parent` says.
     ctx.c.add({
-      ...ref("shortcut", ["File", "Save"]),
-      shortcut: "Ctrl+S",
+      ...ref("canvas-gesture", ["File", "Save"]),
+      shortcut: "Ctrl+LMB",
       parent: null,
       parentByPath: true,
       unverified: ["a claim the page does not settle"],
@@ -1352,7 +1353,7 @@ describe("finalize", () => {
     });
     // No row at [File, Open]: the nearest emitted ancestor is the File menu.
     ctx.c.add({
-      ...ref("shortcut", ["File", "Open", "Deep"]),
+      ...ref("canvas-gesture", ["File", "Open", "Deep"]),
       parent: null,
       parentByPath: true,
       ...base,
@@ -1360,32 +1361,79 @@ describe("finalize", () => {
     // A row of a blocked kind is not an ancestor (it is not emitted): the climb goes on to File.
     ctx.c.add({ ...ref("dock", ["File", "Open"]), parent: ref("menu", ["File"]), ...base });
     // No ancestor at all: a root. And a row that does not ask for it keeps the parent it declared.
-    ctx.c.add({ ...ref("shortcut", ["Solo"]), parent: null, parentByPath: true, ...base });
+    ctx.c.add({ ...ref("canvas-gesture", ["Solo"]), parent: null, parentByPath: true, ...base });
     ctx.c.add({ ...ref("shortcut", ["File", "Declared"]), parent: null, ...base });
+    // A shortcut row placed by path states no parent, beside an item or under an ancestor: its
+    // binding sits in the module's shortcut store, which the page does not name (E06 parents the
+    // same binding to the module row; an item parent would conflict with it in the parent merge).
+    ctx.c.add({
+      ...ref("shortcut", ["File", "Save"]),
+      shortcut: "Ctrl+S",
+      parent: null,
+      parentByPath: true,
+      ...base,
+    });
+    ctx.c.add({
+      ...ref("shortcut", ["File", "Open", "Deep"]),
+      parent: null,
+      parentByPath: true,
+      ...base,
+    });
+    // A shortcut row whose spec names its parent keeps it.
+    ctx.c.add({
+      ...ref("shortcut", ["File", "Named"]),
+      parent: ref("menu", ["File"]),
+      ...base,
+    });
     const f = finalize(ctx.c, {
-      kinds: new Set(["menu", "menu-item", "shortcut"]),
+      kinds: new Set(["menu", "menu-item", "shortcut", "canvas-gesture"]),
       dims: new Set(["ui"]),
     });
     const parentOf = (id: string) => {
       const pk = f.rows.find((r) => r.id === id)?.obs.parent_key;
       return pk ? deriveId(pk) : null;
     };
-    expect(parentOf("ui:ResourceManager/shortcut/File/Save")).toBe(
+    expect(parentOf("ui:ResourceManager/canvas-gesture/File/Save")).toBe(
       "ui:ResourceManager/menu-item/File/Save",
     );
-    expect(parentOf("ui:ResourceManager/shortcut/File/Open/Deep")).toBe(
+    expect(parentOf("ui:ResourceManager/canvas-gesture/File/Open/Deep")).toBe(
       "ui:ResourceManager/menu/File",
     );
-    expect(parentOf("ui:ResourceManager/shortcut/Solo")).toBeNull();
+    expect(parentOf("ui:ResourceManager/canvas-gesture/Solo")).toBeNull();
     expect(parentOf("ui:ResourceManager/shortcut/File/Declared")).toBeNull();
+    expect(parentOf("ui:ResourceManager/shortcut/File/Save")).toBeNull();
+    expect(parentOf("ui:ResourceManager/shortcut/File/Open/Deep")).toBeNull();
+    expect(parentOf("ui:ResourceManager/shortcut/File/Named")).toBe("ui:ResourceManager/menu/File");
     expect(f.blocked).toEqual({ dock: 1 });
     expect(f.orphans).toEqual([]);
     expect(
-      f.rows.find((r) => r.id === "ui:ResourceManager/shortcut/File/Save")?.obs.unverified,
+      f.rows.find((r) => r.id === "ui:ResourceManager/canvas-gesture/File/Save")?.obs.unverified,
     ).toEqual(["a claim the page does not settle"]);
     expect(
       f.rows.find((r) => r.id === "ui:ResourceManager/menu-item/File/Save")?.obs.unverified,
     ).toBeUndefined();
+  });
+});
+
+describe("what the parent merge makes of a by-path shortcut's null parent", () => {
+  it("an E07-only row becomes a root; a row aliased to its E06 twin takes E06's module parent", () => {
+    const none = (): undefined => undefined;
+    // E07 is the only source: no string claim, and the null makes the row a root.
+    expect(mergeParent([{ enumerator: "E07", parentId: null }], "shortcut", none)).toEqual({
+      parent: null,
+      notes: [],
+    });
+    // Joined to the E06 twin: the static null is skipped and the module parent decides.
+    expect(
+      mergeParent(
+        [
+          { enumerator: "E07", parentId: null },
+          { enumerator: "E06", parentId: "ui:WorldEditor/module/WorldEditor" },
+        ],
+        "shortcut",
+        none,
+      ),
+    ).toEqual({ parent: "ui:WorldEditor/module/WorldEditor", notes: [] });
   });
 });
 
@@ -1448,6 +1496,9 @@ function misparented(rows: readonly Observation[]): string[] {
       if (emitted.has(at(o, path.slice(0, n)))) longest = n;
     if (longest === 0) continue;
     const parent = o.parent_key;
+    // A shortcut row with no parent is not mis-parented: its container is the module's shortcut
+    // store, which no key path names (`finalize`).
+    if (o.kind === "shortcut" && !parent) continue;
     const pp = parent?.key.path;
     const depth =
       parent &&
@@ -1480,7 +1531,7 @@ describe("the mis-parent check", () => {
       : null,
   });
 
-  it("flags a row whose parent is shallower than a longer emitted prefix, and accepts a nested parent or the item a shortcut sits beside", () => {
+  it("flags a row whose parent is shallower than a longer emitted prefix, and accepts a nested parent, the item a gesture sits beside, or a shortcut with no parent", () => {
     const tool = obs("tool", ["T"]);
     const tab = obs("tab", ["T", "Manage"], tool);
     const cog = obs("control", ["T", "Manage", "Cog"], tab);
@@ -1488,15 +1539,19 @@ describe("the mis-parent check", () => {
     const right = obs("control", ["T", "Manage", "X"], tab);
     const nested = obs("menu-item", ["T", "Manage", "Cog", "Y"], cog);
     const skipped = obs("menu-item", ["T", "Manage", "Cog", "Z"], tab); // tab, but Cog is closer
-    const orphan = obs("shortcut", ["T", "Manage", "Q"]); // no parent at all
-    const beside = obs("shortcut", ["T", "Manage"], tab); // beside the item with the same path
+    const orphan = obs("control", ["T", "Manage", "Q"]); // no parent at all
+    const beside = obs("canvas-gesture", ["T", "Manage"], tab); // beside the item with the same path
+    const storeKey = obs("shortcut", ["T", "Manage", "K"]); // a shortcut states no parent
+    const orphanGesture = obs("canvas-gesture", ["T", "Manage", "G"]);
     const offPath = obs("shortcut", ["T", "Manage", "W"], obs("tool", ["Other"]));
-    expect(misparented([tool, tab, cog, right, nested, beside])).toEqual([]);
+    expect(misparented([tool, tab, cog, right, nested, beside, storeKey])).toEqual([]);
     expect(misparented([tool, tab, cog, wrong]).map((m) => m.split(" has ")[0])).toEqual([
       "ui:WorldEditor/control/T/Manage/X",
     ]);
     expect(misparented([tool, tab, cog, skipped])).toHaveLength(1);
     expect(misparented([tool, tab, orphan])).toHaveLength(1);
+    expect(misparented([tool, tab, orphanGesture])).toHaveLength(1);
+    // A shortcut that does name a parent must name one on its key path.
     expect(misparented([tool, tab, offPath])).toHaveLength(1);
     // A row with no emitted prefix is nobody's child by key path: nothing to flag.
     expect(misparented([obs("shortcut", ["Solo", "Alone"])])).toEqual([]);
@@ -2138,17 +2193,34 @@ describe("the real export (data/wiki/export.xml)", () => {
     const rows = fileRows();
     expect(rows).toHaveLength(EXPECTED_ROWS);
     expect(misparented(rows)).toEqual([]);
-    // A parent with the row's own key path is only ever the item a shortcut or gesture sits beside.
-    let beside = 0;
-    for (const o of rows) {
-      const pp = o.parent_key?.key.path;
-      const path = o.key.path;
-      if (!pp || !path || pp.length !== path.length || !pp.every((s, i) => s === path[i])) continue;
-      beside++;
-      expect(["shortcut", "canvas-gesture"], deriveId(o)).toContain(o.kind);
-      expect(o.parent_key?.kind, deriveId(o)).not.toBe(o.kind);
-    }
-    expect(beside).toBeGreaterThan(30);
+    // A parent with the row's own key path could only be the item a gesture sits beside, and the
+    // file holds no such gesture: no row has a parent at its own key path.
+    const beside = rows
+      .filter((o) => {
+        const pp = o.parent_key?.key.path;
+        const path = o.key.path;
+        return !!pp && !!path && pp.length === path.length && pp.every((s, i) => s === path[i]);
+      })
+      .map((o) => deriveId(o));
+    expect(beside).toEqual([]);
+    // `misparented` lets a parentless shortcut pass, which is wider than `finalize`'s rule (only a
+    // shortcut placed by key path drops its parent). So: a shortcut whose spec names a parent
+    // still has one in the output.
+    const declared = result.rows.filter(
+      (r) => r.obs.kind === "shortcut" && !r.draft.parentByPath && r.draft.parent != null,
+    );
+    expect(declared.map((r) => r.id)).toEqual([
+      "ui:WorldEditor/shortcut/Terrain Creation Tool/Info & Diags/visualize surface layers painted on the terrain ground",
+    ]);
+    expect(declared.filter((r) => !r.obs.parent_key).map((r) => r.id)).toEqual([]);
+    // A shortcut row never hangs off the item or bar the page lists it beside (the E06 twin's
+    // parent is the module; an item parent conflicts with it in the parent merge). Only a spec
+    // that names the parent gives one: the Info & Diags tab's viewport key.
+    expect(
+      rows.filter((o) => o.kind === "shortcut" && o.parent_key).map((o) => deriveId(o)),
+    ).toEqual([
+      "ui:WorldEditor/shortcut/Terrain Creation Tool/Info & Diags/visualize surface layers painted on the terrain ground",
+    ]);
     // Before this was a rule, the Terrain Creation Tool's rows hung off the tool (45 rows and one
     // root); the check as the generator's own output stands is what the file holds.
     expect(

@@ -100,6 +100,8 @@ interface FakeOpts {
   /** The dialog the modal probe opens (default the probe modal). */
   modalTitle?: string;
   modalAuthorization?: boolean;
+  /** The watchdog lists the dialog under newWindows (an unowned window that is not dialog-like). */
+  asNewWindow?: boolean;
   /** The dialog stays open after the call ends. */
   leaveOpen?: boolean;
   /** A dialog is already open before the probe. */
@@ -175,7 +177,15 @@ function fake(o: FakeOpts = {}): { deps: KernelDeps; sent: string[]; files: Set<
     watchdog: {
       watch: async () => {
         if (open === null) return report([]);
-        const r = report([modal(open, o.modalAuthorization ?? false, 11)]);
+        const r = o.asNewWindow
+          ? {
+              ...report([]),
+              newWindows: [
+                { hwnd: 12, title: "", className: "MicrosoftWindowsTooltip", owned: false },
+                { hwnd: 11, title: open, className: "Qt683QWindowIcon", owned: false },
+              ],
+            }
+          : report([modal(open, o.modalAuthorization ?? false, 11)]);
         if (closeCall && ++watchesWhileOpen >= 2) {
           if (!o.leaveOpen) open = null;
           const c = closeCall;
@@ -417,6 +427,31 @@ describe("kernel battery: the run against a fake client", () => {
       steps,
       fake({ modalTitle: "Script Authorization Required", modalAuthorization: true }).deps,
       o,
+    );
+    expect(r.exit).toBe(EXIT.stopped);
+    expect(r.message).toMatch(/other than the probe modal/);
+  });
+
+  it("k-08 passes when the watchdog lists the probe dialog as a new window", async () => {
+    const o = options();
+    const steps = selectSteps(buildSteps(), { only: "k-08-modal-watchdog" }) as ReturnType<
+      typeof buildSteps
+    >;
+    const r = await runBattery(steps, fake({ asNewWindow: true }).deps, o);
+    expect(r.exit).toBe(EXIT.done);
+    const rec = JSON.parse(readFileSync(join(o.runDir, "k-08-modal-watchdog.json"), "utf8"));
+    expect(rec.status).toBe("pass");
+    expect(rec.evidence).toMatchObject({ sightedAs: "new-window", modals: [], pressed: false });
+  });
+
+  it("k-08 stops on a new window that is not the probe dialog", async () => {
+    const steps = selectSteps(buildSteps(), { only: "k-08-modal-watchdog" }) as ReturnType<
+      typeof buildSteps
+    >;
+    const r = await runBattery(
+      steps,
+      fake({ asNewWindow: true, modalTitle: "Script Editor" }).deps,
+      options(),
     );
     expect(r.exit).toBe(EXIT.stopped);
     expect(r.message).toMatch(/other than the probe modal/);

@@ -12,6 +12,7 @@ import {
 } from "../templates/script.js";
 import { validateFilename, validateEnforceIdentifier } from "../utils/safe-path.js";
 import { assertInsideRoot } from "../utils/path-guard.js";
+import { deniedProjectWrite } from "./project.js";
 
 export function registerScriptCreate(
   server: McpServer,
@@ -129,6 +130,15 @@ export function registerScriptCreate(
           // configured project root; check the final write path too.
           assertInsideRoot(resolve(basePath), config.projectPath, "projectPath");
           assertInsideRoot(targetPath, config.projectPath, "script path");
+
+          // A137: never write into the installed handler folder or .git.
+          const denied = deniedProjectWrite(targetPath, targetPath, basePath, config.projectPath);
+          if (denied) {
+            return {
+              content: [{ type: "text", text: `Refused: ${denied}` }],
+              isError: true,
+            };
+          }
 
           mkdirSync(targetDir, { recursive: true });
 

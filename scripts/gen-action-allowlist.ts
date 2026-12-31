@@ -140,7 +140,9 @@ export function main(argv: string[]): number {
   try {
     const o = generateActionAllowList(args.options.policy ?? POLICY_PATH);
     const rel = o.file.slice(REPO_ROOT.length + 1).replace(/\\/g, "/");
-    const current = existsSync(o.file) ? readFileSync(o.file, "utf-8") : null;
+    const raw = existsSync(o.file) ? readFileSync(o.file, "utf-8") : null;
+    // A CRLF checkout of an LF generated file is not drift (W1).
+    const current = raw === null ? null : raw.replace(/\r\n/g, "\n");
     if (check) {
       if (current !== o.text) {
         console.log(`DRIFT ${rel}: differs from what the policy generates`);

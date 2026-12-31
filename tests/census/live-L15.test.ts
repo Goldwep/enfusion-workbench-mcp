@@ -33,6 +33,17 @@ import {
   makeDef,
   sha256,
   walkResultFrom,
+  INFLIGHT_API,
+  INFLIGHT_MAX_WALKS,
+  INFLIGHT_PROBE,
+  buildInflightSteps,
+  inflightVerdict,
+  inflightVerdictOf,
+  makeInflightDef,
+  selectDef,
+  type InflightKernel,
+  type InflightTimes,
+  type WalkResult,
   type L15Kernel,
   type ProbeAnswer,
   type WalkNode,
@@ -364,6 +375,356 @@ describe("run on fakes", () => {
       .trim()
       .split("\n");
     expect(lines.every((l) => JSON.parse(l).observed_state.mode === "play")).toBe(true);
+  });
+});
+
+describe("NET-in-flight UIA read (C25, runbook G-8)", () => {
+  const T: InflightTimes = { spawnAt: 0, sendAt: 1500, answerAt: 3700, walkEndAt: 6500 };
+  const doc = (over: Partial<WalkResult["doc"]> = {}): WalkResult["doc"] => ({
+    tree: WALK.tree,
+    completed: true,
+    partial: false,
+    elapsed_ms: 5500,
+    attach_ms: 300,
+    uia_calls: { count: 900, max_ms: 120, timeouts: 0, errors: 0 },
+    hung: { samples: 6, true: 0 },
+    ...over,
+  });
+
+  it("verdict: the proven overlap is the call window inside the walk's sure window", () => {
+    const v = inflightVerdict(T, doc());
+    // walker surely walking in [6500-5500, 0+5500] = [1000, 5500]; call in [1500, 3700]
+    expect(v.overlapMs).toBe(2200);
+    expect(v.verdict).toBe("answered");
+  });
+  it("verdict: a UIA timeout, a hung sample or a slow call as long as the overlap is blocked", () => {
+    expect(inflightVerdict(T, doc({ uia_calls: { max_ms: 2000, timeouts: 1 } })).verdict).toBe(
+      "blocked",
+    );
+    expect(inflightVerdict(T, doc({ hung: { samples: 6, true: 2 } })).verdict).toBe("blocked");
+    expect(inflightVerdict(T, doc({ uia_calls: { max_ms: 1900, timeouts: 0 } })).verdict).toBe(
+      "blocked",
+    );
+  });
+  it("verdict: too little proven overlap, no elapsed_ms, a middling call or a partial walk is inconclusive", () => {
+    // the walk ended long after the call: its sure window starts after the answer
+    const late = inflightVerdict({ ...T, walkEndAt: 12_000 }, doc());
+    expect(late.verdict).toBe("inconclusive");
+    expect(late.reason).toMatch(/under 500 ms/);
+    expect(inflightVerdict(T, doc({ elapsed_ms: null })).verdict).toBe("inconclusive");
+    expect(inflightVerdict(T, doc({ uia_calls: { max_ms: 1400, timeouts: 0 } })).verdict).toBe(
+      "inconclusive",
+    );
+    expect(inflightVerdict(T, doc({ partial: true })).verdict).toBe("inconclusive");
+    expect(inflightVerdict(T, doc({ uia_calls: null })).verdict).toBe("inconclusive");
+  });
+
+  it("verdict: walker-clock spans override the harness bracket; the overlaps of several walks add up", () => {
+    // F4 2026-12-19 live run: a 668 ms walk 780 ms after its spawn, the call sent 1,513 ms after
+    // the spawn. On the old bracket the overlap is negative; on one clock the walk sits outside.
+    const live = inflightVerdict(
+      { spawnAt: 0, sendAt: 1513, answerAt: 3760, walkEndAt: 1450 },
+      doc({ elapsed_ms: 668, attach_ms: 20, uia_calls: { max_ms: 40, timeouts: 0 } }),
+    );
+    expect(live.verdict).toBe("inconclusive");
+    expect(live.reason).toMatch(/under 500 ms/);
+    // The new order: two walks inside a 2,247 ms call, 668 ms of walking each.
+    const two = [
+      {
+        spawnAt: 2,
+        walkEndAt: 1452,
+        doc: doc({
+          uia_started_epoch_ms: 782,
+          uia_ended_epoch_ms: 1450,
+          elapsed_ms: 668,
+          attach_ms: 20,
+          uia_calls: { max_ms: 40, timeouts: 0 },
+        }),
+      },
+      {
+        spawnAt: 1452,
+        walkEndAt: 2902,
+        doc: doc({
+          uia_started_epoch_ms: 2232,
+          uia_ended_epoch_ms: 2900,
+          elapsed_ms: 668,
+          attach_ms: 20,
+          uia_calls: { max_ms: 40, timeouts: 0 },
+        }),
+      },
+    ];
+    const v = inflightVerdictOf({ sendAt: 0, answerAt: 2247 }, two);
+    expect(v.walks!.map((w) => [w.source, w.overlapMs, w.judged])).toEqual([
+      ["walker-clock", 668, "answered"],
+      ["walker-clock", 15, "unclear"],
+    ]);
+    expect(v).toMatchObject({ verdict: "answered", overlapMs: 683 });
+  });
+  it("verdict: a walk under 500 ms inside the call is inconclusive alone, answered when repeated walks cover it", () => {
+    const short = (s: number) => ({
+      spawnAt: s - 780,
+      walkEndAt: s + 302,
+      doc: doc({
+        uia_started_epoch_ms: s,
+        uia_ended_epoch_ms: s + 300,
+        elapsed_ms: 300,
+        attach_ms: 10,
+        uia_calls: { max_ms: 30, timeouts: 0 },
+      }),
+    });
+    const one = inflightVerdictOf({ sendAt: 0, answerAt: 1500 }, [short(780)]);
+    expect(one.verdict).toBe("inconclusive");
+    expect(one.overlapMs).toBe(300);
+    const many = inflightVerdictOf({ sendAt: 0, answerAt: 4000 }, [
+      short(780),
+      short(1862),
+      short(2944),
+    ]);
+    expect(many).toMatchObject({ verdict: "answered", overlapMs: 900 });
+    // A slow call only in a walk with a short overlap is not "blocked" by itself; a timeout is.
+    const slowTail = inflightVerdictOf({ sendAt: 0, answerAt: 4000 }, [
+      short(780),
+      short(1862),
+      { ...short(3900), doc: { ...short(3900).doc, uia_calls: { max_ms: 90, timeouts: 0 } } },
+    ]);
+    expect(slowTail.verdict).toBe("answered");
+    const timedOut = inflightVerdictOf({ sendAt: 0, answerAt: 4000 }, [
+      short(780),
+      { ...short(1862), doc: { ...short(1862).doc, uia_calls: { max_ms: 2000, timeouts: 1 } } },
+    ]);
+    expect(timedOut.verdict).toBe("blocked");
+  });
+  it("verdict: a UI held by the call shows as one long attach inside it", () => {
+    // The walk spawned right after the send attaches at 780 ms and waits for the answer at 2,247.
+    const held = inflightVerdictOf({ sendAt: 0, answerAt: 2247 }, [
+      {
+        spawnAt: 2,
+        walkEndAt: 2700,
+        doc: doc({
+          uia_started_epoch_ms: 780,
+          uia_ended_epoch_ms: 2690,
+          elapsed_ms: 1910,
+          attach_ms: 1470,
+          uia_calls: { max_ms: 60, timeouts: 0 },
+        }),
+      },
+    ]);
+    expect(held.verdict).toBe("blocked");
+  });
+
+  interface FakeInflight extends InflightKernel {
+    order: string[];
+    nets: Array<{ api: string; params: Record<string, string> }>;
+    artifacts: Map<string, string>;
+  }
+  /**
+   * A fake on one clock: the call is sent at 0 and answers at `callMs`; each walk takes
+   * `startupMs` of start-up, then `walkMs` of UIA work (its walker-clock span), then 2 ms to exit.
+   * The answer resolves at its own time, inside whatever walk is running.
+   */
+  function inflightKernel(
+    over: {
+      doc?: Partial<WalkResult["doc"]>;
+      net?: () => ProbeAnswer;
+      callMs?: number;
+      startupMs?: number;
+      walkMs?: number;
+      walkerClock?: boolean;
+    } = {},
+  ): FakeInflight {
+    const callMs = over.callMs ?? 2247;
+    const startupMs = over.startupMs ?? 780;
+    const walkMs = over.walkMs ?? 668;
+    let clock = 0;
+    let release: (() => void) | null = null;
+    let answerTime = Number.POSITIVE_INFINITY;
+    const advance = async (ms: number): Promise<void> => {
+      const target = clock + ms;
+      if (release && answerTime <= target) {
+        clock = answerTime;
+        const r = release;
+        release = null;
+        r();
+        // Let the step take its answer time now (microtasks only: the walker's fake sleep
+        // resolves at once, so its poller would starve any macrotask).
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+      }
+      clock = target;
+    };
+    const k: FakeInflight = {
+      order: [],
+      nets: [],
+      artifacts: new Map(),
+      walk: async (_ctx, outPath) => {
+        k.order.push("walk");
+        await advance(startupMs);
+        const s = clock;
+        await advance(walkMs);
+        const e = clock;
+        await advance(2);
+        const d: WalkResult["doc"] = doc({
+          elapsed_ms: walkMs,
+          attach_ms: 20,
+          uia_calls: { count: 300, max_ms: 40, timeouts: 0, errors: 0 },
+          ...(over.walkerClock === false ? {} : { uia_started_epoch_ms: s, uia_ended_epoch_ms: e }),
+          ...over.doc,
+        });
+        const text = JSON.stringify(d);
+        k.artifacts.set(outPath, text);
+        return { doc: d, path: outPath, sha256: sha256(text) };
+      },
+      net: (api, params) => {
+        k.order.push("net");
+        k.nets.push({ api, params });
+        const answer = over.net ? over.net() : { ok: true, response: { status: "Ok" } };
+        answerTime = clock + callMs;
+        return new Promise((res) => (release = () => res(answer)));
+      },
+      now: () => clock,
+      writeArtifact: (path, text) => {
+        k.artifacts.set(path, text);
+        return sha256(text);
+      },
+    };
+    return k;
+  }
+
+  it("plan: the ValidateScripts net-call tagged with the probe, then the passive read; passes checkPlan", () => {
+    for (const mode of ["edit", "play"] as const) {
+      const sel = { ...SEL, state: mode === "edit" ? SEL.state : { mode } };
+      const steps = buildInflightSteps(sel, inflightKernel());
+      expect(steps.map((s) => s.id)).toEqual([`p4-l15-${mode}-net-inflight`]);
+      const plan = steps.flatMap((s) => s.plan(sel));
+      expect(plan.map((a) => a.kind)).toEqual(["net-call", "uia-read"]);
+      expect(plan[1].readOnly).toBe(true);
+      expect(plan[1].note).toContain("right after the call is sent");
+      expect(plan[1].note).toContain(`at most ${INFLIGHT_MAX_WALKS}`);
+      expect(plan[0]).toMatchObject({
+        target: INFLIGHT_API,
+        params: { Configuration: "WORKBENCH" },
+        probes: [INFLIGHT_PROBE],
+      });
+      expect(checkPlan(plan, loadPolicy(), { script: "scripts/census/live/L15-diag.ts" }).ok).toBe(
+        true,
+      );
+    }
+  });
+  it("side effects: 'nothing written' only for edit mode (S-C U3); play mode is unmeasured and kill-gated", () => {
+    const [edit] = buildInflightSteps(SEL, inflightKernel());
+    expect(edit.side_effects.join(" ")).toContain("S-C U3: nothing written");
+    expect(edit.kill_criterion).not.toContain(INFLIGHT_API);
+    const [play] = buildInflightSteps({ ...SEL, state: { mode: "play" } }, inflightKernel());
+    expect(play.side_effects.join(" ")).not.toContain("nothing written");
+    expect(play.side_effects.join(" ")).toContain("unmeasured");
+    expect(play.kill_criterion).toContain(`the ${INFLIGHT_API} call itself`);
+  });
+  it("is its own block: the default def and the P4-1 queue never hold it; --net-inflight picks it and is stripped", () => {
+    expect(
+      makeDef(fakeKernel())
+        .steps(SEL)
+        .map((s) => s.id),
+    ).not.toContain("p4-l15-edit-net-inflight");
+    const plain = makeDef(fakeKernel());
+    const inflight = makeInflightDef(inflightKernel());
+    const a = selectDef(["--really", "--net-inflight", "--id", "x"], {
+      plain: () => plain,
+      inflight: () => inflight,
+    });
+    expect(a.def).toBe(inflight);
+    expect(a.argv).toEqual(["--really", "--id", "x"]);
+    expect(selectDef(["--really"], { plain: () => plain, inflight: () => inflight }).def).toBe(
+      plain,
+    );
+  });
+  it("run: the call goes out first, walks follow back to back until it answers, the timing file holds the verdict", async () => {
+    const runDir = join(TMP, "inflight-ok");
+    const k = inflightKernel();
+    const r = await runWalkerSteps(buildInflightSteps(SEL, k), deps(runDir), opts(runDir));
+    expect(r.exit).toBe(EXIT.done);
+    expect(r.records[0].status).toBe("observed");
+    expect(r.records[0].summary).toMatch(/^answered: /);
+    // Answer at 2,247: walk 1 spans [780, 1448], walk 2 starts at 2,230 and is running at the answer.
+    expect(k.order).toEqual(["net", "walk", "walk"]);
+    expect(k.nets).toEqual([{ api: INFLIGHT_API, params: { Configuration: "WORKBENCH" } }]);
+    const rec = JSON.parse(
+      [...k.artifacts.entries()].find(([p]) => /L15-net-inflight-[^w]/.test(p))![1],
+    );
+    expect(rec.probe).toBe(INFLIGHT_PROBE);
+    expect(rec.verdict).toMatchObject({ verdict: "answered", overlapMs: 685 });
+    expect(rec.call).toMatchObject({ ok: true, status: "Ok", durationMs: 2247 });
+    expect(
+      rec.walks.map(
+        (w: {
+          spawnAfterSendMs: number;
+          uiaStartAfterSendMs: number;
+          uiaEndAfterSendMs: number;
+          exitAfterSendMs: number;
+        }) => [w.spawnAfterSendMs, w.uiaStartAfterSendMs, w.uiaEndAfterSendMs, w.exitAfterSendMs],
+      ),
+    ).toEqual([
+      [0, 780, 1448, 1450],
+      [1450, 2230, 2898, 2900],
+    ]);
+    expect(rec.walks[1].overlap).toMatchObject({ overlapMs: 17, judged: "unclear" });
+    expect(r.records[0].artifacts.length).toBe(3);
+  });
+  it("run: a blocked UI is an observed answer too", async () => {
+    const runDir = join(TMP, "inflight-blocked");
+    const k = inflightKernel({ doc: { uia_calls: { max_ms: 2000, timeouts: 2 } } });
+    const r = await runWalkerSteps(buildInflightSteps(SEL, k), deps(runDir), opts(runDir));
+    expect(r.records[0].status).toBe("observed");
+    expect(r.records[0].summary).toMatch(/^blocked: /);
+  });
+  it("run: one short walk inside the call is inconclusive and fails the step (a rerun takes a new run folder)", async () => {
+    const runDir = join(TMP, "inflight-inconclusive");
+    // 300 ms of walking, then the answer during the next walk's start-up.
+    const k = inflightKernel({ walkMs: 300, callMs: 1500 });
+    const r = await runWalkerSteps(buildInflightSteps(SEL, k), deps(runDir), opts(runDir));
+    expect(k.order).toEqual(["net", "walk", "walk"]);
+    expect(r.records[0].status).toBe("fail");
+    expect(r.records[0].summary).toMatch(/^inconclusive: proven overlap 300 ms is under 500 ms/);
+  });
+  it("run: short walks repeated over a longer call cover it together", async () => {
+    const runDir = join(TMP, "inflight-repeated");
+    const k = inflightKernel({ walkMs: 300, callMs: 4000 });
+    const r = await runWalkerSteps(buildInflightSteps(SEL, k), deps(runDir), opts(runDir));
+    expect(k.order.filter((x) => x === "walk").length).toBe(4);
+    expect(r.records[0].status).toBe("observed");
+    expect(r.records[0].summary).toMatch(
+      /^answered: UIA answered throughout 900 ms .* over 3 walk/,
+    );
+  });
+  it("run: a walker without its own clock falls back to the harness bracket", async () => {
+    const runDir = join(TMP, "inflight-bracket");
+    const k = inflightKernel({ walkerClock: false });
+    const r = await runWalkerSteps(buildInflightSteps(SEL, k), deps(runDir), opts(runDir));
+    const rec = JSON.parse(
+      [...k.artifacts.entries()].find(([p]) => /L15-net-inflight-[^w]/.test(p))![1],
+    );
+    expect(rec.walks[0].overlap.source).toBe("harness-bracket");
+    expect(rec.walks[0].uiaStartAfterSendMs).toBeNull();
+    // Bracket of walk 1: [1450 - 668, 0 + 668] is empty; walk 2: [2900 - 668, 1450 + 668] ends before 2232.
+    expect(r.records[0].summary).toMatch(/^inconclusive: /);
+  });
+  it("run: the call timing out stops with no retry", async () => {
+    const runDir = join(TMP, "inflight-timeout");
+    const k = inflightKernel({ net: () => ({ ok: false, timedOut: true, error: "timeout" }) });
+    const r = await runWalkerSteps(buildInflightSteps(SEL, k), deps(runDir), opts(runDir));
+    expect(r.exit).toBe(EXIT.stopped);
+    expect(k.nets.length).toBe(1);
+    expect(r.records[0].summary).toMatch(/unanswered.*no retry/);
+  });
+  it("run: a message box after the call hands off", async () => {
+    const runDir = join(TMP, "inflight-modal");
+    const k = inflightKernel();
+    const box = win("Enfusion engine", 79, "#32770");
+    const r = await runWalkerSteps(
+      buildInflightSteps(SEL, k),
+      deps(runDir, () => (k.nets.length > 0 ? [box] : [])),
+      opts(runDir),
+    );
+    expect(r.exit).toBe(EXIT.handoff);
+    expect(k.nets.length).toBe(1);
   });
 });
 

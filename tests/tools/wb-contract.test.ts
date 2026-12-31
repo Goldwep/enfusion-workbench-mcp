@@ -9,7 +9,7 @@
  * refusals set isError, and that `result:false` (Clipboard/ExecuteAction)
  * is treated as failure.
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,7 +60,7 @@ function fakeClient(mode: "edit" | "play" | "unknown", callImpl: CallFn) {
   const calls: { apiFunc: string; params: Record<string, unknown>; options?: unknown }[] = [];
   const client = {
     state: { connected: true, mode, lastUpdated: Date.now() } as { connected: boolean; mode: string; lastUpdated: number },
-    noteMode(m: "edit" | "play") {
+    noteMode(m: "edit" | "play" | "unknown") {
       client.state.mode = m;
     },
     lastLaunchNotes: [] as string[],
@@ -183,7 +183,7 @@ const ROWS: Row[] = [
     tool: "wb_play",
     args: {},
     apiFunc: "EMCP_WB_EditorControl",
-    payload: { status: "ok", action: "play", message: "Switched to game mode" },
+    payload: { status: "ok", action: "play", mode: "play", message: "Switched to game mode" },
     expect: ["Play Mode Started", "Switched to game mode"],
   },
   {
@@ -191,7 +191,7 @@ const ROWS: Row[] = [
     args: {},
     mode: "play",
     apiFunc: "EMCP_WB_EditorControl",
-    payload: { status: "ok", action: "stop", message: "Switched to edit mode" },
+    payload: { status: "ok", action: "stop", mode: "edit", message: "Switched to edit mode" },
     expect: ["Edit Mode Restored", "Switched to edit mode"],
   },
   {
@@ -773,9 +773,15 @@ describe("wb_* contract: specific drift fixes", () => {
     expect(calls[0]?.options).toEqual({ access: "read" });
   });
 
-  it("wb_play then wb_stop: the cached mode follows the switch (live-tools-a-07)", async () => {
+  it("wb_play then wb_stop: the cached mode follows the confirmed read-back (live-tools-a-07)", async () => {
     const { server, tools } = fakeServer();
-    const { client, calls } = fakeClient("edit", (_f, p) => ({ status: "ok", action: p.action }));
+    let target: "edit" | "play" = "edit";
+    const { client, calls } = fakeClient("edit", (f, p) => {
+      if (f === "EMCP_WB_GetState") return { status: "ok", mode: target };
+      if (p.action === "play") target = "play";
+      if (p.action === "stop") target = "edit";
+      return { status: "ok", action: p.action };
+    });
     registerAll(server, client);
     const play = await tools.get("wb_play")!({}, {});
     expect(play.isError).not.toBe(true);
@@ -783,8 +789,66 @@ describe("wb_* contract: specific drift fixes", () => {
     const stop = await tools.get("wb_stop")!({}, {});
     expect(stop.isError).not.toBe(true);
     expect(text(stop)).toContain("Edit Mode Restored");
-    expect(calls.map((c) => c.params.action)).toEqual(["play", "stop"]);
+    expect(
+      calls.filter((c) => c.apiFunc === "EMCP_WB_EditorControl").map((c) => c.params.action),
+    ).toEqual(["play", "stop"]);
     expect(client.state.mode).toBe("edit");
+  });
+});
+
+describe("wb_play / wb_stop mode read-back (A045)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A Workbench whose mode follows a switch `lagMs` after the handler answered ok. */
+  function lagging(start: "edit" | "play", lagMs: number) {
+    let mode: string = start;
+    const { server, tools } = fakeServer();
+    const { client, calls } = fakeClient(start, (f, p) => {
+      if (f === "EMCP_WB_GetState") return { status: "ok", mode };
+      setTimeout(() => {
+        mode = p.action === "play" ? "play" : "edit";
+      }, lagMs);
+      return { status: "ok", action: p.action };
+    });
+    registerAll(server, client);
+    return { tools, client, calls };
+  }
+
+  async function settle(pending: Promise<ToolResult>): Promise<ToolResult> {
+    await vi.advanceTimersByTimeAsync(15_000);
+    return pending;
+  }
+
+  it.each([
+    ["wb_play", "edit", "play", "Play Mode Started"],
+    ["wb_stop", "play", "edit", "Edit Mode Restored"],
+  ] as const)("%s waits for a switch that lands after 5 s", async (tool, from, to, title) => {
+    vi.useFakeTimers();
+    const { tools, client, calls } = lagging(from, 5_000);
+    const r = await settle(tools.get(tool)!({}, {}));
+    expect(text(r)).toContain(title);
+    expect(client.state.mode).toBe(to);
+    // The read-back never launches a Workbench that went away.
+    expect(calls.find((c) => c.apiFunc === "EMCP_WB_GetState")?.options).toEqual({
+      access: "read",
+      skipAutoLaunch: true,
+    });
+  });
+
+  it.each([
+    ["wb_play", "edit", "Play Mode Not Confirmed"],
+    ["wb_stop", "play", "Edit Mode Not Confirmed"],
+  ] as const)("%s does not claim a switch that never lands", async (tool, from, title) => {
+    vi.useFakeTimers();
+    const { tools, client } = lagging(from, 60_000);
+    const r = await settle(tools.get(tool)!({}, {}));
+    expect(text(r)).toContain(title);
+    expect(text(r)).toContain(`'${from}'`);
+    // The switch may land later, so neither the old nor the new mode is assumed.
+    expect(client.state.mode).toBe("unknown");
+    expect(text(await tools.get("wb_stop")!({}, {}))).toContain("wb_state");
   });
 });
 

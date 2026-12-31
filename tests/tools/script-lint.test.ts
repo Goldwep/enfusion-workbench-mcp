@@ -7,7 +7,7 @@ import { lintScript, formatLintReport } from "../../src/tools/script-lint.js";
 
 describe("script_lint — parse diagnostics surfacing (H13)", () => {
   it("clean file with no findings prints Clean and no diagnostics section", () => {
-    const src = `class Foo {\n\tstatic const string TAG = "x";\n\tvoid Init() {}\n}\n`;
+    const src = "class Foo {\n\tstatic const string TAG = \"x\";\n\tvoid Init() {}\n}\n";
     const report = lintScript(src, "Foo.c");
     expect(report.parseDiagnostics).toEqual([]);
     expect(report.fatalParse).toBe(false);
@@ -18,7 +18,7 @@ describe("script_lint — parse diagnostics surfacing (H13)", () => {
 
   it("recoverable parse problem: lists diagnostics, does NOT print Clean, not fatal", () => {
     // `int = 5;` is a bad member; the class itself still parses.
-    const src = `class Foo {\n\tint = 5;\n\tint m_ok;\n}\n`;
+    const src = "class Foo {\n\tint = 5;\n\tint m_ok;\n}\n";
     const report = lintScript(src, "Foo.c");
     expect(report.parseDiagnostics.length).toBeGreaterThan(0);
     expect(report.fatalParse).toBe(false);
@@ -31,7 +31,7 @@ describe("script_lint — parse diagnostics surfacing (H13)", () => {
   });
 
   it("fatal parse (zero classes recovered) is flagged", () => {
-    const src = `class { not valid at all\n`;
+    const src = "class { not valid at all\n";
     const report = lintScript(src, "Broken.c");
     expect(report.parseDiagnostics.length).toBeGreaterThan(0);
     expect(report.fatalParse).toBe(true);
@@ -42,7 +42,7 @@ describe("script_lint — parse diagnostics surfacing (H13)", () => {
   });
 
   it("findings and diagnostics coexist under separate headings", () => {
-    const src = `modded class Foo {\n\tint = 5;\n\toverride void Bar() { }\n}\n`;
+    const src = "modded class Foo {\n\tint = 5;\n\toverride void Bar() { }\n}\n";
     const report = lintScript(src, "Foo.c", ["missing_super_modded"]);
     expect(report.findings.some((f) => f.rule === "missing_super_modded")).toBe(true);
     const text = formatLintReport(report);
@@ -73,7 +73,7 @@ describe("script_lint — parse diagnostics surfacing (H13)", () => {
 
 describe("script_lint — rpc_missing_channel", () => {
   it("flags Enforce's [RplRpc()] with no channel args", () => {
-    const src = `class SCR_R : ScriptComponent\n{\n\t[RplRpc()]\n\tprotected void RpcDo_Thing() {}\n}\n`;
+    const src = "class SCR_R : ScriptComponent\n{\n\t[RplRpc()]\n\tprotected void RpcDo_Thing() {}\n}\n";
     const report = lintScript(src, "SCR_R.c", ["rpc_missing_channel"]);
     const f = report.findings.filter((x) => x.rule === "rpc_missing_channel");
     expect(f).toHaveLength(1);
@@ -82,7 +82,7 @@ describe("script_lint — rpc_missing_channel", () => {
   });
 
   it("does not flag [RplRpc(...)] with args", () => {
-    const src = `class SCR_R : ScriptComponent\n{\n\t[RplRpc(RplChannel.Reliable, RplRcver.Owner)]\n\tprotected void RpcDo_Thing() {}\n}\n`;
+    const src = "class SCR_R : ScriptComponent\n{\n\t[RplRpc(RplChannel.Reliable, RplRcver.Owner)]\n\tprotected void RpcDo_Thing() {}\n}\n";
     const report = lintScript(src, "SCR_R.c", ["rpc_missing_channel"]);
     expect(report.findings).toHaveLength(0);
   });

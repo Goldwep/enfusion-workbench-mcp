@@ -22,7 +22,9 @@ const buildLines = new Map<string, string>();
  * line describes the index the answers come from; the default data folder when unreadable.
  */
 export function engineDataDir(searchEngine: SearchEngine): string {
-  const dir = (searchEngine as unknown as { dataDir?: unknown }).dataDir;
+  // Test doubles may lack the getter; they fall back to the default folder.
+  const dir: unknown =
+    typeof searchEngine.getDataDir === "function" ? searchEngine.getDataDir() : undefined;
   return typeof dir === "string" && dir.length > 0 ? dir : DEFAULT_DATA_DIR;
 }
 
@@ -349,7 +351,7 @@ function formatEnumResult(results: EnumSearchResult[]): string {
     const r = results[i];
     const sourceLabel = r.classSource === "enfusion" ? "Enfusion Engine" : "Arma Reforger";
     const isEnumLike = r.enumInfo.description.startsWith("[Enum-like class]");
-    const label = isEnumLike ? "enum-like class" : `in ${r.className}`;
+    const label = r.topLevel ? "top-level enum" : isEnumLike ? "enum-like class" : `in ${r.className}`;
     lines.push(`${i + 1}. **${r.enumInfo.name}** (${label})`);
     if (r.enumInfo.description) {
       lines.push(`   ${r.enumInfo.description}`);
@@ -509,26 +511,19 @@ export function registerApiSearch(
     "api_search",
     {
       description:
-        "Search the Enfusion / Arma Reforger script API by class name, method name, or keyword. A class whose name is the query (any case), or the only class that matches, is shown in full: every member including protected ones, the methods inherited from its parent classes, and related sibling classes from the same API group; other matching classes are listed in a short form (or by name only for type: 'class'). type: 'enum' finds enum-like constant classes (no methods, every property static or const); the scraped index holds no enum declarations, so a real enum is not found by it. A method the fuzzy fallback found is marked as a fuzzy match. Every answer ends with the build the index was scraped from. Use format: 'tree' with class searches to visualize the full inheritance hierarchy as an ASCII tree. For component-specific searches (finding what to attach to entities), use the component_search tool for more targeted filtering by category and event handlers.",
+        "Search the Enfusion / Arma Reforger script API by class name, method name, or keyword. A class named exactly by the query (any case), or the only match, is shown in full: every member including protected ones, inherited methods and sibling classes of its API group; other matches are listed briefly. type 'enum' finds top-level enum declarations from the source index and enum-like constant classes (no methods, all properties static or const). Fuzzy-fallback methods are marked as fuzzy matches. Answers end with the build the index was scraped from. For entity components, component_search filters by category.",
       inputSchema: {
-        query: z.string().describe("Class name, method name, or keyword to search for"),
-        type: z
-          .enum(["class", "method", "enum", "property", "any"])
-          .default("any")
-          .describe(
-            "Narrow search to classes, methods, enum-like constant classes ('enum'), or properties",
-          ),
+        query: z.string().describe("Class name, method name, or keyword"),
+        type: z.enum(["class", "method", "enum", "property", "any"]).default("any"),
         source: z
           .enum(["enfusion", "arma", "all"])
           .default("all")
-          .describe("Search enfusion engine API, arma reforger API, or both"),
-        limit: z.number().min(1).max(50).default(10).describe("Maximum results to return"),
+          .describe("Engine API, Arma Reforger API, or both"),
+        limit: z.number().min(1).max(50).default(10),
         format: z
           .enum(["detailed", "tree"])
           .default("detailed")
-          .describe(
-            "Output format: 'detailed' (default markdown) or 'tree' (ASCII inheritance tree, class searches only)",
-          ),
+          .describe("'tree': ASCII inheritance tree (class searches only)"),
       },
     },
     async ({ query, type, source, limit, format }) => {
@@ -656,7 +651,7 @@ export function registerApiSearch(
                 .join(", ");
               const suffix = er.enumInfo.values.length > 5 ? ", ..." : "";
               parts.push(
-                `**Enum:** ${er.className}.${er.enumInfo.name} { ${valList}${suffix} }\n${er.enumInfo.description || ""}\n(${sourceLabel}${er.classGroup ? ` > ${er.classGroup}` : ""})`,
+                `**Enum:** ${er.topLevel ? er.enumInfo.name : `${er.className}.${er.enumInfo.name}`} { ${valList}${suffix} }\n${er.enumInfo.description || ""}\n(${sourceLabel}${er.classGroup ? ` > ${er.classGroup}` : ""})`,
               );
             } else if (r.type === "property" && r.propertyResult) {
               const pr = r.propertyResult;

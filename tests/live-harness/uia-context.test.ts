@@ -12,6 +12,7 @@ import {
   buildPassivePlan,
   contextArgv,
   runContext,
+  summarize,
   validateContextOptions,
   type ContextOptions,
 } from "../../tools/uia/context.js";
@@ -204,6 +205,25 @@ describe.skipIf(!HAS_PYTHON)("context.py on the fake provider", () => {
     expect(r.doc?.supported).toBe(false);
     expect(callsOf(r.doc)).toEqual(["ShowContextMenu"]);
     expect(r.doc?.popup).toBeNull();
+  });
+
+  it("a window read after ShowContextMenu fails: still emits leftOpen, Esc handoff, exit 5 (A209)", () => {
+    const r = runPy(fixture({ failWindowsAfterShow: true }), ["--really"]);
+    expect(r.code).toBe(5);
+    expect(r.doc?.result).toBe("left-open");
+    expect(r.doc?.leftOpen).toBe(true);
+    expect(String(r.doc?.reason)).toMatch(/after ShowContextMenu failed/);
+    expect(String(r.doc?.handoff)).toMatch(/Esc/);
+    expect(callsOf(r.doc)).toEqual(["ShowContextMenu"]);
+  });
+
+  it("a selection read after ShowContextMenu fails: the popup is still collapsed (A209)", () => {
+    const r = runPy(fixture({ failSelectionAfterShow: true }), ["--really"]);
+    expect(r.code).toBe(0);
+    expect(r.doc?.result).toBe("ok");
+    expect(r.doc?.collapsed).toBe(true);
+    expect(callsOf(r.doc)).toEqual(["ShowContextMenu", "Collapse"]);
+    expect(String(r.doc?.selectionError)).toMatch(/failed after ShowContextMenu/);
   });
 
   it("left open: no ExpandCollapse on the popup means no Collapse call, leftOpen, exit 5", () => {
@@ -567,4 +587,12 @@ describe("context.ts", () => {
       expect(readFileSync(out, "utf-8")).toBe(r.text);
     },
   );
+});
+
+describe.skipIf(!HAS_PYTHON)("context summary (A209)", () => {
+  it("a missing document reports leftOpen unknown (null), not false", () => {
+    expect(summarize(null, 1, null, false).leftOpen).toBeNull();
+    expect(summarize({ leftOpen: false }, 0, "out", false).leftOpen).toBe(false);
+    expect(summarize({ leftOpen: true }, 0, "out", false).leftOpen).toBe(true);
+  });
 });

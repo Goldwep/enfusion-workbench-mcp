@@ -23,4 +23,4 @@ Ledger rows whose `mcp` links name `mcp:action/wb_play.<action>`. A row that lin
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `mcp:handler-action/EMCP_WB_EditorControl.play` |
+| `run` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_EditorControl.play` |

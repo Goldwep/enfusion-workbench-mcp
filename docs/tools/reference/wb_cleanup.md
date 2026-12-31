@@ -22,4 +22,4 @@ Ledger rows whose `mcp` links name `mcp:action/wb_cleanup.<action>`. A row that 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T2 2 | `file:.c`, `file:.gproj` |
+| `run` | 2 | T3 2 | `file:.c`, `file:.gproj` |

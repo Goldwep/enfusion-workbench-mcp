@@ -2,7 +2,7 @@
  * scripts/audit/write-safety.ts (plan section 11 criterion 7): the checks on synthetic trees, and
  * the audit on this tree with its gap lists pinned, so a closed gap or a new one shows up here.
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -146,11 +146,53 @@ describe("the audit on this tree", () => {
   // (wb_entity_duplicate left the table: Workbench writes its .et, open-findings lta-08).
   it("pins the engine-accept gaps left after W11 run 8", () => {
     expect(audit.acceptGaps.map((g) => g.replace(/ \(.*$/, ""))).toEqual([
-      "animation_workspace: .ae",
       "wb_settings: scratch .ini",
       "wb_terrain_edit: terrain file set",
       "server_config: server.json",
     ]);
+  });
+
+  // DEC-123 (owner ruling A9 on DEC-120 item 4): the .ae engine-accept clause is met by the .aw
+  // workspace acceptance plus byte comparison with the vanilla table; the engine loads no .ae
+  // through the script API (EV-F4-L2-037), the .aw is ACCEPTED (EV-W11-433), and the created .ae
+  // equals the vanilla ak_type.ae (tests/corpus/animation-workspace-ae.corpus.test.ts).
+  it.skipIf(!HAS_EVIDENCE)("counts .ae's engine-accept proof as present by owner ruling DEC-123 (A9), on EV-F4-L2-037 and EV-W11-433", () => {
+    const row = audit.rows.find((r) => r.row.tool === "animation_workspace")!;
+    const ae = row.accept.find((a) => a.type === ".ae")!;
+    expect(ae.evidence).toBeUndefined();
+    expect(ae.ownerRuling).toMatchObject({ ruling: "DEC-123 (A9)", evidence: ["EV-F4-L2-037", "EV-W11-433"] });
+    expect(ae.rulingChecks!.map((c) => [c.id, c.found])).toEqual([
+      ["EV-F4-L2-037", true],
+      ["EV-W11-433", true],
+    ]);
+    expect(ae.ownerRuling!.tests).toEqual([
+      {
+        file: "tests/corpus/animation-workspace-ae.corpus.test.ts",
+        needle: "the created .ae is byte-identical to the vanilla ak_type.ae",
+      },
+    ]);
+    expect(ae.rulingMissingTests).toEqual([]);
+    expect(ae.ownerRuling!.basis).toMatch(/EV-W11-433/);
+    expect(ae.ownerRuling!.basis).toMatch(/animation-workspace-ae\.corpus\.test\.ts/);
+    expect(audit.acceptGaps.some((g) => g.startsWith("animation_workspace: .ae"))).toBe(false);
+    expect(audit.acceptByRuling).toEqual([expect.stringMatching(/^animation_workspace: \.ae \(DEC-123 \(A9\), EV-F4-L2-037, EV-W11-433: /)]);
+    expect(formatTable(audit)).toContain(".ae: owner ruling DEC-123 (A9) on EV-F4-L2-037, EV-W11-433");
+  });
+
+  it("fails the run when an owner ruling cites an evidence record or a test that is absent", () => {
+    const root = mkdtempSync(join(tmpdir(), "emcp-ws-ruling-"));
+    mkdirSync(join(root, "src", "tools"), { recursive: true });
+    try {
+      const a = runAudit(root);
+      const row = a.rows.find((r) => r.row.tool === "animation_workspace")!;
+      expect(row.accept.find((x) => x.type === ".ae")!.rulingChecks!.every((c) => !c.found)).toBe(true);
+      expect(a.evidenceFailures).toContain(
+        'animation_workspace .ae: owner ruling DEC-123 (A9) cites EV-F4-L2-037 (not found), EV-W11-433 (not found), test "the created .ae is byte-identical to the vanilla ak_type.ae" (not found in tests/corpus/animation-workspace-ae.corpus.test.ts)',
+      );
+      expect(a.acceptGaps.some((g) => g.startsWith("animation_workspace: .ae"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("does not meet criterion 7 yet: engine-accept proof and the lossless-parser gaps stay open", () => {
@@ -160,7 +202,7 @@ describe("the audit on this tree", () => {
   });
 
   // 2026-11-14 write-safety pass: every replacing write goes through writeFileAtomic (wb_world's
-  // snapshot, wb_terrain_edit's exports; its backups and scenario_create's
+  // snapshot, wb_terrain_edit's exports; its backups and scenario_create_conflict's
   // files are wx creates), and writeWithBackup is a .bak then writeFileAtomic.
   it("finds every write route atomic or exclusive-create", () => {
     expect(writeWithBackupIsAtomic()).toBe(true);
@@ -176,7 +218,7 @@ describe("the audit on this tree", () => {
       "prefab",
       "layout_create",
       "config_create",
-      "scenario_create",
+      "scenario_create_conflict",
       "mod",
     ]);
     for (const tool of audit.createsOnly) {
@@ -187,11 +229,21 @@ describe("the audit on this tree", () => {
     }
   });
 
-  // rename_project_id and normalize_dependencies splice CST tokens now (gproj-splice.roundtrip).
+  // A177: a row names the tool its own source file registers (scenario-create.ts registers
+  // scenario_create_conflict; scenario_create is a different tool).
+  it("names each creates-only row after the tool its source registers", () => {
+    const root = fileURLToPath(new URL("../..", import.meta.url));
+    for (const tool of audit.createsOnly) {
+      const row = ROWS.find((r) => r.tool === tool)!;
+      const text = readFileSync(join(root, row.sources[0]!), "utf8");
+      expect(new RegExp(`registerTool\\(\\s*"${tool}"`).test(text), `${tool} in ${row.sources[0]}`).toBe(true);
+    }
+  });
+
+  // rename_project_id and normalize_dependencies splice CST tokens now (gproj-splice.roundtrip);
+  // replace_guid and move_resource_path splice through the CST tokenizer (R9, refactor-splice.roundtrip).
   it("pins the writers left off the lossless parser, each with its write class", () => {
     expect(audit.parserGaps.map((g) => g.replace(/: .*\[/, " ["))).toEqual([
-      "refactor_replace_guid [splice]",
-      "refactor_move_resource_path [splice]",
       "script_format [splice]",
       "wb_terrain_edit [restore]",
       "faction_create [whole-replace]",

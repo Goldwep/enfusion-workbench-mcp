@@ -319,7 +319,8 @@
       "PrefabList",
       "SoundInfo",
       "GameLibMaterial",
-      "SndInfo"
+      "SndInfo",
+      "ParticleContactComponentClass"
     ]
   },
   {
@@ -871,7 +872,10 @@
       "DistanceProducerSystem",
       "ObserversSystem",
       "VisibilityConsumerSystem",
-      "VisibilityProducerSystem"
+      "VisibilityProducerSystem",
+      "RadioSpatialSystem",
+      "RadioManagerEntity",
+      "VehicleDustSystem"
     ]
   },
   {
@@ -1017,7 +1021,8 @@
       "TypeID",
       "func",
       "bool",
-      "Widget"
+      "Widget",
+      "CurvedTextDrawCommand"
     ]
   },
   {
@@ -1189,7 +1194,8 @@
       "WorkshopItem",
       "WorkshopTag",
       "WorldSaveItem",
-      "WorldSaveManifest"
+      "WorldSaveManifest",
+      "BanList"
     ]
   },
   {
@@ -1520,7 +1526,18 @@
       "PlayerCameraClass",
       "PlayerCamera",
       "ScriptedCameraBaseClass",
-      "ScriptedCameraBase"
+      "ScriptedCameraBase",
+      "CameraCollisionSolver",
+      "CameraCollisionSolverResult",
+      "CameraCollisionSolverSimple",
+      "CameraComponent",
+      "CameraSystem",
+      "CameraComponentClass",
+      "CameraController",
+      "CameraControllerContext",
+      "CameraControllerResult",
+      "GenericCameraEntityClass",
+      "GenericCameraEntity"
     ]
   },
   {
@@ -2053,7 +2070,12 @@
       "GamepadVibrationEffect",
       "VehicleGamepadEffectsManagerComponent",
       "VehicleGamepadEffectsManagerComponentClass",
-      "WeaponGamepadEffectsManagerComponent"
+      "WeaponGamepadEffectsManagerComponent",
+      "GamepadEffectCollection",
+      "JoystickCommonEffect",
+      "JoystickConditionEffect",
+      "JoystickForceEffect",
+      "JoystickPeriodicEffect"
     ]
   },
   {
@@ -2977,7 +2999,8 @@
       "ProductOffer",
       "ProductOfferCatalogueApi",
       "ProductOfferCatalogueFilters",
-      "ProductServerRentingDetails"
+      "ProductServerRentingDetails",
+      "OfferLabel"
     ]
   },
   {
@@ -2998,7 +3021,11 @@
       "GroupMemberCatalogue",
       "GroupMemberCatalogueFilters",
       "GroupMemberRole",
-      "GroupMembership"
+      "GroupMembership",
+      "GroupEvent",
+      "GroupEventCatalogue",
+      "GroupEventCatalogueFilters",
+      "GroupEventManifest"
     ]
   },
   {
@@ -3023,7 +3050,9 @@
       "ServerPingSite",
       "ServerQueueData",
       "ServerQueueInfo",
-      "ServerWorkshopData"
+      "ServerWorkshopData",
+      "ServerPlayerGameDataBase",
+      "ServerPlayerInfo"
     ]
   },
   {
@@ -3423,6 +3452,72 @@
       "EditorBrowserDialogUI",
       "EditorMenuBase",
       "EditorMenuUI"
+    ]
+  },
+  {
+    "name": "Online_bans",
+    "description": "",
+    "classes": [
+      "BanEntry",
+      "BanIssuerBase",
+      "BanIssuerPublisher",
+      "BanIssuerServer",
+      "BanIssuerUnknown",
+      "BanIssuerUser",
+      "BanList",
+      "BanRemoveResult",
+      "BanRemoveResultItem",
+      "BanScope",
+      "BanTargetBase",
+      "BanTargetGroup",
+      "BanTargetServer",
+      "BanTargetUnknown",
+      "BanTargetUser",
+      "ServerBanEntryCatalogue",
+      "ServerBanEntryCatalogueFilter",
+      "ServerBanManagerApi",
+      "ServerBanManifest",
+      "UserBanManagerApi",
+      "System"
+    ]
+  },
+  {
+    "name": "Online_UserSessionData",
+    "description": "",
+    "classes": [
+      "UserSessionApi",
+      "UserSessionData"
+    ]
+  },
+  {
+    "name": "System_Time",
+    "description": "",
+    "classes": [
+      "DateTimeView",
+      "Duration",
+      "Timestamp"
+    ]
+  },
+  {
+    "name": "DLC",
+    "description": "",
+    "classes": [
+      "DlcManager"
+    ]
+  },
+  {
+    "name": "Inventory",
+    "description": "",
+    "classes": []
+  },
+  {
+    "name": "Vehicles",
+    "description": "",
+    "classes": [
+      "ParticleContactComponent",
+      "VehicleWheelEffectComponent",
+      "VehicleWheelEffectComponentClass",
+      "WheelSlotInfo"
     ]
   }
 ]

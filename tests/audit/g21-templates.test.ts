@@ -131,7 +131,7 @@ describe("A228 / A239 scenario_create refuses caller text that breaks the files"
       bases: [base],
       description: "Two bases, one river. It's fine.",
     });
-    expect(out.missionConf).toContain(` m_sDescription "Two bases, one river. It's fine."`);
+    expect(out.missionConf).toContain(" m_sDescription \"Two bases, one river. It's fine.\"");
     expect(out.basesLayer).toContain("coords 1000 0 2000");
   });
 });

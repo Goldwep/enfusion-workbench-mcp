@@ -2,7 +2,7 @@
 
 Undo or redo the last action in the World Editor.
 
-Row: mcp:tool/wb_undo_redo. Tier T0/T2.
+Row: mcp:tool/wb_undo_redo. Tier T2/T2.
 
 ## Actions (2)
 

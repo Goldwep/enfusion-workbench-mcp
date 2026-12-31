@@ -794,6 +794,9 @@ def run_walk(provider, pid, class_name, title_pattern, bounds, redact, view="raw
         return EXIT_REFUSED, doc
 
     t_attach = time.perf_counter()
+    # Wall clock (epoch ms) around the UIA work, attach included, so a caller can place the walk
+    # against its own clock (L15 --net-inflight: overlap with a NET call in flight).
+    uia_started_epoch_ms = time.time() * 1000.0
     try:
         root = provider.attach(window)
         identity = provider.identity(root)
@@ -825,6 +828,7 @@ def run_walk(provider, pid, class_name, title_pattern, bounds, redact, view="raw
     if tree is None:
         tree = {"controlType": "", "truncated": w.stop_reason}
     w.sample_hung(force=True)
+    uia_ended_epoch_ms = time.time() * 1000.0
     uia_class = identity.get("className")
     doc["target"] = {
         "pid": pid,
@@ -838,6 +842,8 @@ def run_walk(provider, pid, class_name, title_pattern, bounds, redact, view="raw
     doc["attach_ms"] = round(attach_ms, 3)
     doc["walk_ms"] = round(w.elapsed_ms(), 3)
     doc["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+    doc["uia_started_epoch_ms"] = round(uia_started_epoch_ms, 3)
+    doc["uia_ended_epoch_ms"] = round(uia_ended_epoch_ms, 3)
     # Completed means: no stop, and every call answered. A walk with any failed
     # call is partial evidence and cannot support U7's no branch on its own.
     doc["completed"] = w.stop_reason is None and w.errors == 0

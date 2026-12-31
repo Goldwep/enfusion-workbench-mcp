@@ -31,8 +31,6 @@ export interface LayoutOptions {
   offset?: string;
   /** Child widgets to add */
   widgets?: WidgetDef[];
-  /** Description comment */
-  description?: string;
 }
 
 interface LayoutTypeConfig {

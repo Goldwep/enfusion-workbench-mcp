@@ -165,7 +165,8 @@ export function registerFindReferences(
         "(inheritance/asset_path/dep/value), and context (property name or parent type). " +
         "Use this for refactor impact analysis, finding broken refs, or tracing inheritance chains. " +
         "Only indexed references are returned: .layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, " +
-        "bare paths and meshes (.xob) are not read, so an empty result does not prove the resource is unused. " +
+        "a mesh (.xob) names its materials through its .meta sidecar or its bytes (context .meta / .xob); " +
+        "bare paths are not read, so an empty result does not prove the resource is unused. " +
         "Paginate via the `cursor` field when total > limit.",
       inputSchema: {
         guid: z
@@ -219,7 +220,7 @@ export function registerFindReferences(
                 text:
                   `No references found for {${normalizedGuid}}${kindSuffix}. ` +
                   "No references in the scanned file types: .layer/.c/.bt/.ct/.agr/.agf/.asi files count only references " +
-                  "written with their {GUID}, a bare path (e.g. Resource.Load in a script) and meshes (.xob) are not read, " +
+                  "written with their {GUID}, a bare path (e.g. Resource.Load in a script) is not read, " +
                   "and the project holding a reference may not be indexed yet. This does not prove the resource is unused.",
               },
             ],

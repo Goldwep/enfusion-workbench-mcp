@@ -33,7 +33,7 @@ describe("refactor_remove_unused script quoting (A075)", () => {
   it("bash: single-quoted path with embedded quote escaped", () => {
     const p = "/proj/Textures/$HOME `x` it's.edds";
     const l = execLine(formatScript({ candidates: [cand(p)], shell: "bash" }), /^rm /);
-    expect(l.startsWith(`rm -v -- '/proj/Textures/$HOME \`x\` it'\\''s.edds'`)).toBe(true);
+    expect(l.startsWith("rm -v -- '/proj/Textures/$HOME `x` it'\\''s.edds'")).toBe(true);
     expect(bashQuote("a'b")).toBe("'a'\\''b'");
   });
 

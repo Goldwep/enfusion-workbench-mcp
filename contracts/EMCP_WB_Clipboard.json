@@ -1,0 +1,186 @@
+{
+  "$schema": "./_schema/contract.schema.json",
+  "handler": "EMCP_WB_Clipboard",
+  "tool": "wb_clipboard",
+  "purpose": "World Editor clipboard: copy, cut, paste and duplicate the selected entities.",
+  "source": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Clipboard.c",
+  "request": [
+    "action"
+  ],
+  "response": [
+    "status",
+    "message",
+    "action",
+    "result"
+  ],
+  "actions": [
+    {
+      "name": "copy",
+      "summary": "Copy the selected entities to the clipboard",
+      "mutating": false,
+      "projectOnly": false,
+      "params": [],
+      "response": [
+        {
+          "key": "status",
+          "type": "string",
+          "note": "ok or error"
+        },
+        {
+          "key": "message",
+          "type": "string"
+        },
+        {
+          "key": "action",
+          "type": "string"
+        },
+        {
+          "key": "result",
+          "type": "bool",
+          "note": "the editor call's answer"
+        }
+      ],
+      "paging": false
+    },
+    {
+      "name": "cut",
+      "summary": "Cut the selected entities to the clipboard",
+      "mutating": true,
+      "projectOnly": true,
+      "params": [],
+      "response": [
+        {
+          "key": "status",
+          "type": "string",
+          "note": "ok or error"
+        },
+        {
+          "key": "message",
+          "type": "string"
+        },
+        {
+          "key": "action",
+          "type": "string"
+        },
+        {
+          "key": "result",
+          "type": "bool",
+          "note": "the editor call's answer"
+        }
+      ],
+      "paging": false
+    },
+    {
+      "name": "paste",
+      "summary": "Paste the clipboard at the original position",
+      "mutating": true,
+      "projectOnly": true,
+      "params": [],
+      "response": [
+        {
+          "key": "status",
+          "type": "string",
+          "note": "ok or error"
+        },
+        {
+          "key": "message",
+          "type": "string"
+        },
+        {
+          "key": "action",
+          "type": "string"
+        },
+        {
+          "key": "result",
+          "type": "bool",
+          "note": "the editor call's answer"
+        }
+      ],
+      "paging": false
+    },
+    {
+      "name": "pasteAtCursor",
+      "summary": "Paste the clipboard at the mouse cursor",
+      "mutating": true,
+      "projectOnly": true,
+      "params": [],
+      "response": [
+        {
+          "key": "status",
+          "type": "string",
+          "note": "ok or error"
+        },
+        {
+          "key": "message",
+          "type": "string"
+        },
+        {
+          "key": "action",
+          "type": "string"
+        },
+        {
+          "key": "result",
+          "type": "bool",
+          "note": "the editor call's answer"
+        }
+      ],
+      "paging": false
+    },
+    {
+      "name": "duplicate",
+      "summary": "Duplicate the selected entities in place",
+      "mutating": true,
+      "projectOnly": true,
+      "params": [],
+      "response": [
+        {
+          "key": "status",
+          "type": "string",
+          "note": "ok or error"
+        },
+        {
+          "key": "message",
+          "type": "string"
+        },
+        {
+          "key": "action",
+          "type": "string"
+        },
+        {
+          "key": "result",
+          "type": "bool",
+          "note": "the editor call's answer"
+        }
+      ],
+      "paging": false
+    },
+    {
+      "name": "hasCopied",
+      "summary": "Answer whether the clipboard holds entities",
+      "mutating": false,
+      "projectOnly": false,
+      "params": [],
+      "response": [
+        {
+          "key": "status",
+          "type": "string",
+          "note": "ok or error"
+        },
+        {
+          "key": "message",
+          "type": "string"
+        },
+        {
+          "key": "action",
+          "type": "string"
+        },
+        {
+          "key": "result",
+          "type": "bool",
+          "note": "the editor call's answer"
+        }
+      ],
+      "paging": false
+    }
+  ]
+}

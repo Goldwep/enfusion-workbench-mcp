@@ -42,6 +42,7 @@
  * so it answers isError unless `references_only: true`.
  */
 
+import { SIDECAR_REF_CONTEXT, XOB_BYTES_REF_CONTEXT } from "../project-index/resource-scan.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type Database from "better-sqlite3";
 import { existsSync, readFileSync } from "node:fs";
@@ -56,6 +57,7 @@ import {
   type PendingEdit,
 } from "../refactor/byte-edit.js";
 import { readTextFile, walkMetaFiles, walkTextCandidates } from "../refactor/text-walk.js";
+import { lexesComments, replaceOutsideComments } from "../refactor/cst-splice.js";
 import { assertInsideRoot, isPathInsideRoot } from "../utils/path-guard.js";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -149,21 +151,22 @@ export function normalizeGuid(raw: string): string {
  * one pass — they share the same hex token. The 16-hex regex with
  * boundary check prevents matching a longer hex string that happens
  * to start with the GUID.
+ *
+ * Through the lossless tokenizer (src/refactor/cst-splice.ts): a GUID inside
+ * a comment token is left as it is, every byte outside a match is kept.
+ * `skipComments` false (a format without `//` comments, `lexesComments`)
+ * splices over the whole text.
  */
 export function replaceGuidInContent(
   content: string,
   oldGuid: string,
   newGuid: string,
+  skipComments = true,
 ): { newContent: string; matches: number } {
   // Case-insensitive 16-hex match with non-word/hex boundaries on each side
   // so we don't gobble part of a longer hex token. Boundaries: not [0-9A-Fa-f].
   const re = new RegExp(`(?<![0-9A-Fa-f])${oldGuid}(?![0-9A-Fa-f])`, "gi");
-  let matches = 0;
-  const newContent = content.replace(re, () => {
-    matches += 1;
-    return newGuid;
-  });
-  return { newContent, matches };
+  return replaceOutsideComments(content, re, () => newGuid, skipComments);
 }
 
 /**
@@ -194,7 +197,8 @@ export function findCandidateFiles(
               p.root_path AS root_path, p.source AS source
          FROM resource_refs ref
          JOIN projects p ON p.id = ref.project_id
-        WHERE ref.target_guid = ?`,
+        WHERE ref.target_guid = ?
+          AND ref.context NOT IN ('${SIDECAR_REF_CONTEXT}', '${XOB_BYTES_REF_CONTEXT}')`,
     )
     .all(oldGuid) as {
     project_id: string;
@@ -329,9 +333,10 @@ export function buildPlan(
     }
     // A file the index never parsed is rewritten only where it names the GUID
     // as a braced reference (`{GUID}`), never at a bare hex run.
+    const lex = lexesComments(absPath);
     const { newContent, matches } = unindexed
-      ? replaceBracedGuid(read.content, oldGuid, newGuid)
-      : replaceGuidInContent(read.content, oldGuid, newGuid);
+      ? replaceBracedGuid(read.content, oldGuid, newGuid, lex)
+      : replaceGuidInContent(read.content, oldGuid, newGuid, lex);
     if (matches === 0) return false;
     plan.files.push({
       absPath,
@@ -469,19 +474,18 @@ export function findMetaClaimingGuid(db: Database.Database, guid: string): strin
   return null;
 }
 
-/** Replace only the braced `{GUID}` spans (the form a resource reference takes). */
+/**
+ * Replace only the braced `{GUID}` spans (the form a resource reference takes),
+ * outside comment tokens as `replaceGuidInContent`.
+ */
 export function replaceBracedGuid(
   content: string,
   oldGuid: string,
   newGuid: string,
+  skipComments = true,
 ): { newContent: string; matches: number } {
   const re = new RegExp(`\\{${oldGuid}\\}`, "gi");
-  let matches = 0;
-  const newContent = content.replace(re, () => {
-    matches += 1;
-    return `{${newGuid}}`;
-  });
-  return { newContent, matches };
+  return replaceOutsideComments(content, re, () => `{${newGuid}}`, skipComments);
 }
 
 // ── Formatter ────────────────────────────────────────────────────────────────
@@ -496,7 +500,7 @@ export function formatPlan(
   lines.push(`## refactor_replace_guid: {${plan.oldGuid}} → {${plan.newGuid}}`);
   lines.push("");
   if (plan.collision) {
-    lines.push(`❌ COLLISION — new GUID already names a resource:`);
+    lines.push("❌ COLLISION — new GUID already names a resource:");
     lines.push(`   ${plan.collisionFile}`);
     lines.push("");
     lines.push("Refusing to replace — would silently merge two distinct resources.");

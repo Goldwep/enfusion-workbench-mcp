@@ -5,9 +5,10 @@
  *
  * workbenchPath is a directory that does not exist and the port is closed,
  * so every launch that gets past the guards fails at "Cannot find ...exe"
- * without spawning anything.
+ * without spawning anything. Tests that need the install stub the exe lookup
+ * with a path that does not exist, so the spawn fails with ENOENT.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { createServer } from "node:net";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +22,13 @@ import {
   decodePascalString,
   encodePascalString,
 } from "../../src/workbench/protocol.js";
+import {
+  RECORD_KIND,
+  RECORD_SUFFIX,
+  recordText,
+  scratchDir,
+  sha256,
+} from "../../src/settings/ini-edit.js";
 import { registerWbLaunch } from "../../src/tools/wb-launch.js";
 import { textOf, type ToolHandler } from "./_tool-harness.js";
 
@@ -74,6 +82,9 @@ async function setup(overrides: Partial<Config> = {}): Promise<Setup> {
     ...overrides,
   } as unknown as Config;
   const client = new WorkbenchClient(config.workbenchHost, config.workbenchPort, config);
+  // No running Workbench: without this the launch consults this machine's real
+  // tasklist and refuses as "already running" while a Workbench is open (A003).
+  client.workbenchPids = () => [];
   const launch = captureNamed((s) => registerWbLaunch(s, config, client), "wb_launch");
   return { root, addons, leasePath, markerPath, config, client, launch };
 }
@@ -87,6 +98,16 @@ function makeAddon(addons: string, name: string): string {
 
 function handlerDir(modDir: string): string {
   return join(modDir, "Scripts", "WorkbenchGame", "EnfusionMCP");
+}
+
+/**
+ * Let a launch get past the exe lookup (which runs before any handler is
+ * copied, A003/A138) to the install and the spawn. The exe named here does not
+ * exist, so the spawn fails with ENOENT and nothing runs.
+ */
+function pastExeCheck(s: Setup): void {
+  (s.client as unknown as { findWorkbenchExe: () => string | null }).findWorkbenchExe = () =>
+    join(s.root, "absent", "ArmaReforgerWorkbenchSteamDiag.exe");
 }
 
 describe("wb_launch", () => {
@@ -135,11 +156,22 @@ describe("wb_launch", () => {
     const gproj = makeAddon(s.addons, "ModA");
     mkdirSync(join(s.root, "state"), { recursive: true });
     writeFileSync(s.markerPath, "");
+    pastExeCheck(s);
 
     const r = await s.launch({ gprojPath: gproj });
-    expect(textOf(r)).toContain("Cannot find");
+    expect(textOf(r)).toContain("could not be started");
     expect(textOf(r)).not.toContain("Launch Refused");
     expect(existsSync(handlerDir(join(s.addons, "ModA")))).toBe(true);
+  });
+
+  it("installs nothing when the Workbench exe cannot be found", async () => {
+    s = await setup();
+    const gproj = makeAddon(s.addons, "ModA");
+
+    const r = await s.launch({ gprojPath: gproj });
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toContain("Cannot find");
+    expect(existsSync(handlerDir(join(s.addons, "ModA")))).toBe(false);
   });
 
   it("refuses an explicit project while another session holds the lease", async () => {
@@ -186,15 +218,80 @@ describe("wb_launch", () => {
         project: null,
       }),
     );
+    pastExeCheck(s);
 
     const r = await s.launch({ gprojPath: gproj });
     expect(textOf(r)).not.toContain("Launch Refused");
     // The launch went on to the (absent) Workbench exe: the lease did not stop it.
-    expect(textOf(r)).toContain("Cannot find");
+    expect(textOf(r)).toContain("could not be started");
     expect(existsSync(handlerDir(join(s.addons, "ModA")))).toBe(true);
     const now = readLease(s.leasePath)!;
     expect(now.session).not.toBe("registered:dead-session");
     expect(now.project).toBe(resolve(gproj));
+  });
+});
+
+describe("wb_launch forceSettings (A139)", () => {
+  let s: Setup;
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(s.root, { recursive: true, force: true });
+  });
+
+  /** Runs wb_launch with `forceSettings`; answers what ensureRunning was given. */
+  async function launchWith(forceSettings: string) {
+    const gproj = makeAddon(s.addons, "ModA");
+    const options: unknown[] = [];
+    s.client.ensureRunning = async (_gproj, o) => {
+      options.push(o);
+    };
+    return { r: await s.launch({ gprojPath: gproj, forceSettings }), options };
+  }
+
+  /** A scratch folder under the test root with one ini and, on request, its record. */
+  async function scratchIni(withRecord: boolean): Promise<string> {
+    s = await setup();
+    const artifacts = join(s.root, "artifacts");
+    vi.stubEnv("ENFUSION_ARTIFACTS_DIR", artifacts);
+    mkdirSync(scratchDir(artifacts), { recursive: true });
+    const ini = join(scratchDir(artifacts), "dev.ini");
+    writeFileSync(ini, "[General]\n");
+    if (withRecord) {
+      const record = recordText({
+        kind: RECORD_KIND,
+        file: "dev.ini",
+        sha256: sha256("[General]\n"),
+        created: "",
+        from: "profile",
+      });
+      writeFileSync(ini + RECORD_SUFFIX, record);
+    }
+    return ini;
+  }
+
+  it("refuses a settings file outside the scratch folder and launches nothing", async () => {
+    await scratchIni(true);
+    const own = join(s.root, "own-settings.ini");
+    writeFileSync(own, "[General]\n");
+    const { r, options } = await launchWith(own);
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toContain("forceSettings is not a wb_settings scratch ini");
+    expect(options).toEqual([]);
+  });
+
+  it("refuses an ini in the scratch folder that wb_settings has no record of", async () => {
+    const { r, options } = await launchWith(await scratchIni(false));
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toContain("no wb_settings record");
+    expect(options).toEqual([]);
+  });
+
+  it("passes the absolute path of a recorded scratch ini, given by name", async () => {
+    const ini = await scratchIni(true);
+    const { r, options } = await launchWith("dev");
+    expect(r.isError).toBeUndefined();
+    expect(options).toEqual([{ forceSettings: ini, requireProject: true }]);
   });
 });
 
@@ -296,6 +393,51 @@ describe("wb_launch against a running Workbench", () => {
     expect(wb!.requests).not.toContain("EMCP_WB_EditorControl");
   });
 
+  /** A running Workbench with ModA, whose only world is worlds/Only.ent, and a given World state. */
+  async function runningWithState(state: Record<string, unknown>) {
+    wb = mockWorkbench((apiFunc) => {
+      if (apiFunc === "GetLoadedProjects") return { json: { "Loaded Projects": ["ArmaReforger", "ModA"] } };
+      if (apiFunc === "EMCP_WB_World") return { json: state };
+      return { json: { status: "ok", mode: "edit" } };
+    });
+    s = await setup({ workbenchPort: wb.port } as Partial<Config>);
+    const gproj = makeAddon(s.addons, "ModA");
+    mkdirSync(join(s.addons, "ModA", "worlds"), { recursive: true });
+    writeFileSync(join(s.addons, "ModA", "worlds", "Only.ent"), "");
+    return s.launch({ gprojPath: gproj });
+  }
+
+  it("A047: leaves an open world alone instead of opening the mod's only world", async () => {
+    const r = await runningWithState({ status: "ok", mode: "edit", worldPath: "worlds/Mine.ent" });
+    expect(r.isError).toBeUndefined();
+    expect(textOf(r)).toContain("already has a world open (**worlds/Mine.ent**) — left it alone");
+    expect(wb!.requests).not.toContain("EMCP_WB_EditorControl");
+  });
+
+  it("A047: leaves a prefab open for editing alone although it has no world path", async () => {
+    const r = await runningWithState({ status: "ok", mode: "prefab", worldPath: "" });
+    expect(r.isError).toBeUndefined();
+    expect(textOf(r)).toContain("prefab edit mode");
+    expect(wb!.requests).not.toContain("EMCP_WB_EditorControl");
+  });
+
+  it("A047: opens nothing when the open world cannot be read", async () => {
+    const r = await runningWithState({ status: "error", message: "boom" });
+    expect(textOf(r)).toContain("Could not read the open world");
+    expect(wb!.requests).not.toContain("EMCP_WB_EditorControl");
+  });
+
+  it("A047: opens the mod's only world when State answers NO_WORLD", async () => {
+    const r = await runningWithState({
+      status: "refused",
+      code: "NO_WORLD",
+      mode: "edit",
+      worldPath: "",
+    });
+    expect(textOf(r)).toContain("Opening world **worlds/Only.ent**");
+    expect(wb!.requests).toContain("EMCP_WB_EditorControl");
+  });
+
   it("live-client-02: a Workbench without handlers gets them in its open project, no second launch", async () => {
     let modDir = "";
     await running("ModA", () => modDir);
@@ -320,6 +462,55 @@ describe("wb_launch against a running Workbench", () => {
     expect(textOf(r)).not.toContain("Cannot find");
     expect(existsSync(handlerDir(join(s.addons, "ModA")))).toBe(false);
     expect(existsSync(handlerDir(join(s.addons, "ModB")))).toBe(false);
+  });
+
+  it("DEC-116: a running Workbench with stale handlers is reported as such, not as usable", async () => {
+    for (const withWorld of [false, true]) {
+      wb = mockWorkbench((apiFunc) => {
+        if (apiFunc === "GetLoadedProjects") return { json: { "Loaded Projects": ["ArmaReforger", "ModA"] } };
+        if (apiFunc === "EMCP_WB_Ping") return { json: { status: "ok", buildStamp: "0".repeat(40) } };
+        return { json: { status: "ok" } };
+      });
+      s = await setup({ workbenchPort: wb.port } as Partial<Config>);
+      const gproj = makeAddon(s.addons, "ModA");
+      mkdirSync(join(s.addons, "ModA", "worlds"), { recursive: true });
+      writeFileSync(join(s.addons, "ModA", "worlds", "Only.ent"), "");
+      s.config.defaultMod = "Previous";
+
+      const r = await s.launch({ gprojPath: gproj, ...(withWorld ? { world: "worlds/Only.ent" } : {}) });
+      expect(r.isError).toBe(true);
+      expect(textOf(r)).toContain("Workbench Running With Stale Handlers");
+      expect(textOf(r)).toContain("STAMP_MISMATCH");
+      expect(textOf(r)).not.toContain("Already Running");
+      expect(textOf(r)).not.toContain("Launch Failed");
+      expect(s.config.defaultMod).toBe("Previous");
+      expect(wb.requests).not.toContain("EMCP_WB_EditorControl");
+      await wb.close();
+      wb = undefined;
+      rmSync(s.root, { recursive: true, force: true });
+    }
+    s = await setup();
+  });
+
+  it("DEC-116: a launch that ends on a stale-handler Workbench is not reported Ready", async () => {
+    s = await setup();
+    const gproj = makeAddon(s.addons, "ModA");
+    s.client.ensureRunning = async () => {
+      s.client.lastBuildCheck = {
+        status: "mismatch",
+        stamp: "0".repeat(40),
+        bundle: "abc",
+        warning: "the loaded handlers differ",
+      };
+      s.client.lastLaunchNotes = ["Dependency ModZ was not found"];
+    };
+    const r = await s.launch({ gprojPath: gproj });
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toContain("Workbench Running With Stale Handlers");
+    expect(textOf(r)).not.toContain("Workbench Ready");
+    // The launch's own notes are still reported on this path.
+    expect(textOf(r)).toContain("Dependency ModZ was not found");
+    expect(s.config.defaultMod).toBeUndefined();
   });
 
   it("live-client-02: a Workbench giving an unusable Ping answer is refused, not launched beside", async () => {

@@ -150,6 +150,9 @@ class FakeContextProvider:
         self.pending = []  # (window, polls left)
         self.calls = []
         self._ids = {}
+        self.show_calls = 0
+        self.fail_windows_after_show = False
+        self.fail_selection_after_show = False
         hand = doc.get("handPopup")
         if hand:
             hand.setdefault("tree", {}).setdefault("state", EXPANDED)
@@ -162,6 +165,8 @@ class FakeContextProvider:
         return {"route": "fake"}
 
     def windows(self, pid):
+        if self.fail_windows_after_show and self.show_calls > 0:
+            raise RuntimeError("fake: window listing failed after ShowContextMenu")
         still = []
         for w, n in self.pending:
             if n <= 0:
@@ -190,6 +195,8 @@ class FakeContextProvider:
         return list(el.get("children", []))
 
     def read(self, el):
+        if self.fail_selection_after_show and self.show_calls > 0 and el.get("controlType") == "TreeItem":
+            raise RuntimeError("fake: element read failed after ShowContextMenu")
         return {
             "controlType": el.get("controlType", ""),
             "name": el.get("name", ""),
@@ -211,6 +218,11 @@ class FakeContextProvider:
 
     def show_context_menu(self, el):
         self.calls.append(("ShowContextMenu", el.get("name")))
+        self.show_calls += 1
+        if el.get("failWindowsAfterShow"):
+            self.fail_windows_after_show = True
+        if el.get("failSelectionAfterShow"):
+            self.fail_selection_after_show = True
         if el.get("showUnsupported"):
             raise Unsupported("E_NOTIMPL (fake)")
         if el.get("selectOnShow"):
@@ -496,45 +508,61 @@ def run_context(provider, pid, class_name, title_pattern, path, redact, timeout_
         doc["handoff"] = "the owner looks whether a popup opened and, if so, presses Esc once, by hand"
         return finish("stopped", EXIT_STOPPED)
     doc["supported"] = True
-
-    deadline = clock() + timeout_ms / 1000.0
     popup = None
-    stray = []
-    while True:
-        now_w = [w for w in provider.windows(pid) if w.get("pid") == pid and w.get("hwnd") not in before and w.get("visible", True)]
-        stray = [w for w in now_w if not is_popup_pair(w)]
-        pops = [w for w in now_w if is_popup_window(w)]
-        if stray or pops or clock() >= deadline:
-            popup = pops[0] if len(pops) == 1 else None
-            if len(pops) > 1:
-                stray = stray + pops[1:]
-            break
-        sleep(POLL_MS / 1000.0)
-    sleep(settle_ms / 1000.0)
-    doc["foregroundAfter"] = provider.foreground_hwnd() in fg_mine | {w.get("hwnd") for w in provider.windows(pid) if w.get("pid") == pid}
-
     popup_root = None
-    if popup is not None:
-        doc["popup"] = {"className": popup.get("className") or "", "title": redact(popup.get("title") or ""), "owned": bool(popup.get("owned"))}
+    stray = []
+    try:
+        deadline = clock() + timeout_ms / 1000.0
+        while True:
+            now_w = [w for w in provider.windows(pid) if w.get("pid") == pid and w.get("hwnd") not in before and w.get("visible", True)]
+            stray = [w for w in now_w if not is_popup_pair(w)]
+            pops = [w for w in now_w if is_popup_window(w)]
+            if stray or pops or clock() >= deadline:
+                popup = pops[0] if len(pops) == 1 else None
+                if len(pops) > 1:
+                    stray = stray + pops[1:]
+                break
+            sleep(POLL_MS / 1000.0)
+        sleep(settle_ms / 1000.0)
+        doc["foregroundAfter"] = provider.foreground_hwnd() in fg_mine | {w.get("hwnd") for w in provider.windows(pid) if w.get("pid") == pid}
+
+        if popup is not None:
+            doc["popup"] = {"className": popup.get("className") or "", "title": redact(popup.get("title") or ""), "owned": bool(popup.get("owned"))}
+            try:
+                popup_root = provider.attach(popup)
+                pinfo = provider.read(popup_root)
+                elements, popups, truncated = popup_children(provider, popup_root, max_items)
+                doc["popup"].update({"controlType": pinfo.get("controlType"), "name": redact(pinfo.get("name") or ""), "uiaClassName": redact(pinfo.get("className") or "") or None, "automationId": redact(pinfo.get("automationId") or "") or None, "menuChildren": popup_record(popups, redact, truncated)})
+                doc["items"] = read_items(provider, popup_root, redact, max_items, elements)
+            except Exception as e:  # the read failed: still try to close it
+                doc["popup"]["readError"] = redact("%s: %s" % (type(e).__name__, e))
+
         try:
-            popup_root = provider.attach(popup)
-            pinfo = provider.read(popup_root)
-            elements, popups, truncated = popup_children(provider, popup_root, max_items)
-            doc["popup"].update({"controlType": pinfo.get("controlType"), "name": redact(pinfo.get("name") or ""), "uiaClassName": redact(pinfo.get("className") or "") or None, "automationId": redact(pinfo.get("automationId") or "") or None, "menuChildren": popup_record(popups, redact, truncated)})
-            doc["items"] = read_items(provider, popup_root, redact, max_items, elements)
-        except Exception as e:  # the read failed: still try to close it
-            doc["popup"]["readError"] = redact("%s: %s" % (type(e).__name__, e))
+            sel_after, trunc_a = selected_names(provider, scope)
+            doc["selection"] = {"before": [redact(x) for x in sel_before], "after": [redact(x) for x in sel_after], "truncated": trunc_b or trunc_a}
+            doc["selectionChanged"] = sel_before != sel_after
+        except Exception as e:  # a read after ShowContextMenu failed: record it and still try to close
+            doc["selectionError"] = redact("%s: %s" % (type(e).__name__, e))
 
-    sel_after, trunc_a = selected_names(provider, scope)
-    doc["selection"] = {"before": [redact(x) for x in sel_before], "after": [redact(x) for x in sel_after], "truncated": trunc_b or trunc_a}
-    doc["selectionChanged"] = sel_before != sel_after
-
-    if popup_root is not None:
-        doc["collapsed"] = collapse_popup(provider, pid, popup, popup_root, doc, settle_ms, sleep)
-        doc["leftOpen"] = not doc["collapsed"]
-    elif popup is not None:
-        doc["collapsed"] = False
-        doc["leftOpen"] = True
+        if popup_root is not None:
+            doc["collapsed"] = collapse_popup(provider, pid, popup, popup_root, doc, settle_ms, sleep)
+            doc["leftOpen"] = not doc["collapsed"]
+        elif popup is not None:
+            doc["collapsed"] = False
+            doc["leftOpen"] = True
+    except Exception as e:
+        # A209: a read after ShowContextMenu failed. Never leave the menu open silently and
+        # never emit nothing: collapse when the popup is known, else say it may be open.
+        doc["reason"] = redact("reading after ShowContextMenu failed: %s: %s" % (type(e).__name__, e))
+        if popup is not None and popup_root is not None and doc.get("collapsed") is None:
+            doc["collapsed"] = collapse_popup(provider, pid, popup, popup_root, doc, settle_ms, sleep)
+            doc["leftOpen"] = not doc["collapsed"]
+        else:
+            if doc.get("collapsed") is None:
+                doc["collapsed"] = False
+            doc["leftOpen"] = True
+        doc["handoff"] = ESC_HANDOFF
+        return finish("left-open", EXIT_LEFT_OPEN)
 
     if stray:
         doc["newWindows"] = [_describe(w, redact) for w in stray]
@@ -635,27 +663,34 @@ def run_passive(provider, pid, class_name, title_pattern, path, redact, timeout_
 
 
 def collapse_popup(provider, pid, popup, popup_root, doc, settle_ms, sleep):
-    """Collapse on the popup root or its `Menu` child, whichever offers ExpandCollapse; never a key."""
-    target = None
-    if "ExpandCollapse" in (provider.read(popup_root).get("patterns") or []):
-        target = popup_root
-    else:
-        for c in provider.children(popup_root):
-            ci = provider.read(c)
-            if ci.get("controlType") == "Menu" and "ExpandCollapse" in (ci.get("patterns") or []):
-                target = c
-                break
-    if target is None:
-        doc["collapseSkipped"] = "the popup offers no ExpandCollapse pattern"
-        return False
-    doc["calls"].append({"call": "Collapse", "on": "popup"})
+    """Collapse on the popup root or its `Menu` child, whichever offers ExpandCollapse; never a key.
+
+    Never raises (A209): a failed read or Collapse answers False, so the caller can still report
+    leftOpen and the Esc handoff."""
     try:
-        provider.collapse(target)
+        target = None
+        if "ExpandCollapse" in (provider.read(popup_root).get("patterns") or []):
+            target = popup_root
+        else:
+            for c in provider.children(popup_root):
+                ci = provider.read(c)
+                if ci.get("controlType") == "Menu" and "ExpandCollapse" in (ci.get("patterns") or []):
+                    target = c
+                    break
+        if target is None:
+            doc["collapseSkipped"] = "the popup offers no ExpandCollapse pattern"
+            return False
+        doc["calls"].append({"call": "Collapse", "on": "popup"})
+        try:
+            provider.collapse(target)
+        except Exception as e:
+            doc["collapseError"] = "%s" % type(e).__name__
+            return False
+        sleep(settle_ms / 1000.0)
+        return not any(w.get("hwnd") == popup.get("hwnd") and w.get("visible", True) for w in provider.windows(pid))
     except Exception as e:
         doc["collapseError"] = "%s" % type(e).__name__
         return False
-    sleep(settle_ms / 1000.0)
-    return not any(w.get("hwnd") == popup.get("hwnd") and w.get("visible", True) for w in provider.windows(pid))
 
 
 # ── CLI ──────────────────────────────────────────────────────────────────────

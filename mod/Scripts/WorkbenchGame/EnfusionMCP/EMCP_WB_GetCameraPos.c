@@ -6,7 +6,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_GetCameraPos"
  */
 
-class EMCP_WB_GetCameraPosRequest : JsonApiStruct
+class EMCP_WB_GetCameraPosRequest : EMCP_WB_TracedRequest
 {
 	void EMCP_WB_GetCameraPosRequest()
 	{
@@ -14,7 +14,7 @@ class EMCP_WB_GetCameraPosRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_GetCameraPosResponse : JsonApiStruct
+class EMCP_WB_GetCameraPosResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;

@@ -29,7 +29,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { z } from "zod";
 import type { ProjectIndex } from "../project-index/project-index.js";
-import { isParsedTextPath } from "../project-index/resource-scan.js";
+import { isParsedTextPath, modelRefNodes } from "../project-index/resource-scan.js";
+import { readMetaGuid } from "../project-index/meta-guid.js";
 import type { ResourceSource } from "../project-index/types.js";
 
 // ── Cursor ───────────────────────────────────────────────────────────────────
@@ -101,6 +102,28 @@ function pathKey(p: string): string {
 function importedKey(p: string): string | null {
   const k = pathKey(p);
   return k.endsWith(".fbx") ? `${k.slice(0, -4)}.xob` : null;
+}
+
+function isXobPath(p: string): boolean {
+  return p.toLowerCase().endsWith(".xob");
+}
+
+/**
+ * A mesh's references as text for extractAssetRefs: its sidecar refs (minus
+ * its own Name) and the `.emat` paths in its bytes. Empty when none.
+ */
+function modelRefText(abs: string, size: number): string {
+  const metaAbs = `${abs}.meta`;
+  const ownGuid = readMetaGuid(metaAbs);
+  let hasMeta = false;
+  try {
+    hasMeta = statSync(metaAbs).isFile();
+  } catch {
+    /* no sidecar */
+  }
+  return modelRefNodes(abs, hasMeta, true, size, ownGuid)
+    .nodes.flatMap((n) => n.values)
+    .join("\n");
 }
 
 /** Skip dirs during the disk walk — mirrors resource-scan.ts. */
@@ -303,7 +326,7 @@ export function registerAssetOrphanScan(server: McpServer, index: ProjectIndex):
     "asset_orphan_scan",
     {
       description:
-        "Find binary asset files on disk (.edds / .acp / .fbx / .ogg / .wav by default) that no indexed Enfusion text resource (or .acp / .sig / .afm / .imageset file on disk) references. " +
+        "Find binary asset files on disk (.edds / .acp / .fbx / .ogg / .wav by default) that no indexed Enfusion text resource (or .acp / .sig / .afm / .imageset file on disk, or a mesh's .xob.meta sidecar / .xob bytes) references. " +
         "Paths compare without regard to case; an .fbx counts as used when the .xob imported from it (same folder and name) is referenced. " +
         "Use this to identify dead textures, audio, and meshes before publishing a mod. " +
         "Read-only — reports paths, never deletes. Configurable extension list and source filter; paginate via `cursor`.",
@@ -355,10 +378,12 @@ export function registerAssetOrphanScan(server: McpServer, index: ProjectIndex):
         // .meta has no row either, yet their `{GUID}path` values reference
         // textures. Schema v3 ties every `files` row to its project, so the
         // untyped rows are included. Binary resources also have `files` rows
-        // (schema v4 indexes every file with a .meta); they are not read.
+        // (schema v4 indexes every file with a .meta); they are not read,
+        // except a mesh (.xob): its materials are read from its .meta sidecar
+        // and its bytes, as the index does (modelRefNodes).
         const flatRows = index
           .listIndexedProjectFiles(source, { include_untyped: true })
-          .filter((row) => isParsedTextPath(row.file_path));
+          .filter((row) => isParsedTextPath(row.file_path) || isXobPath(row.file_path));
         const groupMap = new Map<string, ProjectFileGroup>();
         for (const row of flatRows) {
           // Defensive null guard — typed rows always have project info, but
@@ -388,6 +413,7 @@ export function registerAssetOrphanScan(server: McpServer, index: ProjectIndex):
             try {
               const stat = statSync(abs);
               if (!stat.isFile()) return null;
+              if (isXobPath(abs)) return modelRefText(abs, stat.size);
               return readFileSync(abs, "utf-8");
             } catch {
               return null;

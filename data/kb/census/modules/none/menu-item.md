@@ -19,9 +19,9 @@ Module none: ui 251. Seen in builds 1.8.0.13 to 1.8.0.13.
 ## By risk
 
 - credential: 1
-- destructive: 9
+- destructive: 21
 - external: 1
-- mutating: 240
+- mutating: 228
 
 ## Rows by kind
 
@@ -61,8 +61,8 @@ Module none: ui 251. Seen in builds 1.8.0.13 to 1.8.0.13.
 | ui:none/menu-item/Audio Editor/Redo | T0/T5 | candidate: execute-action | none |
 | ui:none/menu-item/Audio Editor/Resource Browser | T0/T5 | candidate: execute-action | none |
 | ui:none/menu-item/Audio Editor/Save | T0/T5 | candidate: execute-action | none |
-| ui:none/menu-item/Audio Editor/Save All | T0/T5 | candidate: execute-action | none |
-| ui:none/menu-item/Audio Editor/Save As | T0/T5 | candidate: execute-action | none |
+| ui:none/menu-item/Audio Editor/Save All | T0/T2 | candidate: execute-action | none |
+| ui:none/menu-item/Audio Editor/Save As | T0/T2 | candidate: execute-action | none |
 | ui:none/menu-item/Audio Editor/Signal Simulation | T0/T5 | candidate: execute-action | none |
 | ui:none/menu-item/Audio Editor/Signal... | T0/T5 | candidate: execute-action | none |
 | ui:none/menu-item/Audio Editor/Start Debugging | T0/T5 | candidate: execute-action | none |
@@ -74,8 +74,8 @@ Module none: ui 251. Seen in builds 1.8.0.13 to 1.8.0.13.
 
 ## Below target (251)
 
-- T0 to T2: 11
-- T0 to T5: 240
+- T0 to T2: 23
+- T0 to T5: 228
 
 | id | tier | path |
 | --- | --- | --- |
@@ -111,8 +111,8 @@ Module none: ui 251. Seen in builds 1.8.0.13 to 1.8.0.13.
 | ui:none/menu-item/Audio Editor/Redo | T0/T5 | candidate: execute-action |
 | ui:none/menu-item/Audio Editor/Resource Browser | T0/T5 | candidate: execute-action |
 | ui:none/menu-item/Audio Editor/Save | T0/T5 | candidate: execute-action |
-| ui:none/menu-item/Audio Editor/Save All | T0/T5 | candidate: execute-action |
-| ui:none/menu-item/Audio Editor/Save As | T0/T5 | candidate: execute-action |
+| ui:none/menu-item/Audio Editor/Save All | T0/T2 | candidate: execute-action |
+| ui:none/menu-item/Audio Editor/Save As | T0/T2 | candidate: execute-action |
 | ui:none/menu-item/Audio Editor/Signal Simulation | T0/T5 | candidate: execute-action |
 | ui:none/menu-item/Audio Editor/Signal... | T0/T5 | candidate: execute-action |
 | ui:none/menu-item/Audio Editor/Start Debugging | T0/T5 | candidate: execute-action |
@@ -126,7 +126,7 @@ Module none: ui 251. Seen in builds 1.8.0.13 to 1.8.0.13.
 | ui:none/menu-item/Behavior Editor/Paste | T0/T5 | candidate: execute-action |
 | ui:none/menu-item/Behavior Editor/Pause | T0/T5 | candidate: execute-action |
 | ui:none/menu-item/Behavior Editor/Save | T0/T5 | candidate: execute-action |
-| ui:none/menu-item/Behavior Editor/Save As | T0/T5 | candidate: execute-action |
+| ui:none/menu-item/Behavior Editor/Save As | T0/T2 | candidate: execute-action |
 | ui:none/menu-item/Behavior Editor/Toggle Breakpoint | T0/T5 | candidate: execute-action |
 | ui:none/menu-item/Behavior Editor/Ungroup | T0/T5 | candidate: execute-action |
 | ui:none/menu-item/Camera/Move Backward | T0/T5 | candidate: gui-automation |
@@ -142,8 +142,17 @@ Module none: ui 251. Seen in builds 1.8.0.13 to 1.8.0.13.
 
 191 more: wb_census find with module=none.
 
-## Dispositions (1)
+## Dispositions (10)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
 | ui:none/menu-item/Audio Editor/Exit | duplicate-of | duplicate-of:ui:AudioEditor/menu-item/File/Exit (proposal docs/v2/inbox/w5/remainder.jsonl; ui:AudioEditor/menu-item/File/Exit at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| ui:none/menu-item/Common/Reset Default Layouts | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:none/menu-item/Particle Editor/Exit | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:none/menu-item/Plugins/Settings/Clear All Settings | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:none/menu-item/Procedural Animation Editor/Exit | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:none/menu-item/Resource Manager/Pack Project | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:none/menu-item/Resource Manager/Workbench/Login%2FLogout | excluded-policy | risk credential; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:none/menu-item/Script Editor/Exit | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:none/menu-item/String Editor/Exit | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:none/menu-item/World Editor/New World | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |

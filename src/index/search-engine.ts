@@ -24,6 +24,8 @@ export interface EnumSearchResult {
   classSource: "enfusion" | "arma";
   classGroup: string;
   enumInfo: EnumInfo;
+  /** True for a top-level enum declaration (no owning class, `api/enums.json`). */
+  topLevel?: true;
 }
 
 export interface PropertySearchResult {
@@ -87,6 +89,11 @@ export class SearchEngine {
 
   constructor(private dataDir: string) {
     this.load();
+  }
+
+  /** The data folder this engine loaded its index from (its constructor argument). */
+  getDataDir(): string {
+    return this.dataDir;
   }
 
   private load(): void {
@@ -183,6 +190,30 @@ export class SearchEngine {
           classGroup: cls.group,
           property: prop,
         });
+      }
+    }
+
+    // Top-level enum declarations from the source index (no owning class).
+    for (const e of data.enums ?? []) {
+      this.enumDeclarationCount++;
+      const enumInfo: EnumInfo = { name: e.name, description: e.description, values: e.values };
+      const entry: EnumSearchResult = {
+        className: e.name,
+        classSource: e.source,
+        classGroup: "",
+        enumInfo,
+        topLevel: true,
+      };
+      const keys = [enumInfo.name.toLowerCase(), ...enumInfo.values.map((v) => v.name.toLowerCase())];
+      for (const key of keys) {
+        let entries = this.enumIndex.get(key);
+        if (!entries) {
+          entries = [];
+          this.enumIndex.set(key, entries);
+        }
+        if (!entries.some((x) => x.topLevel && x.enumInfo.name === enumInfo.name)) {
+          entries.push(entry);
+        }
       }
     }
 

@@ -4,7 +4,7 @@ import { scriptCompileFailure } from "../../src/workbench/launch-reports.js";
 // Lines taken from a Workbench 1.9.0.42 console.log (launch of 2026-11-26, a dependency's script broke);
 // the dependency's script file name is replaced with a neutral one.
 const FAILED = [
-  '22:56:58.878    SCRIPT       : SCRIPT       : Compiling Game scripts',
+  "22:56:58.878    SCRIPT       : SCRIPT       : Compiling Game scripts",
   '22:57:00.426    SCRIPT    (E): @"Scripts/Game/Core/MyMod_ServerKey.c,62": Broken expression (missing \';\'?)',
   '22:57:00.453    SCRIPT    (E): Can\'t compile "Game" script module!',
   "Scripts/Game/Core/MyMod_ServerKey.c(62): Broken expression (missing ';'?)",

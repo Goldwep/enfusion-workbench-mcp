@@ -6,14 +6,18 @@ import { z } from "zod";
  */
 
 /**
- * The 9 module ids, spelled as ECEN_ProbeUtil.ModuleType (mod-dev/probe/ECEN_ProbeUtil.c:55-75)
- * without DialogueEditor, plus ParticleEditor. NavmeshGeneratorMain left with build 1.9.0.37,
- * where its class is gone (W5 OD-5, DEC-068; EMCP_WB_Guard.ModuleType holds the same list).
+ * The 10 module ids, spelled as ECEN_ProbeUtil.ModuleType (mod-dev/probe/ECEN_ProbeUtil.c:55-75),
+ * plus ParticleEditor. NavmeshGeneratorMain left with build 1.9.0.37, where its class is gone
+ * (W5 OD-5, DEC-068; EMCP_WB_Guard.ModuleType holds the same list). DialogueEditor is listed so
+ * wb_module open can re-check U8 on 1.9.0.42 (RUNBOOK-LIVE G-3): the class is in the API index
+ * (E02 1.9.0.42, `sealed class DialogueEditor: WBModuleDef`), but OpenModule answered false on
+ * 1.8.0.13 (U8, sd-12), so its presence is NOT settled; open reports the engine's answer.
  */
 export const MODULE_IDS = [
   "AnimEditor",
   "AudioEditor",
   "BehaviorEditor",
+  "DialogueEditor",
   "LocalizationEditor",
   "ParticleEditor",
   "ProcAnimEditor",
@@ -49,6 +53,19 @@ export const READ_REFUSED_MODULES: readonly ModuleId[] = ["ParticleEditor"];
 
 export function moduleAllowsRead(module: ModuleId): boolean {
   return !READ_REFUSED_MODULES.includes(module);
+}
+
+/**
+ * Reached through wb_module open and info only (front reaches it only through its info read-back):
+ * the Dialogue Editor's presence is unsettled (U8), so wb_module action, wb_diag info and wb_plugin
+ * refuse it (EMCP_WB_Guard.ModuleTypeForRead refuses it too; ModuleTypeForInfo lets info and open
+ * through).
+ */
+export const INFO_ONLY_MODULES: readonly ModuleId[] = ["DialogueEditor"];
+
+/** True for a module that action, wb_diag info and wb_plugin may reach (GetModule beyond info). */
+export function moduleAllowsUse(module: ModuleId): boolean {
+  return moduleAllowsRead(module) && !INFO_ONLY_MODULES.includes(module);
 }
 
 /**
@@ -164,6 +181,8 @@ export const ERROR_CODES = {
   // Wave W7 (phase5-w7-spec.md section 1.2 rule 13; DEC-075).
   TERRAIN_ACTION_REFUSED: "BeginTerrainAction answered false; nothing was written.",
   NO_BACKUP: "Run wb_terrain_edit backup for this world first.",
+  TERRAIN_UNRESOLVED:
+    "The world's terrain folder is not in the project; backup refuses, so terrain writes stay refused.",
   NOT_A_GENERATOR: "The prefab or entity is not a GeneratorBaseEntity.",
   WORLD_OPEN: "Close the world in the World Editor before restore.",
   ENGINE_BUSY: "The editor is inside another edit action or an undo; retry when it ends.",

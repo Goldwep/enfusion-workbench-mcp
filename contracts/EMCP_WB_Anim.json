@@ -2,7 +2,7 @@
   "$schema": "./_schema/contract.schema.json",
   "handler": "EMCP_WB_Anim",
   "tool": "wb_anim",
-  "purpose": "Anim, Behavior, ProcAnim editors: engine check of a file; TXA tracks via TxaExporter.",
+  "purpose": "Anim, Behavior, ProcAnim editors: file check, .ae read, TXA tracks.",
   "source": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Anim.c",
   "request": [
     "action",
@@ -56,12 +56,14 @@
     "registered",
     "rebuilt",
     "before",
-    "after"
+    "after",
+    "loader",
+    "resource"
   ],
   "actions": [
     {
       "name": "txaProfiles",
-      "summary": "Export profiles (.apr) in the loaded addons",
+      "summary": "Export profiles (.apr) of loaded addons",
       "mutating": false,
       "projectOnly": false,
       "refuses": "RESOURCE_NOT_FOUND with owner step OI-W4-1 in next while no .apr is in a loaded addon (DEC-067)",
@@ -173,7 +175,7 @@
     },
     {
       "name": "txaRead",
-      "summary": "Events and custom properties of a .txa",
+      "summary": "Events and custom props of a .txa",
       "mutating": false,
       "projectOnly": false,
       "refuses": "RESOURCE_NOT_FOUND with owner step OI-W4-1 in next while no .apr is in a loaded addon (DEC-067)",
@@ -269,7 +271,7 @@
     },
     {
       "name": "check",
-      "summary": "Open in its owning editor; errors read from the log",
+      "summary": "Open in its editor; errors from the log",
       "mutating": true,
       "projectOnly": false,
       "refuses": "MODAL_HAZARD until probe P-W4-14 (GATED): nothing is opened; MODULE_NOT_SUPPORTED outside the Anim, Behavior, ProcAnim editors",
@@ -455,7 +457,7 @@
     },
     {
       "name": "txaEdit",
-      "summary": "Edit events or properties of a .txa",
+      "summary": "Edit events or props of a .txa",
       "mutating": true,
       "projectOnly": true,
       "refuses": "RESOURCE_NOT_FOUND with owner step OI-W4-1 in next while no .apr is in a loaded addon (DEC-067); confirm refuses UNPROVEN until P-W4-06",
@@ -571,6 +573,88 @@
           "key": "errMsg",
           "type": "string",
           "note": "TxaExporter.ErrMsg"
+        }
+      ],
+      "paging": false
+    },
+    {
+      "name": "aeRead",
+      "summary": "Engine load of a .ae, its entries",
+      "mutating": false,
+      "projectOnly": false,
+      "refuses": "ENGINE_FALSE when neither Resource.Load nor LoadContainer loads the .ae; INVALID_ARGUMENT for a {GUID} not the path's",
+      "params": [
+        {
+          "key": "path",
+          "type": "string",
+          "required": true,
+          "note": ".ae path, project-relative or {GUID}"
+        }
+      ],
+      "response": [
+        {
+          "key": "status",
+          "type": "string",
+          "note": "ok, error or refused"
+        },
+        {
+          "key": "code",
+          "type": "string",
+          "note": "error code; empty when ok"
+        },
+        {
+          "key": "next",
+          "type": "string"
+        },
+        {
+          "key": "message",
+          "type": "string"
+        },
+        {
+          "key": "action",
+          "type": "string"
+        },
+        {
+          "key": "path",
+          "type": "string"
+        },
+        {
+          "key": "loader",
+          "type": "string",
+          "note": "the engine call that loaded it"
+        },
+        {
+          "key": "resource",
+          "type": "string",
+          "note": "name loaded: {GUID}path, else bare path"
+        },
+        {
+          "key": "result",
+          "type": "bool",
+          "note": "loaded and its root container read"
+        },
+        {
+          "key": "docClass",
+          "type": "string",
+          "note": "class of the table's root"
+        },
+        {
+          "key": "eventCount",
+          "type": "int"
+        },
+        {
+          "key": "events",
+          "type": "array<string>",
+          "note": "var|index|class|value"
+        },
+        {
+          "key": "props",
+          "type": "array<string>",
+          "note": "name=value, other root variables"
+        },
+        {
+          "key": "warnings",
+          "type": "array<string>"
         }
       ],
       "paging": false

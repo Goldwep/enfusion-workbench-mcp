@@ -38,7 +38,7 @@ describe("ui-styles-inspect: extractStyles", () => {
   });
 
   it("returns [] for a file with no style entries", () => {
-    const root = parse(`Styles {\n}`);
+    const root = parse("Styles {\n}");
     expect(extractStyles(root)).toEqual([]);
   });
 });

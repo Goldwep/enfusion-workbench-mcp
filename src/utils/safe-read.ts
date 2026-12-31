@@ -35,7 +35,7 @@ export function readTextFileBounded(path: string, maxBytes: number = MAX_TEXT_FI
   if (stat.size > maxBytes) {
     throw new Error(
       `File too large: ${path} (${stat.size} bytes > ${maxBytes} byte cap). ` +
-        `Refusing to read. If this is legitimate, increase the cap or stream the file.`,
+        "Refusing to read. If this is legitimate, increase the cap or stream the file.",
     );
   }
   return readFileSync(path, "utf-8");

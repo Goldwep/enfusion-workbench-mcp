@@ -1,7 +1,7 @@
 # gm_spawn_list_export
 
 ```text
-Walk a project's `SCR_PlaceableEntitiesRegistry` configs — the Game Master spawn-menu catalog — and group spawnable prefabs by faction/category. Returns one markdown table per faction by default, or JSON when `format='json'`. Faction keys are inferred from the registry filename stem (e.g., `Characters_BLUFOR.conf` -> `BLUFOR`); category is the parent directory name under `Configs/Editor/PlaceableEntities/`. Read-only — no files are modified.
+Walk a project's `SCR_PlaceableEntitiesRegistry` configs — the Game Master spawn-menu catalog — and group spawnable prefabs by faction/category. Returns one markdown table per faction by default, or JSON when `format='json'`. Faction keys are inferred from the registry filename stem (e.g., `Characters_BLUFOR.conf` -> `BLUFOR`); category is the parent directory name under `Configs/Editor/PlaceableEntities/`. Without that directory, `project_path` must be an addon folder or a folder of addons (a .gproj in it or one level down), or the call returns an error. Read-only — no files are modified.
 ```
 
 | Field | Value |
@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/gm_spawn_list_export.<action>`. A
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `file:.conf` |
+| `run` | 1 | T3 1 | `file:.conf` |

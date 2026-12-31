@@ -292,9 +292,19 @@ describe("A268: diagnose finds handlers outside the addons scan", () => {
     const noExe = { ...config, workbenchPath: join(root, "no-tools") } as Config;
     const client = new WorkbenchClient("127.0.0.1", await closedPort(), noExe);
     client.workbenchPids = () => [];
-    // No executable: the launch stops after the handler install.
+    // An exe path that passes the lookup; the mocked spawn fails, so the launch
+    // stops after the handler install (the exe check runs before it, A003/A138).
+    (client as unknown as { findWorkbenchExe: () => string | null }).findWorkbenchExe = () =>
+      join(root, "absent", "ArmaReforgerWorkbenchSteamDiag.exe");
+    spawnMock.mockImplementation(() => {
+      const proc = Object.assign(new EventEmitter(), { pid: undefined, unref: () => {} });
+      process.nextTick(() =>
+        proc.emit("error", Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" })),
+      );
+      return proc;
+    });
     const err = await client.ensureRunning(outside).catch((e: unknown) => e);
-    expect((err as WorkbenchError).message).toContain("Cannot find");
+    expect((err as WorkbenchError).message).toContain("could not be started");
     const r = await client.diagnose();
     expect(r.installedMods.map((m) => m.modDir)).toContain(join(root, "elsewhere", "Far"));
   });

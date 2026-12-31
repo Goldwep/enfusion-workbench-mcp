@@ -7,7 +7,7 @@ import { WorkbenchError } from "../workbench/client.js";
 import { codeOfClientError } from "./wb-module.js";
 import { defaultArtifactsDir } from "../census/source-index.js";
 import { loadContract } from "../manifest/contract.js";
-import { buildRequestSchema, checkedDescription } from "../manifest/generate.js";
+import { DESCRIPTION_MAX, buildRequestSchema, checkedDescription } from "../manifest/generate.js";
 import {
   EDITOR_TARGET_MODULES,
   ERROR_CODES,
@@ -55,7 +55,36 @@ export const CONTRACT_FILE = resolve(
 
 export const CONTAINER_CONTRACT: Contract = loadContract(CONTRACT_FILE);
 export const CONTAINER_REQUEST_SCHEMA = buildRequestSchema(CONTAINER_CONTRACT);
-export const WB_CONTAINER_DESCRIPTION = checkedDescription(CONTAINER_CONTRACT);
+
+/** The one class known to raise the GetLimits assertion on Workbench 1.9.0.42 (DEC-123 item 19). */
+export const LIMITS_ASSERT_CLASS = "AnimSrcJiggleConstraintLinear";
+/** The line the description adds: why `limits` is off by default. */
+export const LIMITS_LINE = "limits off by default: 1.9.0.42 raises assert dialogs";
+/**
+ * The input-schema text of `limits` (longer than a contract note may be): what it reads, why it is
+ * off by default, the class known to trigger it.
+ */
+export const LIMITS_NOTE =
+  "describe (with the schema columns) and get: true reads BaseContainer.GetLimits into limits. " +
+  "Default false, and limits is then empty: on Workbench 1.9.0.42 a non-finite limit makes the " +
+  "engine raise \"Assertion failed ... !BadFloat(val)\" dialogs that block the editor until a hand " +
+  `dismisses each one (seen on class ${LIMITS_ASSERT_CLASS}, three per describe).`;
+/** Said when the limits column or a scalar's limits were left unread. */
+export const LIMITS_OFF_WARNING =
+  "limits not read (limits: false, the default): GetLimits can raise assertion dialogs on Workbench 1.9.0.42; send limits: true to read them";
+
+/**
+ * The description: the contract's text (checkedDescription) plus LIMITS_LINE, the whole at most
+ * DESCRIPTION_MAX chars. Throws when either is over budget.
+ */
+export function wbContainerDescription(c: Contract = CONTAINER_CONTRACT): string {
+  const d = `${checkedDescription(c)}\n${LIMITS_LINE}`;
+  if (d.length > DESCRIPTION_MAX) {
+    throw new Error(`${c.tool}: description is ${d.length} chars, budget ${DESCRIPTION_MAX}`);
+  }
+  return d;
+}
+export const WB_CONTAINER_DESCRIPTION = wbContainerDescription();
 
 /**
  * Actions the handler answers with UNPROVEN on an entity:<ref> target only (contract `refuses`):
@@ -208,6 +237,8 @@ export type Prepared =
       columns: readonly string[];
       /** describe: the handler walks with the schema columns. */
       schema: boolean;
+      /** describe (schema), get: the handler reads GetLimits (DEC-123 item 19; default false). */
+      limits: boolean;
     }
   | { ok: false; error: ContainerError };
 
@@ -406,8 +437,23 @@ export function prepareRequest(input: unknown): Prepared {
     // The client filters columns; the handler reads only the "schema" token.
     if (schema) params.fields = "schema";
     else delete params.fields;
+    if (req.limits === true && !schema) {
+      return {
+        ok: false,
+        error: fail(
+          action,
+          targetText,
+          "INVALID_ARGUMENT",
+          "limits fills the limits column of the schema walk: add fields: schema (or name limits in fields)",
+        ),
+      };
+    }
   }
-  return { ok: true, action, target, mutating, params, columns, schema };
+  // GetLimits is opt-in (DEC-123 item 19): send the flag only when it is true.
+  const limits = req.limits === true;
+  if (limits) params.limits = true;
+  else delete params.limits;
+  return { ok: true, action, target, mutating, params, columns, schema, limits };
 }
 
 function parseFields(text: string): string[] {
@@ -472,6 +518,7 @@ async function spill(
   target: string,
   deps: ContainerDeps,
   schema: boolean,
+  limits: boolean,
 ): Promise<{ path: string; rows: number } | { error: Raw }> {
   // The answer carries the placeholder form; the absolute path (a home folder) stays internal.
   const cells: string[] = [];
@@ -482,6 +529,7 @@ async function spill(
   for (let page = 0; page < MAX_SPILL_PAGES; page++) {
     const params: Raw = { action: "describe", target, mode: "page", limit: LIMIT_MAX };
     if (schema) params.fields = "schema";
+    if (schema && limits) params.limits = true;
     if (cursor) params.cursor = cursor;
     const r = await client.call<Raw>(HANDLER, params, {
       access: "read",
@@ -509,9 +557,11 @@ async function spill(
 }
 
 /**
- * Whether a set's read-back (`after`, the handler's ReadAsText) holds the value sent, by type:
+ * Whether a set's read-back (`after`, the handler's value text) holds the value sent, by type:
  * numbers numerically (SCALAR, INTEGER: "0.50" reads back "0.5"), booleans as true/1 and
- * false/0, other text exactly. "uncompared" when the handler gave no value text (a "<TYPE>"
+ * false/0, VECTOR2/VECTOR3 component by component ("10.0 0 5" reads back "10 0 5"), a scalar
+ * array element by element after splitting on "," (each as its element type), other text
+ * exactly. "uncompared" when the handler gave no value text (a "<TYPE>"
  * placeholder for a non-scalar, "<unread>") or scrubbed a home path out of a string.
  */
 export function compareReadBack(
@@ -530,6 +580,23 @@ export function compareReadBack(
       const same = t === "INTEGER" ? x === y : Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(x));
       return same ? "same" : "differs";
     }
+  }
+  if (t === "VECTOR2" || t === "VECTOR3") {
+    // The handler prints "x y" / "x y z" with float.ToString: compare component by component.
+    const xs = sent.trim().split(/\s+/);
+    const ys = after.trim().split(/\s+/);
+    if (xs.length !== ys.length) return "differs";
+    return xs.every((x, i) => compareReadBack("SCALAR", x, ys[i]) === "same") ? "same" : "differs";
+  }
+  if (t.endsWith("_ARRAY") && t !== "OBJECT_ARRAY") {
+    // The handler joins the elements with ",": compare element by element as the element type.
+    const xs = sent.split(",").map((s) => s.trim());
+    const ys = after.split(",").map((s) => s.trim());
+    if (xs.length !== ys.length) return "differs";
+    const elemType = t.slice(0, -"_ARRAY".length);
+    const parts = xs.map((x, i) => compareReadBack(elemType, x, ys[i]));
+    if (parts.some((p) => p === "differs")) return "differs";
+    return parts.some((p) => p === "uncompared") ? "uncompared" : "same";
   }
   if (t === "BOOLEAN") {
     const b = (s: string) => {
@@ -623,7 +690,7 @@ export async function runContainer(
 ): Promise<ContainerResponse> {
   const prepared = prepareRequest(input);
   if (!prepared.ok) return prepared.error;
-  const { action, mutating, params, columns, schema } = prepared;
+  const { action, mutating, params, columns, schema, limits } = prepared;
   const target = printAnyTarget(prepared.target);
   const isWorld = prepared.target.kind === "open"; // WorldEditor only: module targets are kind "module"
 
@@ -661,6 +728,7 @@ export async function runContainer(
       capped: isTrue(r.capped),
     };
     if (isTrue(r.capped)) warnings.push(`the walk stopped at ${MAX_ROWS} rows (capped)`);
+    if (schema && !limits && columns.includes("limits")) warnings.push(LIMITS_OFF_WARNING);
     if (mode === "summary") {
       readback.typeCounts = counts(strs(r.typeCounts));
       readback.set = Number(r.setCount ?? 0);
@@ -676,7 +744,7 @@ export async function runContainer(
     if ((overOnePage || isWorld) && !str(params.cursor)) {
       let s: Awaited<ReturnType<typeof spill>>;
       try {
-        s = await spill(client, target, deps, schema);
+        s = await spill(client, target, deps, schema, limits);
       } catch (e) {
         // A lost or timed-out page, or an unwritable folder: keep the answer already read.
         s = { error: { message: e instanceof Error ? e.message : String(e) } };
@@ -707,6 +775,8 @@ export async function runContainer(
     // The variable's schema (W2 2.4): UI widget, limits "min,max,step", enum entries "name=value".
     if (str(r.widget)) readback.widget = str(r.widget);
     if (str(r.limits)) readback.limits = str(r.limits);
+    const t = str(r.varType);
+    if (!limits && (t === "SCALAR" || t === "INTEGER")) warnings.push(LIMITS_OFF_WARNING);
     const enumValues = strs(r.enumValues);
     if (enumValues.length) readback.enumValues = enumValues;
     return { ...base, changed: null, readback };
@@ -797,7 +867,9 @@ export function flatInputShape(c: Contract = CONTAINER_CONTRACT): z.ZodRawShape 
       else if (p.type === "int") s = z.number().int();
       else if (p.type === "float") s = z.number();
       else s = z.string();
-      shape[p.key] = (p.note ? s.describe(p.note) : s).optional();
+      // limits carries the longer text a contract note cannot (DEC-123 item 19).
+      const note = p.key === "limits" ? LIMITS_NOTE : p.note;
+      shape[p.key] = (note ? s.describe(note) : s).optional();
     }
   }
   return shape;

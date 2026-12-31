@@ -7,7 +7,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_Ping"
  */
 
-class EMCP_WB_PingRequest : JsonApiStruct
+class EMCP_WB_PingRequest : EMCP_WB_TracedRequest
 {
 	//! The one action is "ping"; the key is optional (1.x clients send no parameters).
 	string action;
@@ -18,7 +18,7 @@ class EMCP_WB_PingRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_PingResponse : JsonApiStruct
+class EMCP_WB_PingResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string mode;

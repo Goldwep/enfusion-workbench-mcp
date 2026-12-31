@@ -134,6 +134,9 @@ import {
 } from "../../src/formats/shapefile.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { UPDATE_BASELINE_FLAG, applyBaselineGuard } from "./baseline.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
@@ -3712,7 +3715,7 @@ export function buildSteps(): StepDef[] {
         const opened = await awaitHand(
           ctx,
           `${HAND_STEP}-open`,
-          `In the Workbench main window (Resource Manager, title "Enfusion Workbench"), open the menu Plugins and choose "Find Linked Resources" ONCE. A dialog opens: choose nothing in it, leave it open. Then write {"opened": true, "clickedAt": "<ISO time of your click>"} (or {"opened": false, "why": "<what you saw>"})`,
+          "In the Workbench main window (Resource Manager, title \"Enfusion Workbench\"), open the menu Plugins and choose \"Find Linked Resources\" ONCE. A dialog opens: choose nothing in it, leave it open. Then write {\"opened\": true, \"clickedAt\": \"<ISO time of your click>\"} (or {\"opened\": false, \"why\": \"<what you saw>\"})",
           watch,
         );
         ev.openAnswer = opened;
@@ -3749,7 +3752,7 @@ export function buildSteps(): StepDef[] {
         const cancelled = await awaitHand(
           ctx,
           `${HAND_STEP}-cancel`,
-          `Press Cancel in the "Find Linked Resources" dialog (never OK, never any other button). Then write {"cancelled": true}`,
+          "Press Cancel in the \"Find Linked Resources\" dialog (never OK, never any other button). Then write {\"cancelled\": true}",
         );
         ev.cancelAnswer = cancelled;
         const left = (await ctx.deps.windows()).filter(
@@ -4976,8 +4979,10 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
   }
   const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
   // An evidence record without a build cannot be tied to the Tools build that answered (A277).
-  if (evidenceDir && !o.build) {
-    say("--really writes evidence and needs --build <the Tools build pre-flight step 2 read>");
+  // The build must also be the census build wb_gui drives on (DEC-119 item 5).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
     return EXIT.usage;
   }
   mkdirSync(runDir, { recursive: true });
@@ -4994,7 +4999,7 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       sandboxDir: resolve(o.sandbox),
       evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
       skipHand: args.flags.has("skip-hand"),
     });
     for (const l of resultTable(r.records)) say(l);

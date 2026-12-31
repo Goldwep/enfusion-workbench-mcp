@@ -207,7 +207,9 @@ describe("WorkbenchClient over the queue", () => {
     await expect(c.call("M", {}, { skipAutoLaunch: true })).rejects.toMatchObject({
       code: "CONNECTION_REFUSED",
     });
-    expect(tries).toEqual(["M"]);
+    // The first mutating call pings for the build stamp (a read: retried on refusal), then
+    // sends M once.
+    expect(tries).toEqual(["EMCP_WB_Ping", "EMCP_WB_Ping", "EMCP_WB_Ping", "M"]);
   });
 
   it("an early reset of a mutating call is LOST, of a read-only call a PROTOCOL_ERROR", async () => {
@@ -271,6 +273,238 @@ describe("handler build stamp", () => {
     );
     expect(checkBuildStamp({}, "abc").status).toBe("absent");
     expect(checkBuildStamp({ buildStamp: "abc" }, null).status).toBe("no-bundle");
+  });
+});
+
+describe("handler build-stamp mismatch refuses mutating calls (FINISH-PLAN R4)", () => {
+  /** A fake Workbench whose Ping answers `stamp.value`; every other call answers ok. */
+  function fakeWorkbench(stamp: { value: string | null }) {
+    return createServer({ allowHalfOpen: true }, (s: Socket) => {
+      const chunks: Buffer[] = [];
+      s.on("data", (d: Buffer) => chunks.push(d));
+      s.on("end", () => {
+        const isPing = Buffer.concat(chunks).includes("EMCP_WB_Ping");
+        s.end(okFrame(isPing && stamp.value ? { status: "ok", buildStamp: stamp.value } : { ok: 1 }));
+      });
+    });
+  }
+  /** Records the function name of every exchange the client sends. */
+  function recordSends(c: WorkbenchClient): string[] {
+    const sent: string[] = [];
+    const host = c as unknown as { exchange: (...a: unknown[]) => Promise<unknown> };
+    const orig = host.exchange;
+    host.exchange = function (...a: unknown[]) {
+      sent.push(String(a[0]));
+      return orig.apply(this, a);
+    };
+    return sent;
+  }
+  const bundle = bundleDigest();
+  const stale = "0000000000000000000000000000000000000000";
+
+  it("refuses a mutating (and an unclassified) call with STAMP_MISMATCH; nothing of it is sent", async () => {
+    expect(bundle).not.toBeNull();
+    const server = fakeWorkbench({ value: stale });
+    const port = listen(server);
+    try {
+      const c = new WorkbenchClient("127.0.0.1", port);
+      expect(await c.ping()).toBe(true);
+      expect(c.lastBuildCheck?.status).toBe("mismatch");
+      const sent = recordSends(c);
+      const err = await c
+        .call("EMCP_WB_Entity", { action: "delete" }, { skipAutoLaunch: true, access: "mutate" })
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(WorkbenchError);
+      expect((err as WorkbenchError).code).toBe("STAMP_MISMATCH");
+      const msg = (err as WorkbenchError).message;
+      expect(msg).toContain(`buildStamp ${stale}`);
+      expect(msg).toContain(String(bundle));
+      expect(msg).toContain("wb_launch");
+      expect(msg).toContain("Nothing was sent");
+      const unclassified = await c
+        .call("EMCP_WB_Clipboard", {}, { skipAutoLaunch: true })
+        .catch((e: unknown) => e);
+      expect((unclassified as WorkbenchError).code).toBe("STAMP_MISMATCH");
+      // Only the confirming read-only Pings went out, never the refused calls.
+      expect(sent).toEqual(["EMCP_WB_Ping", "EMCP_WB_Ping"]);
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("a read-only call still answers on a mismatch", async () => {
+    const server = fakeWorkbench({ value: stale });
+    const port = listen(server);
+    try {
+      const c = new WorkbenchClient("127.0.0.1", port);
+      await c.ping();
+      expect(c.lastBuildCheck?.status).toBe("mismatch");
+      const sent = recordSends(c);
+      await expect(
+        c.call("EMCP_WB_GetState", {}, { skipAutoLaunch: true, access: "read" }),
+      ).resolves.toEqual({ ok: 1 });
+      expect(sent).toEqual(["EMCP_WB_GetState"]);
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("never blocks the remedy: ReloadScripts goes through, and a relaunch with the current set unblocks writes", async () => {
+    const stamp = { value: stale as string | null };
+    const server = fakeWorkbench(stamp);
+    const port = listen(server);
+    try {
+      const c = new WorkbenchClient("127.0.0.1", port);
+      await c.ping();
+      expect(c.lastBuildCheck?.status).toBe("mismatch");
+      await expect(
+        c.call("ReloadScripts", {}, { skipAutoLaunch: true, access: "mutate" }),
+      ).resolves.toEqual({ ok: 1 });
+      // The handlers are reinstalled (wb_launch after a restart): Ping now answers
+      // this bundle's stamp, and the cached mismatch must not refuse the next write.
+      stamp.value = bundle;
+      await expect(
+        c.call("EMCP_WB_Entity", {}, { skipAutoLaunch: true, access: "mutate" }),
+      ).resolves.toEqual({ ok: 1 });
+      expect(c.lastBuildCheck?.status).toBe("match");
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("a confirming Ping that times out keeps the refusal; a Workbench that is gone lets the call take its own path", async () => {
+    const server = fakeWorkbench({ value: stale });
+    const port = listen(server);
+    try {
+      const c = new WorkbenchClient("127.0.0.1", port);
+      await c.ping();
+      expect(c.lastBuildCheck?.status).toBe("mismatch");
+      const host = c as unknown as {
+        pingStatus: () => Promise<{ kind: string; message?: string }>;
+      };
+      host.pingStatus = async () => ({ kind: "timeout", message: "busy" });
+      const err = await c
+        .call("EMCP_WB_Entity", {}, { skipAutoLaunch: true, access: "mutate" })
+        .catch((e: unknown) => e);
+      expect((err as WorkbenchError).code).toBe("STAMP_MISMATCH");
+      host.pingStatus = async () => ({ kind: "refused", message: "gone" });
+      await expect(
+        c.call("EMCP_WB_Entity", {}, { skipAutoLaunch: true, access: "mutate" }),
+      ).resolves.toEqual({ ok: 1 });
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("a fresh client pings once before its first mutating call and refuses a stale stamp", async () => {
+    const server = fakeWorkbench({ value: stale });
+    const port = listen(server);
+    try {
+      const c = new WorkbenchClient("127.0.0.1", port);
+      const sent = recordSends(c);
+      // Read-only calls never ping for the stamp.
+      await expect(
+        c.call("EMCP_WB_GetState", {}, { skipAutoLaunch: true, access: "read" }),
+      ).resolves.toEqual({ ok: 1 });
+      expect(c.lastBuildCheck).toBeNull();
+      // Concurrent first mutating calls share the one Ping; none of them is sent.
+      const errs = await Promise.all(
+        [1, 2, 3].map(() =>
+          c
+            .call("EMCP_WB_Entity", {}, { skipAutoLaunch: true, access: "mutate" })
+            .catch((e: unknown) => e),
+        ),
+      );
+      for (const e of errs) expect((e as WorkbenchError).code).toBe("STAMP_MISMATCH");
+      expect(sent).toEqual(["EMCP_WB_GetState", "EMCP_WB_Ping"]);
+      expect(c.lastBuildCheck?.status).toBe("mismatch");
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("a first stamp Ping that goes unanswered lets the call through (no evidence of stale handlers)", async () => {
+    const server = fakeWorkbench({ value: stale });
+    const port = listen(server);
+    try {
+      const c = new WorkbenchClient("127.0.0.1", port);
+      const host = c as unknown as { pingStatus: () => Promise<{ kind: string; message?: string }> };
+      let pings = 0;
+      host.pingStatus = async () => {
+        pings++;
+        return { kind: "timeout", message: "busy" };
+      };
+      await expect(
+        c.call("EMCP_WB_Entity", {}, { skipAutoLaunch: true, access: "mutate" }),
+      ).resolves.toEqual({ ok: 1 });
+      expect(pings).toBe(1);
+      expect(c.lastBuildCheck).toBeNull();
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("the auto-launch and handler-recovery retries re-check a stamp the relaunch Ping recorded", async () => {
+    for (const failure of ["refused", "no_handlers"] as const) {
+      const stamp = { value: null as string | null };
+      const server = fakeWorkbench(stamp);
+      const port = listen(server);
+      try {
+        const c = new WorkbenchClient("127.0.0.1", port, {} as never);
+        await c.ping();
+        expect(c.lastBuildCheck?.status).toBe("absent");
+        const host = c as unknown as Record<string, unknown> & {
+          exchange: (...a: unknown[]) => Promise<unknown>;
+        };
+        host.claimLease = () => {};
+        host.resolveAutoLaunchGproj = () => "C:/x/Mod.gproj";
+        // The relaunch (or recovery) Ping finds a Workbench up with an older handler set.
+        const stalePing = async () => {
+          stamp.value = stale;
+          await c.pingStatus();
+        };
+        host.ensureRunning = stalePing;
+        host.recoverMissingHandlers = stalePing;
+        const sent: string[] = [];
+        const orig = host.exchange;
+        let failed = false;
+        host.exchange = function (...a: unknown[]) {
+          sent.push(String(a[0]));
+          if (a[0] === "EMCP_WB_Entity" && !failed) {
+            failed = true;
+            return Promise.reject(
+              failure === "refused"
+                ? new WorkbenchError("refused", "CONNECTION_REFUSED")
+                : new WorkbenchError("Undefined API func EMCP_WB_Entity", "API_ERROR"),
+            );
+          }
+          return orig.apply(this, a);
+        };
+        const err = await c
+          .call("EMCP_WB_Entity", {}, { access: "mutate" })
+          .catch((e: unknown) => e);
+        expect((err as WorkbenchError).code, failure).toBe("STAMP_MISMATCH");
+        // The first attempt was not delivered; after it only the relaunch Ping went out.
+        expect(sent, failure).toEqual(["EMCP_WB_Entity", "EMCP_WB_Ping"]);
+      } finally {
+        await close(server);
+      }
+    }
+  });
+
+  it("an unknown stamp (absent from Ping) keeps today's behaviour: warn, do not refuse", async () => {
+    const server = fakeWorkbench({ value: null });
+    const port = listen(server);
+    try {
+      const c = new WorkbenchClient("127.0.0.1", port);
+      await c.ping();
+      expect(c.lastBuildCheck?.status).toBe("absent");
+      await expect(
+        c.call("EMCP_WB_Entity", {}, { skipAutoLaunch: true, access: "mutate" }),
+      ).resolves.toEqual({ ok: 1 });
+    } finally {
+      await close(server);
+    }
   });
 });
 
@@ -360,7 +594,8 @@ describe("review fixes", () => {
       s.on("error", () => {});
       s.on("data", () => {});
       s.on("end", () => {
-        if (n++ === 0) s.end(okFrame({ ok: 1 }));
+        // The first two exchanges answer: the first-call stamp Ping and A.
+        if (n++ < 2) s.end(okFrame({ ok: 1 }));
         else s.resetAndDestroy();
       });
     });
@@ -368,6 +603,8 @@ describe("review fixes", () => {
     try {
       const c = new WorkbenchClient("127.0.0.1", port);
       await c.call("A", {}, { skipAutoLaunch: true });
+      expect(n).toBe(2);
+      expect(c.lastBuildCheck?.status).toBe("absent");
       expect(c.state.connected).toBe(true);
       const e = await c.call("B", {}, { skipAutoLaunch: true }).catch((x) => x);
       expect((e as WorkbenchError).code).toBe("LOST");

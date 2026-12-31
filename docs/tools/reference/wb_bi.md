@@ -28,7 +28,7 @@ Ledger rows whose `mcp` links name `mcp:action/wb_bi.<action>`. A row that links
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `call` | 20 | T2 14, T3 6 | `mcp:action/wb_bi.call`, `net:handler/AnimExportProfileChannels`, `net:handler/AnimExportProfiles` |
+| `call` | 20 | T3 20 | `mcp:action/wb_bi.call`, `net:handler/AnimExportProfileChannels`, `net:handler/AnimExportProfiles` |
 | `callMutating` | 1 | T3 1 | `mcp:action/wb_bi.callMutating` |
-| `describe` | 34 | T2 33, T3 1 | `mcp:action/wb_bi.describe`, `net:handler/AnimExportProfileChannels`, `net:handler/AnimExportProfiles` |
-| `list` | 34 | T2 33, T3 1 | `mcp:action/wb_bi.list`, `net:handler/AnimExportProfileChannels`, `net:handler/AnimExportProfiles` |
+| `describe` | 34 | T2 19, T3 15 | `mcp:action/wb_bi.describe`, `net:handler/AnimExportProfileChannels`, `net:handler/AnimExportProfiles` |
+| `list` | 34 | T2 19, T3 15 | `mcp:action/wb_bi.list`, `net:handler/AnimExportProfileChannels`, `net:handler/AnimExportProfiles` |

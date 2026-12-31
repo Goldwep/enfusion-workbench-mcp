@@ -5,9 +5,11 @@ import type { ClassInfo, GroupInfo, HierarchyNode, WikiPage } from "../index/typ
 import type { SourceIndex } from "../census/source-index.js";
 import { stripPakEntries, type ApiIndexFile } from "./backfill.js";
 import {
+  API_ENUMS_FILE,
   API_FILE_MAX_LF_BYTES,
   API_INDEX_FILES,
   applySourceBackfill,
+  classIndexText,
   type SourceBackfillMeta,
 } from "./backfill-io.js";
 
@@ -69,11 +71,14 @@ export function writeClassesPreserving(
     logger.warn(
       `${label}: scrape returned 0 classes (zip missing/moved). Preserving existing ` +
         `${existing.length} entries — NOT overwriting. If the source was intentionally ` +
-        `removed, delete the file by hand.`,
+        "removed, delete the file by hand.",
     );
     return;
   }
-  writeJson(filePath, classes);
+  const dir = dirname(filePath);
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  writeFileSync(filePath, classIndexText(classes), "utf-8");
+  logger.info(`Wrote ${filePath}`);
 }
 
 /** List fields on merge-able entries (HierarchyNode.children, GroupInfo.classes)
@@ -172,6 +177,9 @@ export function backfillScraped(
     classes: lists[i].length > 0 ? lists[i] : readExisting<ClassInfo>(resolve(apiDir, f.file)),
   }));
   const s = applySourceBackfill(files, index);
+  const enumsPath = resolve(apiDir, API_ENUMS_FILE);
+  writeFileSync(enumsPath, JSON.stringify(s.enums, null, 2) + "\n", "utf-8");
+  logger.info(`Wrote ${enumsPath}: ${s.enums.length} top-level enum(s) from the source index`);
   const shortClasses = s.shortfallBefore.length;
   const shortMethods = s.shortfallBefore.reduce((n, c) => n + c.missing.length, 0);
   logger.info(
@@ -207,7 +215,7 @@ export function backfillScraped(
   const carried: string[] = [];
   files.forEach((f, i) => {
     if (lists[i].length === 0) return;
-    const lf = Buffer.byteLength(JSON.stringify(lists[i], null, 2), "utf-8");
+    const lf = Buffer.byteLength(classIndexText(lists[i]), "utf-8");
     if (lf <= maxLfBytes) {
       carried.push(f.file);
       return;
@@ -270,7 +278,7 @@ export function writeOutput(dataDir: string, output: ScrapeOutput, opts: WriteOp
   writeJson(pagesPath, mergedPages);
 
   // Provenance marker — lets `project_index_status` / a human detect staleness
-  // after a Tools update without diffing the 47 MB class file.
+  // after a Tools update without diffing the 32 MB class file.
   if (output.meta) {
     writeJson(resolve(apiDir, "scrape-meta.json"), output.meta);
   }

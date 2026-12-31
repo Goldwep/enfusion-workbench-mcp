@@ -36,6 +36,8 @@ Module none: diag 1. Seen in builds 1.8.0.13 to 1.8.0.13.
 | --- | --- | --- |
 | diag:diag-option/NET API call logging | T0/T2 | candidate: file-format |
 
-## Dispositions (0)
+## Dispositions (1)
 
-No row of this module carries a disposition.
+| id | kind | why | evidence |
+| --- | --- | --- | --- |
+| diag:diag-option/NET API call logging | not-automatable | recon label for a Workbench option, not a Diag Menu entry; the NET API log is read by logs_tail (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the not-automatable class, DEC-123 R3 | EV-DEC123-004 |

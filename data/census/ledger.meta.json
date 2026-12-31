@@ -2,105 +2,33 @@
   "absent_candidates": [],
   "build": {
     "branch": "stable",
-    "tag": "1.9.0.37",
+    "tag": "1.9.0.42",
     "ui_language": "en"
   },
-  "carry_over": [
-    {
-      "enumerators": [
-        "L01",
-        "L02",
-        "L03",
-        "L04",
-        "L05",
-        "L06",
-        "L07",
-        "L09",
-        "L10",
-        "L11",
-        "L14",
-        "L16"
-      ],
-      "evidence": "EV-s019-carry-001",
-      "from": "1.8.0.13",
-      "rows": {
-        "L01": {
-          "carried": 721,
-          "own_build": 676
-        },
-        "L02": {
-          "carried": 343,
-          "own_build": 352
-        },
-        "L03": {
-          "carried": 215,
-          "own_build": 207
-        },
-        "L04": {
-          "carried": 30,
-          "own_build": 0
-        },
-        "L05": {
-          "carried": 99,
-          "own_build": 0
-        },
-        "L06": {
-          "carried": 10,
-          "own_build": 6
-        },
-        "L07": {
-          "carried": 17,
-          "own_build": 3
-        },
-        "L09": {
-          "carried": 2,
-          "own_build": 0
-        },
-        "L10": {
-          "carried": 8,
-          "own_build": 2
-        },
-        "L11": {
-          "carried": 3,
-          "own_build": 0
-        },
-        "L14": {
-          "carried": 7,
-          "own_build": 0
-        },
-        "L16": {
-          "carried": 1,
-          "own_build": 0
-        }
-      },
-      "status": "accepted",
-      "to": "1.9.0.37"
-    }
-  ],
   "counts": {
     "aggregate": 346,
     "by_dim": {
-      "api": 12629,
-      "cli": 253,
+      "api": 12643,
+      "cli": 295,
       "diag": 1616,
-      "file": 131,
+      "file": 132,
       "link": 33,
-      "mcp": 955,
+      "mcp": 957,
       "net": 285,
       "plugin": 1283,
-      "schema": 15947,
-      "setting": 596,
-      "ui": 4788
+      "schema": 53168,
+      "setting": 604,
+      "ui": 5107
     },
     "by_kind": {
-      "attribute": 9353,
+      "attribute": 9367,
       "blender-operator": 57,
       "canvas-gesture": 89,
       "class": 744,
-      "cli-switch": 253,
+      "cli-switch": 295,
       "context-item": 174,
       "context-menu": 52,
-      "control": 845,
+      "control": 966,
       "debug-panel": 1,
       "diag-menu": 154,
       "diag-option": 1462,
@@ -109,11 +37,11 @@
       "enum": 50,
       "enum-value": 176,
       "event": 52,
-      "file-type": 131,
-      "handler-action": 260,
-      "hazard-dialog": 4,
+      "file-type": 132,
+      "handler-action": 261,
+      "hazard-dialog": 5,
       "link-format": 33,
-      "mcp-action": 529,
+      "mcp-action": 530,
       "mcp-tool": 166,
       "menu": 224,
       "menu-item": 1002,
@@ -122,72 +50,71 @@
       "net-field": 186,
       "net-function": 21,
       "net-handler": 78,
-      "option": 205,
-      "panel": 259,
+      "option": 307,
+      "panel": 270,
       "plugin": 525,
       "plugin-button": 180,
       "plugin-cli-arg": 28,
       "plugin-setting": 529,
-      "property": 78,
+      "property": 154,
       "property-editor": 32,
-      "property-group": 114,
-      "region": 277,
-      "schema-class": 4201,
-      "schema-key": 11673,
-      "setting-key": 580,
-      "shortcut": 474,
+      "property-group": 150,
+      "region": 278,
+      "schema-class": 4204,
+      "schema-key": 48891,
+      "setting-key": 587,
+      "shortcut": 463,
       "static-method": 333,
-      "status-item": 13,
-      "tab": 156,
+      "status-item": 23,
+      "tab": 163,
       "tool": 114,
-      "toolbar": 52,
-      "toolbar-button": 325,
-      "window": 29
+      "toolbar": 49,
+      "toolbar-button": 293,
+      "window": 30
     },
     "by_module": {
-      "AnimEditor": 1116,
-      "AudioEditor": 988,
-      "BehaviorEditor": 1985,
+      "AnimEditor": 1249,
+      "AudioEditor": 1361,
+      "BehaviorEditor": 3040,
       "BlenderTools": 57,
-      "DialogueEditor": 19,
+      "DialogueEditor": 37,
       "Launcher": 28,
-      "LocalizationEditor": 436,
+      "LocalizationEditor": 435,
       "NavmeshGeneratorMain": 75,
-      "ParticleEditor": 248,
-      "ProcAnimEditor": 286,
-      "ResourceManager": 3541,
-      "ResourceManager.Config": 4532,
-      "ResourceManager.Font": 31,
-      "ResourceManager.Imageset": 91,
-      "ResourceManager.Layout": 2350,
-      "ResourceManager.Material": 67,
-      "ResourceManager.Model": 103,
+      "ParticleEditor": 266,
+      "ProcAnimEditor": 347,
+      "ResourceManager": 6791,
+      "ResourceManager.Config": 7365,
+      "ResourceManager.Font": 96,
+      "ResourceManager.Imageset": 94,
+      "ResourceManager.Layout": 5209,
+      "ResourceManager.Material": 79,
+      "ResourceManager.Model": 86,
       "ResourceManager.Styles": 83,
-      "ResourceManager.Texture": 78,
-      "ScriptEditor": 1157,
-      "Shared": 5347,
-      "WorldEditor": 5221,
-      "none": 10677
+      "ResourceManager.Texture": 94,
+      "ScriptEditor": 1156,
+      "Shared": 7394,
+      "WorldEditor": 30045,
+      "none": 10736
     },
     "by_shard": {
-      "attribute": 9353,
-      "core": 11600,
+      "attribute": 9367,
+      "core": 11972,
       "diag": 1616,
-      "schema": 15947
+      "schema": 53168
     },
     "by_tier": {
-      "T0": 3758,
-      "T1": 2698,
-      "T2": 30986,
-      "T3": 519,
+      "T0": 2454,
+      "T1": 1266,
+      "T2": 71039,
+      "T3": 812,
       "T4": 15,
-      "T5": 540
+      "T5": 537
     },
-    "provisional": 2377,
-    "rows": 38516
+    "provisional": 2376,
+    "rows": 76123
   },
   "enumerators": {
-    "carried": ["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L09", "L10", "L11", "L14", "L16"],
     "done": [
       "E02",
       "E03",
@@ -199,6 +126,7 @@
       "E09",
       "E10",
       "E11",
+      "E12",
       "E13",
       "E14",
       "E15",
@@ -206,22 +134,36 @@
       "E17",
       "E18",
       "E19",
+      "E20",
       "L01",
       "L02",
       "L03",
+      "L04",
       "L06",
       "L07",
+      "L08",
+      "L09",
       "L10",
-      "L15"
+      "L11",
+      "L12",
+      "L13",
+      "L14",
+      "L15",
+      "L17"
     ],
-    "pending": ["E01", "E12", "L08", "L12", "L13", "L17"]
+    "one_time": ["E01"],
+    "pending": ["L05", "L16"]
   },
   "inputs": {
-    "aliases_sha256": "f4d7da574122bab66fc4ec42b5119136d73a4e3ce46dff42d89fe52d28bb1647",
+    "aliases_sha256": "bababf8da941e486a9c7fd9749a3e0bb3a1a87410689f5a03198c61126790178",
     "live_results": [
       {
         "file": "live-results/1.9.0.37.jsonl",
         "sha256": "0e80979ff91229f8af4452f582fa0e7ccf43126f2cba07cf0322c6066ed9132e"
+      },
+      {
+        "file": "live-results/1.9.0.42.jsonl",
+        "sha256": "d0345601bf443d22cfbb152b0ceba3665129973f1cb44c27cc39415dcbcdaf7b"
       }
     ],
     "observations": [
@@ -247,6 +189,13 @@
         "sha256": "090037e77281b376e958f0715fed89af47227a22bf6604126a8b78407b8fc492"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E02",
+        "file": "observations/E02/1.9.0.42.jsonl",
+        "rows": 2697,
+        "sha256": "d335b57e884ae87f8a5c71786fe42dfd08ef03b8e360fe2426cf13a50d99088f"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "E03",
         "file": "observations/E03/1.8.0.13.jsonl",
@@ -259,6 +208,13 @@
         "file": "observations/E03/1.9.0.37.jsonl",
         "rows": 872,
         "sha256": "3a0f96e9d3150dcae20cf657bf0fb535d52b8461fe0f00c0349259e75e734cdc"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E03",
+        "file": "observations/E03/1.9.0.42.jsonl",
+        "rows": 872,
+        "sha256": "e7a7704360a72f2ccdb6a616dd0931ec2859673882b73562a9a9ccac1020d648"
       },
       {
         "build": "1.8.0.13",
@@ -275,6 +231,13 @@
         "sha256": "b622b901965217b204650b4c454a2a9f4e5a25b199cc1b7f6eee6044938ab658"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E04",
+        "file": "observations/E04/1.9.0.42.jsonl",
+        "rows": 227,
+        "sha256": "93bb4e31d2a9a6638d9e18dcdb4316839d46e1e9a6f537488627617cba4ad8cf"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "E05",
         "file": "observations/E05/1.8.0.13.jsonl",
@@ -287,6 +250,13 @@
         "file": "observations/E05/1.9.0.37.jsonl",
         "rows": 244,
         "sha256": "952356ede29389f1211a6c9d2887f9d5d5d97a3f752f7bcc237380dfd6e64155"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E05",
+        "file": "observations/E05/1.9.0.42.jsonl",
+        "rows": 568,
+        "sha256": "b3e3c29108226fa1963032a143601b6b312273b058c87ed7be432988e8397908"
       },
       {
         "build": "1.8.0.13",
@@ -303,6 +273,13 @@
         "sha256": "850581c3552b6d86058cc3444ffabf6dc94bc0942f1ea40909f65869dd7637c5"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E06",
+        "file": "observations/E06/1.9.0.42.jsonl",
+        "rows": 1304,
+        "sha256": "a44d3dcf3ac1395e4546b63a746673b2892a409f963682c059abcbbb22f63523"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "E07",
         "file": "observations/E07/1.8.0.13.jsonl",
@@ -315,6 +292,13 @@
         "file": "observations/E07/1.9.0.37.jsonl",
         "rows": 1135,
         "sha256": "5876661eb02a17561b98c09c9700c7557c67959f8640b8a2137b11acff8afa43"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E07",
+        "file": "observations/E07/1.9.0.42.jsonl",
+        "rows": 1135,
+        "sha256": "5b93447925fb14d923b1104af074adcbe67389b2677dd46b87be434db029d969"
       },
       {
         "build": "1.8.0.13",
@@ -331,6 +315,13 @@
         "sha256": "564a09d078c93b1555f6be8eca23cc9e19d3e534ef0e27dcc7848e53d29644ba"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E08",
+        "file": "observations/E08/1.9.0.42.jsonl",
+        "rows": 148,
+        "sha256": "f4686eb4fef3a20516d0112c137e4a7ce02a516fb75d04ea37df5c9e6b601d5a"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "E09",
         "file": "observations/E09/1.8.0.13.jsonl",
@@ -343,6 +334,13 @@
         "file": "observations/E09/1.9.0.37.jsonl",
         "rows": 71,
         "sha256": "5636282832eb3ec54db02a1e25553b243ac19e95c8bdb7f56138573b849a2216"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E09",
+        "file": "observations/E09/1.9.0.42.jsonl",
+        "rows": 72,
+        "sha256": "94dd7372fa39b248498f928294e1d6106ca26e3a6a3a4b9938f4be98f798e896"
       },
       {
         "build": "1.8.0.13",
@@ -359,6 +357,13 @@
         "sha256": "354ce414233b020a02b5600dd05f4c59e3c50baef07a6e435640f65b33a4f079"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E10",
+        "file": "observations/E10/1.9.0.42.jsonl",
+        "rows": 15835,
+        "sha256": "dbafe6183a106c6043ef02ba2778dcc443753f5e04761ba963b400883c275c58"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "E11",
         "file": "observations/E11/1.8.0.13.jsonl",
@@ -370,7 +375,14 @@
         "enumerator": "E11",
         "file": "observations/E11/1.9.0.37.jsonl",
         "rows": 916,
-        "sha256": "88b51170e28c259ea14d52d71eef96d0371b4b94d66bfd6e6aeb54f49114966a"
+        "sha256": "94dc739f3c17713e2a3b21014bb7b44bafbd7e270edee2fd191345a80f1cedeb"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E11",
+        "file": "observations/E11/1.9.0.42.jsonl",
+        "rows": 917,
+        "sha256": "bee9f2f47da463c712253919b684b6622b5be89fc99fce3e714e8a03595605d9"
       },
       {
         "build": "1.8.0.13",
@@ -378,6 +390,13 @@
         "file": "observations/E12/1.8.0.13.jsonl",
         "rows": 2414,
         "sha256": "524614ed9cde4d052085eec8ea53e51ec70005b2b9ade75286356c06d6f580e8"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E12",
+        "file": "observations/E12/1.9.0.42.jsonl",
+        "rows": 2489,
+        "sha256": "73c4a0a65bf2bdda6027cb2e345019f459851ae9e21bb0e4987708920d2d99ba"
       },
       {
         "build": "1.8.0.13",
@@ -394,6 +413,13 @@
         "sha256": "9834ac989686937c0a8c6ff8447b5c4d0f60c49923ed8bc31208437f180b3572"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E13",
+        "file": "observations/E13/1.9.0.42.jsonl",
+        "rows": 7,
+        "sha256": "77fe9eba30e207e21ea6367289a0a5647682dd4dfd71226d77715f260f2c6a90"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "E14",
         "file": "observations/E14/1.8.0.13.jsonl",
@@ -406,6 +432,13 @@
         "file": "observations/E14/1.9.0.37.jsonl",
         "rows": 1611,
         "sha256": "f466a775c13629b57121aa1bb7b35969c3b92e676371a75ee63ae5bc16ae24a9"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E14",
+        "file": "observations/E14/1.9.0.42.jsonl",
+        "rows": 1611,
+        "sha256": "25e3454419cda0c8265bd2fb9ed22e9ecb98a914fafe9bd215d6f9b4637d8e89"
       },
       {
         "build": "1.8.0.13",
@@ -422,6 +455,13 @@
         "sha256": "68907f4b66195402843505cb0b4b927a2c4ce379f963b2042392389c2023d890"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E15",
+        "file": "observations/E15/1.9.0.42.jsonl",
+        "rows": 9866,
+        "sha256": "028e6afa732e7a9f56dc36920686921634a074f36910db87902e389644c1085a"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "E16",
         "file": "observations/E16/1.8.0.13.jsonl",
@@ -434,6 +474,13 @@
         "file": "observations/E16/1.9.0.37.jsonl",
         "rows": 38,
         "sha256": "db431deab344456241b11d85a70341af0121ac8287f10d431c5f93080b0ad15f"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E16",
+        "file": "observations/E16/1.9.0.42.jsonl",
+        "rows": 38,
+        "sha256": "9e3a397730788aeca6881779c2db146fd413bc28f158b7dd4cd108eb2ddb73fd"
       },
       {
         "build": "1.8.0.13",
@@ -450,6 +497,13 @@
         "sha256": "8428354df72fe45af848e7ea2bcbcc6be5183143c24842110eb9139c4d6324e3"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E17",
+        "file": "observations/E17/1.9.0.42.jsonl",
+        "rows": 34,
+        "sha256": "c27e6fc2c214270c36d9e31f2a84f4c9ec958c6ace29469abc5e00152aacae2e"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "E18",
         "file": "observations/E18/1.8.0.13.jsonl",
@@ -462,6 +516,13 @@
         "file": "observations/E18/1.9.0.37.jsonl",
         "rows": 40,
         "sha256": "575099ff4b357602b5db0359084c190c48ec3dc27e75f72fcb0a255e3c3963c5"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E18",
+        "file": "observations/E18/1.9.0.42.jsonl",
+        "rows": 40,
+        "sha256": "8626005ca56723c84592f4bb1f9be4e66a89e278ce58e7fc0cab36e0704d7bfe"
       },
       {
         "build": "1.8.0.13",
@@ -478,6 +539,20 @@
         "sha256": "1a5931c2c8153247451f0584937c2c388b28e8b27a6b9c006093b540e7e6d939"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "E19",
+        "file": "observations/E19/1.9.0.42.jsonl",
+        "rows": 48,
+        "sha256": "38a3d6a5a6852b1a946f32278593f14f4532487f156fd8c326925809c9b48551"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "E20",
+        "file": "observations/E20/1.9.0.42.jsonl",
+        "rows": 43,
+        "sha256": "2b0fbc36908b8f90a05dddaae20ad7b11f5315a5ee5eddda584db96e196e65d1"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "L01",
         "file": "observations/L01/1.8.0.13.jsonl",
@@ -490,6 +565,13 @@
         "file": "observations/L01/1.9.0.37.jsonl",
         "rows": 692,
         "sha256": "88f28edb30157f880ee7875663a9d870443edd5a761a30ea60e825e233976ec8"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "L01",
+        "file": "observations/L01/1.9.0.42.jsonl",
+        "rows": 1434,
+        "sha256": "258be6970b6724b9a4cebceefa0fbd5823f14fea905f1915c35afb1005318f89"
       },
       {
         "build": "1.8.0.13",
@@ -506,6 +588,13 @@
         "sha256": "08f938a7e717622f84faa58c2cf7ed726521baa69ea528331c7254e917b7b848"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "L02",
+        "file": "observations/L02/1.9.0.42.jsonl",
+        "rows": 683,
+        "sha256": "55de5e5a71cd2621513964a9accc9add4412e1725fdbce0f17ec6fca252bc12d"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "L03",
         "file": "observations/L03/1.8.0.13.jsonl",
@@ -520,11 +609,25 @@
         "sha256": "8a52a59bf9965c9ba14465f708daabb28f4b93cd29b4808510332e1d20a3560b"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "L03",
+        "file": "observations/L03/1.9.0.42.jsonl",
+        "rows": 446,
+        "sha256": "9fe074562214fc103e07be66c4a0a9764385db65d1d4f9f959e098492fa92329"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "L04",
         "file": "observations/L04/1.8.0.13.jsonl",
         "rows": 30,
         "sha256": "d67f821b5277d17906f17af5e735c90de13e901e4ba925ddb0b3e111ba9c1158"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "L04",
+        "file": "observations/L04/1.9.0.42.jsonl",
+        "rows": 321,
+        "sha256": "3e4f9dcdcc08798a6fcdd79235cade8f0d4f57e3a28323d8345ca11340d0d22d"
       },
       {
         "build": "1.8.0.13",
@@ -548,6 +651,13 @@
         "sha256": "67cc0ef1385a7d679e2db469d9ceaa243e5b4af781b698d9315f59bd8cd7429b"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "L06",
+        "file": "observations/L06/1.9.0.42.jsonl",
+        "rows": 121,
+        "sha256": "b6e148f6b492be6d26498c89ccac4f57e8dc13e4365eb6a633dd59ddd79002a1"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "L07",
         "file": "observations/L07/1.8.0.13.jsonl",
@@ -562,11 +672,32 @@
         "sha256": "3bcf1a62852b90e69859c507cd852219d069b4ffd8d66ea010446535de521adc"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "L07",
+        "file": "observations/L07/1.9.0.42.jsonl",
+        "rows": 19,
+        "sha256": "95c0528ce77870e623c508fe2e1d5ee328f7488b0972da7a8abd44f433bff4b3"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "L08",
+        "file": "observations/L08/1.9.0.42.jsonl",
+        "rows": 52918,
+        "sha256": "3686a0b18b10ecfc6e0282f3bf83bf0a351624f337211adff0de1440f07992c9"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "L09",
         "file": "observations/L09/1.8.0.13.jsonl",
         "rows": 2,
         "sha256": "9bb8628b6afa654224b238114338d0060d28810d7a8e54099e3509358b87a260"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "L09",
+        "file": "observations/L09/1.9.0.42.jsonl",
+        "rows": 2,
+        "sha256": "17cd0cdc09bcccc4cb3d8fbc696e81e605447239f52275685d4bc8c6a744a53f"
       },
       {
         "build": "1.8.0.13",
@@ -583,11 +714,39 @@
         "sha256": "f9a5523c3648af4caace8d2a04de91f5c56c6a6a22ee93da180748c80af1935b"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "L10",
+        "file": "observations/L10/1.9.0.42.jsonl",
+        "rows": 8,
+        "sha256": "96ad9656e3db3d4d2d60f5d41d435b8511bf6860b01d8317963211c1023e40f1"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "L11",
         "file": "observations/L11/1.8.0.13.jsonl",
         "rows": 3,
         "sha256": "03a554a6194c8669c1d96f8d6ab2bc14bf7517e83f6203055c43a7fc753c4f17"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "L11",
+        "file": "observations/L11/1.9.0.42.jsonl",
+        "rows": 4,
+        "sha256": "920760fcc0622cfb3824d8aa379f9670492db05df3ed6560127966afebddfba1"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "L12",
+        "file": "observations/L12/1.9.0.42.jsonl",
+        "rows": 21,
+        "sha256": "93c68fb0cd47d3d13ec689aa0cfcc05f2bac81d20f59b37b4af4b63fbf4cac3e"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "L13",
+        "file": "observations/L13/1.9.0.42.jsonl",
+        "rows": 1,
+        "sha256": "110d350c28f7e8014d696ca6c4c9174881dcbfbb0f3f9e3c263934188571fce7"
       },
       {
         "build": "1.8.0.13",
@@ -597,6 +756,13 @@
         "sha256": "17dbdd78a369e805e5c08a0bcb65ac4b00cfe21eb1f6582c315e68774efd2185"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "L14",
+        "file": "observations/L14/1.9.0.42.jsonl",
+        "rows": 7,
+        "sha256": "40e9a19cebe54a2499ec9b39c41816e8d0e4085e612ef54c086f6bab8849e932"
+      },
+      {
         "build": "1.9.0.37",
         "enumerator": "L15",
         "file": "observations/L15/1.9.0.37.jsonl",
@@ -604,22 +770,375 @@
         "sha256": "8b25ea49d47a9d9d30462205bf107c4e50745d94d6971df0d9f0fcc087e3c684"
       },
       {
+        "build": "1.9.0.42",
+        "enumerator": "L15",
+        "file": "observations/L15/1.9.0.42.jsonl",
+        "rows": 402,
+        "sha256": "e1de92620d29a37fe0f9e124c1c348a28f9dcb5d36a162cb4a44a9601e86b1bd"
+      },
+      {
         "build": "1.8.0.13",
         "enumerator": "L16",
         "file": "observations/L16/1.8.0.13.jsonl",
         "rows": 1,
         "sha256": "8a625dd5d92d8364a8d877e2e7b98c5a6ee7055b3550d5cc1fcd41f7372f6f92"
+      },
+      {
+        "build": "1.9.0.42",
+        "enumerator": "L17",
+        "file": "observations/L17/1.9.0.42.jsonl",
+        "rows": 6,
+        "sha256": "986da04e9076f90e68544a1db52febef42a19b745738271ea593707b1a6f46ca"
       }
     ],
-    "policy_sha256": "2ea6472ce1aa589ae27a592184cbadf16c24d6cc10533255e8a05ac88b9545fe",
-    "probes_sha256": "474c367f83aead22b274aea160682d87f830b61ce41b192ce462eaffe252af7b",
-    "state_matrix_sha256": "54228437c66223e4d6c2958d477d41ed2c1367b7b2f4a21ee183fa26dbfe720e",
-    "state_sha256": "2d5ffe59db357155f0b6840b65432f78ab0f3addb90a1c7affbf3b80fb4df073",
-    "universes_sha256": "69b3c9ca15653e8fc3273a81735b135f42c7112146ebfb8aff461d9987c2c272"
+    "policy_sha256": "f30026e33733cecd9416c574ab8d1b340e1f5db15a5432145babf9359d65d556",
+    "probes_sha256": "16840b58c0fbd2f20fe46cc51d074fed152c4b2f0f7df04ef36af14617478329",
+    "state_matrix_sha256": "8206489460f173d6298ddef610592274fb9a122f193a0fdddb545d652568a668",
+    "state_sha256": "ea0296f29efa1c9412ff06c58fb838271d009271c836f52cf2472a22463255c5",
+    "universes_sha256": "533cf31f29b17a0e66c9ddf7abf84e458bb54fa13035e0afc3d7a9a93c416769"
+  },
+  "pointers": {
+    "files": [
+      {
+        "file": "pointers/exe-cli/1.9.0.42.jsonl",
+        "records": 111,
+        "sha256": "b17e5c834a003665a314259b5941d51520f6e65006a15e18cd7f2c9c0ae06183",
+        "source": "exe-cli"
+      },
+      {
+        "file": "pointers/exe-ui/1.9.0.42.jsonl",
+        "records": 34,
+        "sha256": "f701dc5596bdc8a890994308b05dfdca563d6ec940180688a38dffab6f8b3bc5",
+        "source": "exe-ui"
+      },
+      {
+        "file": "pointers/repo/1.9.0.42.jsonl",
+        "records": 330,
+        "sha256": "7c48a014a06d5f57241dc2c8252d09f42b08350efd056a5acb5c1dad40cc6a80",
+        "source": "repo"
+      },
+      {
+        "file": "pointers/script/1.9.0.42.jsonl",
+        "records": 2796,
+        "sha256": "8542c7a248eceafc8561d75d5d6e20a3ef96a6baf2d1f1456dbb5e3e282b5dd1",
+        "source": "script"
+      }
+    ],
+    "issues": 0,
+    "leads": 5,
+    "lifted_by_own_pointer": {
+      "T1": [],
+      "T2": [
+        "cli:-a2sipaddress",
+        "cli:-a2sport",
+        "cli:-activeailimit",
+        "cli:-addondownloaddir",
+        "cli:-addonsdownloadpool",
+        "cli:-addontempdir",
+        "cli:-agones",
+        "cli:-agonesalwaysallocated",
+        "cli:-aipartialsim",
+        "cli:-backenddisablestorage",
+        "cli:-backendfreshsession",
+        "cli:-backendlocalstorage",
+        "cli:-bindip",
+        "cli:-bindport",
+        "cli:-createdb",
+        "cli:-diagmenu",
+        "cli:-disableai",
+        "cli:-disablecrashreport",
+        "cli:-disablenavmeshstreaming",
+        "cli:-enablewarp",
+        "cli:-freezecheck",
+        "cli:-freezecheckmode",
+        "cli:-jobsyslongworkercount",
+        "cli:-jobsysshortworkercount",
+        "cli:-keepnumoflogs",
+        "cli:-loadsessionsave",
+        "cli:-log-rdb-checksum",
+        "cli:-log-scr-checksum",
+        "cli:-logappend",
+        "cli:-logfs",
+        "cli:-loglevel",
+        "cli:-logsdir",
+        "cli:-logstats",
+        "cli:-logtime",
+        "cli:-lsp",
+        "cli:-maxfps",
+        "cli:-nds",
+        "cli:-nobackend",
+        "cli:-nwkresolution",
+        "cli:-rebuild-database-only",
+        "cli:-rpl-reconnect",
+        "cli:-rpl-validation-addons-disable",
+        "cli:-rpl-validation-devbin-disable",
+        "cli:-rpl-validation-rdb-disable",
+        "cli:-rpl-validation-scr-disable",
+        "cli:-rpl-validation-version-disable",
+        "cli:-rplencodeaslongjobs",
+        "cli:-scriptextprofiler",
+        "cli:-singlethreadedupdate",
+        "cli:-staggeringbudget",
+        "cli:-steelshieldenable",
+        "cli:-streamingbudget",
+        "cli:-streamsdelta",
+        "cli:-world"
+      ],
+      "T4": []
+    },
+    "lifted_to_t5_by_rule": {
+      "mechanism": [],
+      "pointer": []
+    },
+    "mechanisms": [
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Anim.c@EMCP_WB_Anim.GetResponse",
+        "id": "M-net-api-anim-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_AnimDebug.c@EMCP_WB_AnimDebug.GetResponse",
+        "id": "M-net-api-anim-debug-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Audio.c@EMCP_WB_Audio.GetResponse",
+        "id": "M-net-api-audio-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Clipboard.c@EMCP_WB_Clipboard.GetResponse",
+        "id": "M-net-api-clipboard-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Components.c@EMCP_WB_Components.GetResponse",
+        "id": "M-net-api-components-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Container.c@EMCP_WB_Container.GetResponse",
+        "id": "M-net-api-container-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Diag.c@EMCP_WB_Diag.GetResponse",
+        "id": "M-net-api-diag-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Generator.c@EMCP_WB_Generator.GetResponse",
+        "id": "M-net-api-generator-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Localization.c@EMCP_WB_Localization.GetResponse",
+        "id": "M-net-api-localization-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Meta.c@EMCP_WB_Meta.GetResponse",
+        "id": "M-net-api-meta-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Module.c@EMCP_WB_Module.GetResponse",
+        "id": "M-net-api-module-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 1,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Navmesh.c@EMCP_WB_Navmesh.GetResponse",
+        "id": "M-net-api-navmesh-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Particle.c@EMCP_WB_Particle.GetResponse",
+        "id": "M-net-api-particle-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Prefabs.c@EMCP_WB_Prefabs.GetResponse",
+        "id": "M-net-api-prefabs-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Resources.c@EMCP_WB_Resources.GetResponse",
+        "id": "M-net-api-resources-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_ScriptEditor.c@EMCP_WB_ScriptEditor.GetResponse",
+        "id": "M-net-api-script-editor-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Shape.c@EMCP_WB_Shape.GetResponse",
+        "id": "M-net-api-shape-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Terrain.c@EMCP_WB_Terrain.GetResponse",
+        "id": "M-net-api-terrain-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_TerrainEdit.c@EMCP_WB_TerrainEdit.GetResponse",
+        "id": "M-net-api-terrain-edit-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_WorldTools.c@EMCP_WB_WorldTools.GetResponse",
+        "id": "M-net-api-world-tools-1",
+        "ok": false,
+        "owed": [
+          "a live proof for value type handler-action on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      },
+      {
+        "dispatcher": "a81dd4ca52ebbca584d56fe4968c4a12f2f80f2ac7a0c0a176b68ea23294c9b6+0x141eaab60",
+        "id": "M-cli-engine-switch-1",
+        "ok": false,
+        "owed": [
+          "a native-body pointer among its anchors (2.8)",
+          "a live proof for value type presence on build 1.9.0.42",
+          "a live proof for value type value on build 1.9.0.42",
+          "a sweep or sample on build 1.9.0.42"
+        ],
+        "served": 0,
+        "state": "declared, check owed"
+      }
+    ],
+    "mechanisms_sha256": "f3db945a903ecce26edb14d83aae371b33a502566e517f84cee8f274dfa18ec5",
+    "on_closed_rows": 3,
+    "other_builds": [],
+    "pooled": {
+      "failures": 0,
+      "n": 0
+    },
+    "records": 3271,
+    "valid": 3271
   },
   "problems": [],
   "rejected": [],
   "retired": [
+    "ui:AnimEditor/control/13639 items",
     "ui:AnimEditor/tab/@QMainWindowTabBar.1/Channel Curves",
     "ui:AnimEditor/tab/@QMainWindowTabBar.1/Graph",
     "ui:AnimEditor/tab/@QMainWindowTabBar.1/Log Console",
@@ -634,6 +1153,7 @@
     "ui:AudioEditor/tab/@QMainWindowTabBar.2/Resource browser",
     "ui:AudioEditor/tab/@QMainWindowTabBar.2/Signal Simulation",
     "ui:AudioEditor/tab/@QMainWindowTabBar.3/Item detail",
+    "ui:BehaviorEditor/control/resourceBrowserPanelDock/155 items",
     "ui:BehaviorEditor/tab/@QMainWindowTabBar.1/Item explorer",
     "ui:BehaviorEditor/tab/@QMainWindowTabBar.1/Nodes palette",
     "ui:BehaviorEditor/tab/@QMainWindowTabBar.2/Breakpoints",
@@ -651,6 +1171,30 @@
     "ui:ResourceManager.Model/control/Occluders (0)",
     "ui:ResourceManager.Model/control/Probe Volumes (0)",
     "ui:ResourceManager.Styles/control/Widget Style/@QTreeWidget.1/SliderWidget",
+    "ui:ResourceManager/option/Options/Animation Editor/@WBEditBox.1",
+    "ui:ResourceManager/option/Options/Audio Editor/@WBEditBox.1",
+    "ui:ResourceManager/option/Options/Behavior Editor/@WBEditBox.1",
+    "ui:ResourceManager/option/Options/General/@WBEditBox.1",
+    "ui:ResourceManager/option/Options/Script Editor/@WBEditBox.1",
+    "ui:ResourceManager/option/Options/Shortcuts/@WBEditBox.1",
+    "ui:ResourceManager/option/Options/Shortcuts/Camera/Move Backward",
+    "ui:ResourceManager/option/Options/Shortcuts/Camera/Move Down",
+    "ui:ResourceManager/option/Options/Shortcuts/Camera/Move Forward",
+    "ui:ResourceManager/option/Options/Shortcuts/Camera/Move Left",
+    "ui:ResourceManager/option/Options/Shortcuts/Camera/Move Right",
+    "ui:ResourceManager/option/Options/Shortcuts/Camera/Move Up",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Create New Layout",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Focus Selection",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Manage Layouts",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Move",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Redo",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Rename",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Reset Default Layouts",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Rotate",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Scale",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Toggle Gizmo Space",
+    "ui:ResourceManager/option/Options/Shortcuts/Common/Undo",
+    "ui:ResourceManager/option/Options/World Editor/@WBEditBox.1",
     "ui:ScriptEditor/tab/@QMainWindowTabBar.1/Outline",
     "ui:ScriptEditor/tab/@QMainWindowTabBar.1/Projects",
     "ui:ScriptEditor/tab/@QMainWindowTabBar.2/Bookmarks",
@@ -665,6 +1209,24 @@
     "ui:ScriptEditor/tab/@QMainWindowTabBar.5/Errors",
     "ui:ScriptEditor/tab/@QMainWindowTabBar.5/Find Results",
     "ui:ScriptEditor/tab/@QMainWindowTabBar.5/Watch",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Point to Point snapping",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Point to Point snapping@2",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Point to Point snapping@3",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Point to Point snapping@4",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Point to Point snapping@5",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Point to Point snapping@6",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Snap horizontally/Snap horizontally",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Snap horizontally/Snap horizontally@2",
+    "ui:WorldEditor/option/Ground Manipulation Tool/Snap vertically/Snap vertically",
+    "ui:WorldEditor/option/Rotate/Point to Point snapping",
+    "ui:WorldEditor/option/Rotate/Point to Point snapping@2",
+    "ui:WorldEditor/option/Rotate/Point to Point snapping@3",
+    "ui:WorldEditor/option/Rotate/Point to Point snapping@4",
+    "ui:WorldEditor/option/Rotate/Point to Point snapping@5",
+    "ui:WorldEditor/option/Rotate/Point to Point snapping@6",
+    "ui:WorldEditor/option/Terrain Tool/Block",
+    "ui:WorldEditor/option/Terrain Tool/General Info",
+    "ui:WorldEditor/option/Terrain Tool/Pixel Under Cursor",
     "ui:WorldEditor/tab/@QMainWindowTabBar.1/Create",
     "ui:WorldEditor/tab/@QMainWindowTabBar.1/Hierarchy",
     "ui:WorldEditor/tab/@QMainWindowTabBar.1/Log Console",
@@ -685,58 +1247,75 @@
     {
       "file": "ledger.jsonl",
       "name": "core",
-      "rows": 11600,
-      "sha256": "b9ad0914459cd19bd6b29b52e748884029ecebb3ea9b700b4a8b7b8198c2e5a6"
+      "rows": 11972,
+      "sha256": "bda3d22a9418cc510bea7a13873cd32e5952ddd8ea858d1e8668b366c6a1ed44"
     },
     {
       "file": "ledger.attribute.jsonl",
       "name": "attribute",
-      "rows": 9353,
-      "sha256": "cd0d85bbef27f90567287930028590fc69e322279fe91557c82cfd82b56e5664"
+      "rows": 9367,
+      "sha256": "e08eea53c8d538240684b168bb5f559904c67532e4c2eead07db9f9443549ad5"
     },
     {
       "file": "ledger.schema.jsonl",
+      "files": [
+        {
+          "file": "ledger.schema.1.jsonl",
+          "rows": 27888,
+          "sha256": "dc710d076f0b8a27ad0746c4fc2219d05f13173fa848e515513767e59953825b"
+        },
+        {
+          "file": "ledger.schema.2.jsonl",
+          "rows": 25280,
+          "sha256": "ffe59d9eb10b87464a8b1c34d5e09fb0d34bd57c37c5c0109b17b264512ec685"
+        }
+      ],
       "name": "schema",
-      "rows": 15947,
-      "sha256": "5b7dff041856222eec7a3b83195b5464481e409e26a4d667371bd063b2d851d6"
+      "rows": 53168,
+      "sha256": "b9d1816642dc9c834f310724d03e81240054bf39e86bdb6d2a862fe3eb4e1c84"
     },
     {
       "file": "ledger.diag.jsonl",
       "name": "diag",
       "rows": 1616,
-      "sha256": "415497b890144ae2464b181a044ac69b16b88d76ce765c9b854688db5b866ddd"
+      "sha256": "1ff028b8d03f921f3ee5ea85fa8ad866e266eebc41005ea97fa89ab510d157ac"
     }
   ],
   "unverified_refs": {
-    "E02": 5350,
-    "E03": 1746,
-    "E04": 418,
-    "E05": 485,
-    "E06": 2590,
-    "E07": 2270,
-    "E08": 300,
-    "E09": 139,
-    "E10": 31182,
+    "E02": 8047,
+    "E03": 2618,
+    "E04": 645,
+    "E05": 1053,
+    "E06": 3894,
+    "E07": 3405,
+    "E08": 448,
+    "E09": 211,
+    "E10": 47017,
     "E11": 2,
-    "E13": 7,
-    "E14": 3219,
-    "E15": 19535,
-    "E16": 75,
-    "E17": 62,
-    "E18": 80,
-    "E19": 93,
-    "L01": 1745,
-    "L02": 1032,
-    "L03": 509,
-    "L04": 30,
+    "E13": 14,
+    "E14": 4830,
+    "E15": 29401,
+    "E16": 113,
+    "E17": 96,
+    "E18": 120,
+    "E19": 141,
+    "E20": 43,
+    "L01": 3179,
+    "L02": 1715,
+    "L03": 955,
+    "L04": 351,
     "L05": 99,
-    "L06": 26,
-    "L07": 21,
-    "L09": 2,
-    "L10": 12,
-    "L11": 3,
-    "L14": 7,
-    "L15": 402,
-    "L16": 1
+    "L06": 147,
+    "L07": 40,
+    "L08": 52918,
+    "L09": 4,
+    "L10": 20,
+    "L11": 7,
+    "L12": 21,
+    "L13": 1,
+    "L14": 14,
+    "L15": 804,
+    "L16": 1,
+    "L17": 6
   }
 }

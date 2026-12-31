@@ -25,6 +25,7 @@ import {
   menusWindowLine,
   windowObjectName,
   menusToolReader,
+  noItemsReason,
   stepId,
   stopFor,
   type MenuReader,
@@ -244,6 +245,67 @@ describe("L02 lines from a menus document", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0].children_count).toBeUndefined();
     expect(notes[0]).toContain("Menu node");
+  });
+});
+
+describe("F4 C4: why an Expand gave no item (EV-P4-9-079)", () => {
+  // The EV-P4-9-079 menus document (Styles WidgetStyle, 1.9.0.42), title renamed to File so the
+  // ResourceManager policy list plans it: Expand and Collapse sent, not Expanded, no Menu child.
+  const noPopup: MenusDoc = {
+    schema: "emcp-uia-menus/1",
+    result: "ok",
+    target: { className: "Qt683QWindowIcon", title: "Enfusion Workbench" },
+    menus: [
+      {
+        title: "File",
+        opened: false,
+        collapsed: true,
+        items: [],
+        popup: { count: 0, automationIds: [], classNames: [], truncated: false },
+      },
+    ],
+    leftOpen: [],
+    calls: [
+      { call: "Expand", path: ["File"] },
+      { call: "Collapse", path: ["File"] },
+    ],
+  };
+  const entry = noPopup.menus![0];
+
+  it("names the three cases apart", () => {
+    // States only what the document shows: no cause (a late popup reads the same as Qt not showing it).
+    expect(noItemsReason(entry)).toBe(
+      "Expand showed no popup (not Expanded after the settle, popups 0)",
+    );
+    expect(noItemsReason(entry)).not.toMatch(/Qt|visible action|never shown/);
+    expect(noItemsReason({ ...entry, failed: "COMError: x" })).toBe(
+      "Expand failed (COMError: x); collapsed after it",
+    );
+    expect(
+      noItemsReason({
+        ...entry,
+        opened: true,
+        popup: { count: 1, automationIds: [], classNames: ["QMenu"], truncated: false },
+      }),
+    ).toBe("no item read inside the popup (popups 1)");
+  });
+
+  it("an Expand that showed no popup: no line, no children_count, a fail record that says why", async () => {
+    const reader: MenuReader = async () => ({
+      code: 0,
+      doc: noPopup,
+      text: JSON.stringify(noPopup),
+    });
+    expect(menuLines(noPopup, { module: "ResourceManager", state: {}, sha: SHA }).lines).toEqual(
+      [],
+    );
+    const r = await realRun(reader, ["--only", stepId("ResourceManager", "File", RM.state)]);
+    expect(obsLines(r.files)).toEqual([]);
+    const id = stepId("ResourceManager", "File", RM.state);
+    const key = [...r.files.keys()].find((k) => k.endsWith(`${id}.json`))!;
+    const rec = JSON.parse(r.files.get(key)!);
+    expect(rec.status).toBe("fail");
+    expect(rec.summary).toContain("File: Expand showed no popup");
   });
 });
 

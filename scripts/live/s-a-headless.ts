@@ -7,9 +7,10 @@
  *
  * Steps, in the plan's order (U1), then the headless half of U14. The probe queue
  * `docs/v2/sessions/queues/S-A-queue.json` carries the same ids and the runbook
- * `docs/v2/sessions/queues/S-A.md` says what a pass and a fail look like:
+ * `docs/v2/sessions/queues/S-A.md` says what a pass and a fail look like. S-A-1, the old
+ * `-wbProjectPath` launch, was removed (KD-001): the switch is not a Workbench parameter, so
+ * the U1 measurement it was for has no further use. The other ids keep their numbers.
  *
- *   S-A-1  old arguments  -wbProjectPath <gproj> -exitAfterInit                    read-only
  *   S-A-2  new arguments  -gproj <gproj> [-addonsDir <d>] -exitAfterInit          read-only
  *   S-A-3  new arguments  -wbModule=ScriptEditor -validate=<CFG>                  read-only
  *   S-A-4  new arguments  -wbModule=ResourceManager -buildData PC <run>/buildData reversible
@@ -36,14 +37,8 @@
  *   - One launch at a time; never two Workbench processes. A Workbench this run did not start,
  *     a running `CrashReporter.exe` or a listener on the NET port stops the session before the
  *     next launch (nothing of theirs is killed).
- *   - S-A-1 opens the launcher's preselected project when `-wbProjectPath` is ignored. It runs
- *     only when the owner opened the 2.0 decoy addon `EMCP2_decoy` last from the launcher
- *     (`--launcher-last-is-decoy`, and the decoy exists), so no owner project can be opened.
- *     Before S-A-1 the script also checks, by file reads only, that the newest retained session
- *     log's opened-project line names the decoy and that every launcher project-list file (one
- *     per Steam app number) is readable and has the decoy first (DEC-030, DEC-031). The sandbox
- *     counts as registered only when EVERY list names it. S-A-1 goes on only when its own
- *     session log was matched. Every step diffs the decoy, the sandbox root's entry list and the
+ *   - The sandbox counts as registered only when EVERY launcher project-list file (one per Steam
+ *     app number) names it. Every step diffs the decoy, the sandbox root's entry list and the
  *     launcher lists (per app number, counts only) before and after.
  *   - After every launch the opened project is asserted from the session log: the line E13
  *     identified (`OPENED_PROJECT_PATTERN`, `Using autosave directory: .../Projects/<name>/
@@ -79,8 +74,7 @@
  *     acknowledgement is recorded with the `acknowledge` subcommand.
  *   - Enter, accelerators and the launcher nudge are never used: windows are only read
  *     (`inspectProcessWindows`, which posts no input) and no key is ever sent.
- *   - The old arguments run the read-only verb only. Writing verbs run only with the new
- *     arguments, with their output inside this run's folder (which must lie inside the
+ *   - Writing verbs run only with their output inside this run's folder (which must lie inside the
  *     artifacts folder and outside every git tree), and only after the opened-project
  *     assertion has passed once in this run (a prior result counts only when its evidence
  *     record hashes it).
@@ -102,12 +96,11 @@
  * mocks. Everything defaults to a DRY RUN that prints the pre-flight, the launch schedule and
  * the action plan (the format `dry-run.ts` checks) and writes the plan to `--out`. A real run
  * needs `--really`, a win32 host, the lease held by the lane `--id` (take it with `lane.ts
- * start` first) and `--launcher-knows-sandbox` (OA-3); S-A-1 also needs
- * `--launcher-last-is-decoy`, and S-A-6/7 need `--lint passed|triaged` for the shipped set.
+ * start` first) and `--launcher-knows-sandbox` (OA-3); S-A-6/7 need `--lint passed|triaged`
+ * for the shipped set.
  *
- * The action plan holds, per step, one `launch` (the checker refuses a deny-listed switch, a
- * project that is not the 2.0 sandbox, and S-A-1's `-wbProjectPath` without the decoy
- * precondition) and one `screenshot`: the desktop capture taken on a timeout is the only
+ * The action plan holds, per step, one `launch` (the checker refuses a deny-listed switch and a
+ * project that is not the 2.0 sandbox) and one `screenshot`: the desktop capture taken on a timeout is the only
  * desktop action this session can take. The script checks the deny-listed switches itself as
  * well before each launch (`deniedSwitch`, shared with preflight.ts).
  *
@@ -118,7 +111,7 @@
  *
  * Usage:
  *   npx tsx scripts/live/s-a-headless.ts [--out <plan.json>] [--id <lane id>] [--really]
- *       [--launcher-knows-sandbox] [--launcher-last-is-decoy] [--lint passed|triaged]
+ *       [--launcher-knows-sandbox] [--lint passed|triaged]
  *       [--from S-A-n | --only S-A-n] [--run <run dir>] [--decoy <dir>] [--validate-config PC]
  *       [--addons-dir <dir>] [--sandbox <dir>] [--queue <file>] [--evidence-dir <dir>]
  *       [--registry-key <key>] [--workbench-path <tools>] [--game-path <game>]
@@ -222,7 +215,6 @@ import {
   descendantPlan,
   killOwnWorkbench,
   listsLine,
-  normGproj,
   outsideArtifacts,
   parseProcessTable,
   readProjectLists,
@@ -374,7 +366,7 @@ export function idleSampleMs(quietMs: number): number {
 
 /**
  * The 2.0 decoy addon (`DECOY_NAME`, paths.ts): an empty project the owner opens LAST from the
- * launcher before S-A, so that a launcher which ignores `-wbProjectPath` (S-A-1) or `-gproj`
+ * launcher before S-A, so that a launcher which ignores `-gproj`
  * preselects a throwaway project of the 2.0 lane and never one of the owner's. Created by the
  * `decoy` subcommand.
  */
@@ -406,7 +398,6 @@ export const PLUGIN_EXIT_CODES: Readonly<Record<number, string>> = {
 // ── Steps ────────────────────────────────────────────────────────────────────
 
 export type StepId =
-  | "S-A-1"
   | "S-A-2"
   | "S-A-3"
   | "S-A-4"
@@ -459,7 +450,7 @@ export interface VerbInput {
 export interface StepDef {
   id: StepId;
   title: string;
-  form: "old" | "new";
+  form: "new";
   /** Arguments after the project arguments. */
   verb: (v: VerbInput) => string[];
   /** A writing verb: new arguments only, after the assertion has passed once. */
@@ -497,23 +488,6 @@ export const S_A_8_RETIRED =
 const U1_ALL = ["P-U1", "P-E01-resource-manager-L691", "P-E01-mcp-inventory-L344"];
 
 export const STEPS: readonly StepDef[] = [
-  {
-    id: "S-A-1",
-    title: "old arguments with -exitAfterInit",
-    form: "old",
-    verb: () => ["-exitAfterInit"],
-    writes: false,
-    risk: "read-only",
-    answers: [
-      ...U1_ALL,
-      "P-E01-mcp-inventory-L262",
-      "P-E01-mcp-inventory-L375",
-      "P-E01-mcp-inventory-L341",
-    ],
-    initTimeoutMs: 120_000,
-    exitTimeoutMs: 120_000,
-    output: "none",
-  },
   {
     id: "S-A-2",
     title: "new arguments with -exitAfterInit",
@@ -1016,10 +990,6 @@ export function stepArgs(
   if (gproj.startsWith("-")) throw new Error(`Refusing flag-shaped project path: ${gproj}`);
   if (!gproj.toLowerCase().endsWith(".gproj"))
     throw new Error(`Project path must be a .gproj file: ${gproj}`);
-  if (step.form === "old") {
-    if (step.writes) throw new Error(`${step.id}: the old arguments run the read-only verb only`);
-    return ["-wbProjectPath", gproj, ...step.verb(v)];
-  }
   return ["-gproj", gproj, ...addonsDirArgs, ...step.verb(v)];
 }
 
@@ -1139,9 +1109,15 @@ export function switchNames(args: string[]): string[] {
 
 /** True when a `CLI Params:` echo carries every switch this launch passed (E13's echo parser). */
 export function echoMatches(echo: string, args: string[]): boolean {
-  const have = new Set(
-    parseCliEcho(echo.replace(/^CLI Params:\s*/, "")).map((t) => t.switch.toLowerCase()),
-  );
+  const text = echo.replace(/^CLI Params:\s*/, "");
+  const have = new Set(parseCliEcho(text).map((t) => t.switch.toLowerCase()));
+  // E13's parser stops a name at a hyphen (`-rpl-timeout-disable` reads as `rpl`), so a
+  // hyphenated switch is also matched as one whole token.
+  for (const m of text.matchAll(
+    /(?:^|\s)-{1,2}([A-Za-z][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)+)(?==|\s|$)/g,
+  )) {
+    have.add(m[1].toLowerCase());
+  }
   const want = switchNames(args);
   return want.length > 0 && want.every((w) => have.has(w));
 }
@@ -1158,14 +1134,12 @@ export interface ScheduledStep {
  * The session's action plan in the format `dry-run.ts` checks: per step, the `launch` (its
  * switches against the deny lists, its project against the 2.0 sandbox) and the desktop capture
  * taken only on a timeout. No key, invoke, menu, execute-action or NET call exists in this
- * session. S-A-1's launch names its project with the old `-wbProjectPath`, which may be ignored;
- * it carries the decoy precondition (`launcherLast: "EMCP2_decoy"`) only when the owner's
- * confirmation was given (`--launcher-last-is-decoy`), so a plan without it fails the checker.
+ * session.
  */
 export function buildActionPlan(
   schedule: ScheduledStep[],
   ph: PlaceholderContext,
-  opts: { gproj: string; launcherLastIsDecoy: boolean },
+  opts: { gproj: string },
 ): PlanAction[] {
   const out: PlanAction[] = [];
   for (const s of schedule) {
@@ -1174,9 +1148,6 @@ export function buildActionPlan(
       step: s.step.id,
       target: { gproj: toPlaceholders(opts.gproj, ph) } as unknown as PlanAction["target"],
       args: s.args.map((a) => toPlaceholders(a, ph)),
-      ...(s.step.form === "old" && opts.launcherLastIsDecoy
-        ? { precondition: { launcherLast: DECOY_NAME } }
-        : {}),
       answers: s.step.answers,
     });
     out.push({
@@ -1442,8 +1413,6 @@ export interface SessionConfig {
   evidenceDir: string;
   /** The 2.0 decoy addon folder (`EMCP2_decoy`), beside the sandbox by default. */
   decoyDir: string;
-  /** The main session confirms the owner opened the decoy last from the launcher (S-A-1). */
-  launcherLastIsDecoy: boolean;
   /** Plan 5.3 step 6 for the shipped set S-A-6/7 copy: the Enforce lint passed or is triaged. */
   lint: "passed" | "triaged" | null;
   queuePath: string;
@@ -1473,7 +1442,7 @@ export interface StepRecord {
   step: StepId;
   title: string;
   answers: string[];
-  form: "old" | "new";
+  form: "new";
   risk: string;
   command_line: string;
   outcome: Outcome;
@@ -1872,66 +1841,6 @@ function sandboxRootEntries(sandboxDir: string, fs: FileOps): string[] {
 }
 
 /**
- * Why S-A-1 may not run, read from files only (DEC-030 M1, DEC-031 M-1), or null: every
- * launcher project-list file must be readable and have the decoy as its FIRST entry, and the
- * newest retained session log's opened-project line must name the decoy (the owner opened it
- * last, in both ways, after the lane started). Owner project names are never printed; Steam app
- * numbers are.
- */
-export function decoyPreselectionRefusal(
-  cfg: Pick<SessionConfig, "decoyDir" | "gproj">,
-  deps: Pick<SessionDeps, "projectLists" | "newestSessionLog" | "readLog">,
-): string | null {
-  const decoy = normGproj(decoyGproj(cfg.decoyDir));
-  let lists: ProjectListFile[];
-  try {
-    lists = deps.projectLists();
-  } catch {
-    lists = [];
-  }
-  if (lists.length === 0) {
-    return "the launcher's project lists could not be read: registration unknown, so the decoy's place in them cannot be checked";
-  }
-  const unreadable = lists.filter((l) => !l.readable);
-  if (unreadable.length > 0) {
-    return (
-      `the launcher's project list of app ${unreadable.map((l) => l.app).join(", ")} could not be read ` +
-      "(missing, another encoding or another format), so the decoy's place in it cannot be checked"
-    );
-  }
-  const notDecoy = lists.filter((l) => l.entries.length === 0 || normGproj(l.entries[0]) !== decoy);
-  if (notDecoy.length > 0) {
-    return (
-      `the decoy ${DECOY_NAME} is not the first entry of the launcher's project list of app ` +
-      `${notDecoy.map((l) => l.app).join(", ")} (${notDecoy.length} of ${lists.length} lists); the owner opens ` +
-      "the decoy last in both ways, from Steam's Tools launcher and from the direct start (runbook section 2)"
-    );
-  }
-  let newest: string | null;
-  try {
-    newest = deps.newestSessionLog();
-  } catch {
-    newest = null;
-  }
-  if (newest === null) {
-    return `no retained session log to confirm that ${DECOY_NAME} was the last project opened`;
-  }
-  let opened: string | null;
-  try {
-    opened = readLogFacts(deps.readLog(newest)).opened;
-  } catch {
-    opened = null;
-  }
-  if (opened === null || opened.toLowerCase() !== DECOY_NAME.toLowerCase()) {
-    return (
-      `the newest session log's opened-project line names ${opened === null ? "no project" : scrubProjectName(opened, cfg.gproj)}, ` +
-      `not ${DECOY_NAME}: the owner opens the decoy from the launcher last, after the lane started`
-    );
-  }
-  return null;
-}
-
-/**
  * Drop the free-text fields of a record (window titles, log lines): the log named a project that
  * is not ours, and plan 5.2 treats owner project names as personal data. Engine-relative script
  * paths (`scripts/Game/<project>/...`) are not absolute, so placeholders cannot catch them.
@@ -1963,7 +1872,7 @@ const TIMEOUT_RECOVERY =
 /** One launch: spawn, observe, assert, and decide; never retries. */
 /** The steps whose verb is `-validate`: they end on the verdict line (see runStep). */
 /** The log line of a WorkbenchGame script module that did not compile (S-A repeat, DEC-035). */
-export const WORKBENCH_MODULE_FAILED_LINE = `Can't compile "WorkbenchGame" script module!`;
+export const WORKBENCH_MODULE_FAILED_LINE = 'Can\'t compile "WorkbenchGame" script module!';
 
 /**
  * True when a session log says the WorkbenchGame module did not compile, or has an (E) line
@@ -2076,25 +1985,10 @@ export async function runStep(
   // Gates that need nothing started.
   const denied = deniedSwitch(args, cfg.policy);
   if (denied) return refuse(`launch argument ${denied} is on a policy deny list`);
-  if (step.writes && (step.form !== "new" || !state.assertionPassed)) {
+  if (step.writes && !state.assertionPassed) {
     return refuse(
       "writing verbs run only with the new arguments after the opened-project assertion has passed once",
     );
-  }
-  if (step.form === "old") {
-    if (!cfg.launcherLastIsDecoy) {
-      return refuse(
-        "the old arguments open the launcher's preselected project when the switch is ignored: S-A-1 runs only " +
-          `when the owner opened the decoy ${DECOY_NAME} last from the launcher (confirm with --launcher-last-is-decoy)`,
-      );
-    }
-    if (!deps.fs.exists(decoyGproj(cfg.decoyDir))) {
-      return refuse(
-        `the decoy ${DECOY_NAME}.gproj is missing (create it with the decoy subcommand, then have the owner open it last)`,
-      );
-    }
-    const pre = decoyPreselectionRefusal(cfg, deps);
-    if (pre) return refuse(`S-A-1 refused: ${pre}`);
   }
   const startedPath = startedMarkerPath(cfg.runDir, step.id);
   if (existsSync(startedPath) || existsSync(acknowledgedMarkerPath(cfg.runDir, step.id))) {
@@ -2301,8 +2195,6 @@ export async function runStep(
     openedAt: number | null;
     engineSeenAt: number | null;
     launcherPolls: number;
-    /** The Missing Addon Dependencies modal was seen (S-A-1 never goes on after it). */
-    modalSeen: boolean;
     /** Consecutive polls whose window probe failed. */
     probeErrorsInRow: number;
     stopForMain: boolean;
@@ -2317,7 +2209,6 @@ export async function runStep(
     openedAt: null,
     engineSeenAt: null,
     launcherPolls: 0,
-    modalSeen: false,
     probeErrorsInRow: 0,
     stopForMain: false,
   };
@@ -2720,7 +2611,6 @@ export async function runStep(
       }
       obs.probeErrorsInRow = probeFailed ? obs.probeErrorsInRow + 1 : 0;
       if (modal && !exited()) {
-        obs.modalSeen = true;
         await killOwn("launcher-held", "the Missing Addon Dependencies modal appeared");
         break;
       }
@@ -2982,30 +2872,6 @@ export async function runStep(
   ]);
   if (obs.stopForMain || stopping.has(r.outcome)) {
     r.continue_session = false;
-  } else if (step.form === "old") {
-    // The old arguments are the baseline: a held launcher, an exit before the project line, or
-    // the decoy (the launcher's preselection) are expected. Any other project stops the sitting:
-    // the decoy precondition did not hold. S-A-1 goes on only when its own session log was
-    // matched (DEC-030, M1): otherwise nothing of this launch says what was open. The Missing
-    // Addon Dependencies modal stops it too: the decoy and the sandbox depend on the base game
-    // only, so another project was being opened.
-    const expected = ["pass", "launcher-held", "flag-ignored", "exited-early"].includes(r.outcome);
-    const why: string[] = [];
-    if (r.session_log_match !== "matched") {
-      why.push(
-        `its session log was not matched (${r.session_log_match}), so this launch's own log does not say what was open`,
-      );
-    }
-    if (obs.modalSeen) {
-      why.push(
-        "the Missing Addon Dependencies modal appeared, and neither the decoy nor the sandbox has a dependency beyond the base game",
-      );
-    }
-    if (foreignNamed) why.push("its session log names a project that is not ours");
-    r.continue_session = expected && why.length === 0;
-    if (expected && why.length > 0) {
-      r.detail = `${r.detail ? `${r.detail}; ` : ""}S-A-1 stops the sitting: ${why.join("; ")}`;
-    }
   } else if (step.plant === "control") {
     r.continue_session = r.outcome === "pass";
   } else {
@@ -3204,17 +3070,11 @@ export async function runSession(cfg: SessionConfig, deps: SessionDeps): Promise
     const args = stepArgs(s, cfg.gproj, addons.args, v);
     return { step: s, args, commandLine: formatCommandLine(exe, args) };
   });
-  summary.plan = buildActionPlan(summary.schedule, cfg.ph, {
-    gproj: cfg.gproj,
-    launcherLastIsDecoy: cfg.launcherLastIsDecoy,
-  });
+  summary.plan = buildActionPlan(summary.schedule, cfg.ph, { gproj: cfg.gproj });
 
   // The launcher's project lists, read only: does EVERY list name the sandbox and the decoy?
   const lists = readListsSafe(deps);
   const sandboxReg = registration(lists, cfg.gproj);
-  const decoyReg = registration(lists, decoyGproj(cfg.decoyDir));
-  const decoyExists = deps.fs.exists(decoyGproj(cfg.decoyDir));
-  const needsDecoy = steps.some((s) => s.form === "old");
   const setLine = handlerSetLine(cfg, deps, steps);
 
   const gate = liveGateReason({
@@ -3240,10 +3100,8 @@ export async function runSession(cfg: SessionConfig, deps: SessionDeps): Promise
         ? "all name the sandbox"
         : "do NOT all name the sandbox") +
     ` (${listsLine(lists, cfg.gproj)})`;
-  const preselection = needsDecoy ? decoyPreselectionRefusal(cfg, deps) : null;
   // B-1 (DEC-034): every -gproj step needs each readable list's first entry to be the sandbox or
-  // the decoy, so that an ignored -gproj opens nothing of the owner's. Not the S-A-1 check: from
-  // S-A-3 on, the newest session log is the run's own.
+  // the decoy, so that an ignored -gproj opens nothing of the owner's.
   const summaries = summarizeLists(lists, cfg.gproj, decoyGproj(cfg.decoyDir));
   const gprojSteps = steps.some((s) => s.form === "new");
   const firstOther = summaries.filter((l) => l.readable && l.first === "other");
@@ -3278,15 +3136,6 @@ export async function runSession(cfg: SessionConfig, deps: SessionDeps): Promise
               : "passes"
             : `a real run would REFUSE: ${preselectionRefusal}`),
     );
-    if (needsDecoy) {
-      deps.log(
-        `S-A-1 decoy ${DECOY_NAME}: ${decoyExists ? "present" : "MISSING (decoy subcommand)"}; ` +
-          `${decoyReg === "unknown" ? "registration unknown" : decoyReg === "registered" ? "named by every launcher list" : "NOT named by every launcher list"} ` +
-          `(${listsLine(lists, decoyGproj(cfg.decoyDir))}); ` +
-          `opened last: ${cfg.launcherLastIsDecoy ? "confirmed" : "NOT confirmed (--launcher-last-is-decoy)"}; ` +
-          `preselection: ${preselection === null ? "first project-list entry and newest session log both name the decoy" : `NOT shown: ${preselection}`}`,
-      );
-    }
     if (setLine) deps.log(setLine);
     if (!cfg.really) {
       const pre = await deps.preflight(ctx, new Set());
@@ -3304,7 +3153,7 @@ export async function runSession(cfg: SessionConfig, deps: SessionDeps): Promise
       deps.log(`    ${toPlaceholders(s.commandLine, cfg.ph)}`);
     }
     deps.log(
-      `idle end rule: after the opened-project line, a session log that does not grow for ` +
+      "idle end rule: after the opened-project line, a session log that does not grow for " +
         `${(cfg.idleQuietMs ?? IDLE_QUIET_MS) / 1000} s while the process uses at most ` +
         `${cfg.idleCpuPercent ?? IDLE_CPU_PERCENT} % of one core ends the step as idle (capture, stop, no retry)`,
     );
@@ -3378,29 +3227,6 @@ export async function runSession(cfg: SessionConfig, deps: SessionDeps): Promise
     );
   }
   if (gprojSteps && preselectionRefusal !== null) return stop(preselectionRefusal);
-  if (needsDecoy) {
-    if (!cfg.launcherLastIsDecoy) {
-      return stop(
-        `S-A-1 needs the decoy ${DECOY_NAME} as the launcher's last project, so that an ignored -wbProjectPath opens ` +
-          "a throwaway and never an owner project; the owner opens it last, then confirm with --launcher-last-is-decoy",
-      );
-    }
-    if (!decoyExists) {
-      return stop(`the decoy ${DECOY_NAME}.gproj is missing: create it with the decoy subcommand`);
-    }
-    if (decoyReg === "unknown") {
-      return stop(
-        `the launcher's project lists could not be read: registration unknown, so S-A-1 cannot show that the decoy ${DECOY_NAME} is registered`,
-      );
-    }
-    if (decoyReg === "not-registered") {
-      return stop(
-        `the launcher's project lists do not all name the decoy ${DECOY_NAME} (${listsLine(lists, decoyGproj(cfg.decoyDir))}): ` +
-          "the owner has not opened it in both ways",
-      );
-    }
-    if (preselection !== null) return stop(`S-A-1 refused: ${preselection}`);
-  }
   if (addons.refusal) return stop(addons.refusal);
   const baselinePath = join(cfg.runDir, BASELINE_FILE);
   const resumed = existsSync(baselinePath);
@@ -3779,7 +3605,6 @@ export async function main(argv: string[], override: Partial<SessionDeps> = {}):
       runDir,
       evidenceDir: resolve(o["evidence-dir"] ?? join(runDir, "evidence")),
       decoyDir,
-      launcherLastIsDecoy: args.flags.has("launcher-last-is-decoy"),
       lint: (o.lint as "passed" | "triaged" | undefined) ?? null,
       queuePath: o.queue ?? DEFAULT_QUEUE,
       ledgerMetaPath,

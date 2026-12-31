@@ -11,6 +11,7 @@ import {
   defaultLogsDir,
   derive,
   discoverAccounts,
+  finishedStarting,
   makeScrubContext,
   mineLogs,
   observationFileText,
@@ -503,6 +504,55 @@ describe("e13 finished-starting rule", () => {
     const h = derive(withLauncher, checkGameLogs(makeGameLogs(false)), "1.0.0.1").headline;
     expect(h.opened_project_expected).toBe(3);
     expect(h.opened_project_matches).toBe(3);
+  });
+
+  it("does not expect a project from a session launched to exit before a project opens (-wbSilent)", () => {
+    const c = ctx();
+    const silent = parseSession(
+      "logs_2026-01-03_10-05-00",
+      {
+        "console.log": consoleLog({
+          startedAt: "2026-01-03_10-05-00",
+          create: "10:05:00.100",
+          init: "10:05:00.700",
+          echo: `-gproj ${ADDONS_FWD}/Alpha/addon.gproj -exitAfterInit -wbSilent`,
+          cwd: `${GAME_BACK}${BS}`,
+          opened: null,
+          startup: "5056.9",
+        }),
+      },
+      c,
+    );
+    expect(silent.startup_ms).toBe(5057);
+    expect(silent.reached_init).toBe(true);
+    expect(silent.switches).toContain("wbSilent");
+    expect(silent.opened_project).toBeNull();
+    expect(finishedStarting(silent)).toBe(false);
+    // The same launch without -wbSilent finished starting and named its project.
+    const plain = parseSession(
+      "logs_2026-01-03_10-06-00",
+      {
+        "console.log": consoleLog({
+          startedAt: "2026-01-03_10-06-00",
+          create: "10:06:00.100",
+          init: "10:06:00.700",
+          echo: `-gproj ${ADDONS_FWD}/Alpha/addon.gproj -exitAfterInit`,
+          cwd: `${GAME_BACK}${BS}`,
+          opened: "Alpha",
+          startup: "6352.3",
+        }),
+      },
+      c,
+    );
+    expect(finishedStarting(plain)).toBe(true);
+    const mined = mineSynthetic().mined;
+    const h = derive(
+      { ...mined, sessions: [...mined.sessions, silent, plain] },
+      checkGameLogs(makeGameLogs(false)),
+      "1.0.0.1",
+    ).headline;
+    expect(h.opened_project_expected).toBe(4);
+    expect(h.opened_project_matches).toBe(4);
   });
 });
 

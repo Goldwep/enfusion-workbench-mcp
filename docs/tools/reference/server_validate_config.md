@@ -1,7 +1,7 @@
 # server_validate_config
 
 ```text
-Validate an existing `server.json` for schema correctness, port-range issues, and semantic warnings. Reports deprecated v0.9.8.72 field names (gameHostBindAddress et al — silently ignored now). Output is REDACTED — never echoes plaintext passwords from the file under inspection.
+Validate an existing `server.json` for schema correctness, port-range issues, and semantic warnings. Reports deprecated v0.9.8.72 field names (gameHostBindAddress et al — silently ignored now) and passwordAdmin / admins / crossPlatform at the root instead of under `game`. Output is REDACTED — never echoes plaintext passwords from the file under inspection.
 ```
 
 | Field | Value |

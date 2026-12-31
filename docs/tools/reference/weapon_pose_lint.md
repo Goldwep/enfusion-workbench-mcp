@@ -1,7 +1,7 @@
 # weapon_pose_lint
 
 ```text
-Regex-only check of a character `.agr` GlobalTags block (WEAPON, ADS, STANCE ...). Missing tags are error findings (not a tool error), unknown tags warnings. No parser and no .anm cross-reference, so it is a fast pre-publish gate; `animation_graph inspect` goes deeper. Why regex-only and the default tag set: KB anim-lint-tools.
+Regex-only check of an `.agr` GlobalTags block. GlobalTags name the graph type; without expected_tags an AGR with no block passes and the built-in WEAPON/ADS/... set is only a placeholder, so pass expected_tags (e.g. from a reference AGR). Missing tags are error findings, unknown tags warnings. No parser; `animation_graph inspect` goes deeper. KB anim-lint-tools.
 ```
 
 | Field | Value |
@@ -15,7 +15,7 @@ Regex-only check of a character `.agr` GlobalTags block (WEAPON, ADS, STANCE ...
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `agr_path` | string | yes | Absolute path to a character .agr file. Must not start with '-' (flag-smuggle guard). |
-| `expected_tags` | array<string> | no | Override the expected tag set. Defaults to "WEAPON", "ADS", "STANCE", "CROUCH", "PRONE", "RELOAD". Comparison is case-sensitive — match the engine's behavior. |
+| `expected_tags` | array<string> | no | Tags the GlobalTags block must hold. GlobalTags name the graph type, so take them from a reference AGR of the same kind. When omitted, an AGR with no GlobalTags block passes, and a present block is compared with the placeholder set "WEAPON", "ADS", "STANCE", "CROUCH", "PRONE", "RELOAD", which real graphs do not use. When given, every listed tag is required. Comparison is case-sensitive — match the engine's behavior. |
 
 ## Linked census rows
 
@@ -23,4 +23,4 @@ Ledger rows whose `mcp` links name `mcp:action/weapon_pose_lint.<action>`. A row
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `file:.agr` |
+| `run` | 1 | T3 1 | `file:.agr` |

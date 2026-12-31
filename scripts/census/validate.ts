@@ -1,8 +1,13 @@
 /**
- * Runs the census gates G1-G9 (plan 4.6; G10 removed by DEC-060). Read-only; anyone may run it.
+ * Runs the census gates G1-G9 (plan 4.6; G10 removed by DEC-060) and the pointer gate G11
+ * (PROOF-RULES.md 2.11). Read-only; anyone may run it.
  *
  *   npx tsx scripts/census/validate.ts [--all | --gate G1,G3] [--phase 0|1|2|4|release]
- *       [--data <dir>] [--build <tag>] [--baseline-state <file>] [--baseline-probes <file>] [--json]
+ *       [--data <dir>] [--build <tag>] [--baseline-state <file>] [--baseline-probes <file>]
+ *       [--game <dir>] [--image <file>] [--json]
+ *
+ * --game   game install whose paks G11 re-reads script anchors from (default: ENFUSION_GAME_PATH)
+ * --image  Workbench image G11 checks exe pointers against (default: <ENFUSION_WORKBENCH_PATH>/Workbench/)
  *
  * G1 rebuilds the ledger in memory and byte-compares it with the committed
  * files, so a hand-edited or stale ledger, a recomputed tier that differs, a
@@ -13,13 +18,17 @@
  * Exit: 0 when no requested gate FAILs (SOFT and SKIPPED do not fail);
  * 1 when one does; 2 usage; 3 malformed configuration.
  */
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { PakVirtualFS } from "../../src/pak/vfs.js";
 import {
   GATE_IDS,
   PHASES,
   gateLines,
   runGates,
   type GateId,
+  type GateOptions,
   type Phase,
 } from "../../src/census/gates.js";
 import {
@@ -35,7 +44,26 @@ import {
 
 const USAGE =
   "usage: validate.ts [--all | --gate G1,G2,...] [--phase 0|1|2|4|release] [--data <dir>] [--build <tag>] " +
-  "[--baseline-state <file>] [--baseline-probes <file>] [--json]";
+  "[--baseline-state <file>] [--baseline-probes <file>] [--game <dir>] [--image <file>] [--json]";
+
+/** G11's anchor sources from `--game` and `--image`; a flag left out takes the configured default. */
+function pointerSources(game?: string, image?: string): GateOptions["pointerSources"] {
+  const out: NonNullable<GateOptions["pointerSources"]> = {};
+  if (game !== undefined) {
+    const vfs = existsSync(join(game, "addons")) ? PakVirtualFS.get(resolve(game)) : null;
+    out.readPak = vfs
+      ? (path) => {
+          try {
+            return vfs.readTextFile(path);
+          } catch {
+            return null;
+          }
+        }
+      : null;
+  }
+  if (image !== undefined) out.image = existsSync(image) ? readFileSync(image) : null;
+  return out;
+}
 
 /** Offenders printed per gate in text mode. */
 const TEXT_OFFENDER_CAP = 10;
@@ -52,6 +80,8 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
         build: { type: "string" },
         "baseline-state": { type: "string" },
         "baseline-probes": { type: "string" },
+        game: { type: "string" },
+        image: { type: "string" },
         json: { type: "boolean" },
         help: { type: "boolean" },
       },
@@ -82,6 +112,7 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
       build: values.build,
       baselineState: values["baseline-state"],
       baselineProbes: values["baseline-probes"],
+      pointerSources: pointerSources(values.game, values.image),
     });
     const failed = result.gates.some((g) => g.status === "FAIL");
     if (values.json) {

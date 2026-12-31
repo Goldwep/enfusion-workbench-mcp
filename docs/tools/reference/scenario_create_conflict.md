@@ -33,4 +33,4 @@ Ledger rows whose `mcp` links name `mcp:action/scenario_create_conflict.<action>
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 4 | T2 4 | `file:.conf`, `file:.ent`, `file:.layer` |
+| `run` | 4 | T2 1, T3 2, T5 1 | `file:.conf`, `file:.ent`, `file:.layer` |

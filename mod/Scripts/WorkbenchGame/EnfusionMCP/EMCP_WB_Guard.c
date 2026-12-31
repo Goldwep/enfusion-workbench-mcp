@@ -7,8 +7,8 @@
  * relative to that project, with no drive or file-system prefix and no empty, "." or ".."
  * segment, and resolves inside its folder; (c) a container comes from that addon alone. No
  * project name is compiled in: the guard holds for whatever project the user works on (DEC-058
- * replaces the fixed sandbox of DEC-048). Also the module enum (the 9 present modules; the
- * Dialogue Editor is absent in this build and the Particle Editor is never read, DEC-042, DEC-047)
+ * replaces the fixed sandbox of DEC-048). Also the module enum (the 10 listed modules; the
+ * Dialogue Editor's presence is re-checked on 1.9.0.42 through open, and the Particle Editor is never read, DEC-042, DEC-047)
  * and the refusal message form.
  *
  * Workbench.GetCurrentGameProjectFile() is the GAME project (ArmaReforger), not the addon (S-D
@@ -41,9 +41,11 @@ class EMCP_WB_Guard
 		int found = 0;
 		for (int i = 0; i < addons.Count(); i++)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Guard.Project#956e4d54|then");
 			string id = GameProject.GetAddonID(addons.Get(i));
 			if (id == "")
 				continue;
+			EMCP_WB_Trace.Mark("EMCP_WB_Guard.Project#4e1a0175|else");
 			string file = "";
 			if (!Workbench.GetAbsolutePath("$" + id + ":" + SELF_PATH, file, true))
 				continue;
@@ -85,6 +87,30 @@ class EMCP_WB_Guard
 		string projectDir = "";
 		string why = "";
 		return Project(addonId, projectDir, why);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The reason Project gives when the project is not found, "" when it is found: the text a
+	//! NOT_IN_PROJECT refusal passes on (A301).
+	static string ProjectWhy()
+	{
+		string addonId = "";
+		string projectDir = "";
+		string why = "";
+		Project(addonId, projectDir, why);
+		return why;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The next step of a NOT_IN_PROJECT refusal, from the reason Project gave (A301): a second copy
+	//! of the handler set is removed; with no copy loaded, wb_launch installs it.
+	static string ProjectNextStep(string why)
+	{
+		if (why.Contains("loaded projects carry"))
+			return "remove the duplicate handler folder (wb_cleanup <other mod>) and relaunch";
+		if (why.Contains("no loaded project"))
+			return "close Workbench and wb_launch gprojPath <project>";
+		return "install the handlers in the project you have open";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -198,10 +224,12 @@ class EMCP_WB_Guard
 		string projectDir = "";
 		if (!Project(addonId, projectDir, why))
 			return false;
+		EMCP_WB_Trace.Mark("EMCP_WB_Guard.TargetExistsInProject#9ddaf24a|else");
 
 		string clean = "";
 		if (!CleanRelative(rel, clean, why))
 			return false;
+		EMCP_WB_Trace.Mark("EMCP_WB_Guard.TargetExistsInProject#99e9d8f7|else");
 
 		string file = "";
 		if (!Workbench.GetAbsolutePath("$" + addonId + ":" + clean, file, true))
@@ -233,21 +261,26 @@ class EMCP_WB_Guard
 		string projectDir = "";
 		if (!Project(addonId, projectDir, why))
 			return false;
+		EMCP_WB_Trace.Mark("EMCP_WB_Guard.NewTargetInProject#9ddaf24a|else");
 
 		string clean = "";
 		if (!CleanRelative(rel, clean, why))
 			return false;
+		EMCP_WB_Trace.Mark("EMCP_WB_Guard.NewTargetInProject#99e9d8f7|else");
 
 		string candidate = projectDir + "/" + clean;
 		if (!IsUnder(candidate, projectDir))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Guard.NewTargetInProject#7f74704e|then");
 			why = "the target does not resolve inside the project's folder";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Guard.NewTargetInProject#7f74704e|else");
 
 		int slash = clean.LastIndexOf("/");
 		if (slash > 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Guard.NewTargetInProject#1665dd3a|then");
 			string parentRel = clean.Substring(0, slash);
 			string parentAbs = "";
 			if (!Workbench.GetAbsolutePath("$" + addonId + ":" + parentRel, parentAbs, true))
@@ -329,8 +362,9 @@ class EMCP_WB_Guard
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The type of one of the 9 present modules; typename.Empty for any other name. The Dialogue
-	//! Editor is absent in this build (OpenModule false, U8 and U23, DEC-042), so it is not listed;
+	//! The type of one of the 10 listed modules; typename.Empty for any other name. The Dialogue
+	//! Editor is listed so open can re-check U8 on 1.9.0.42 (RUNBOOK-LIVE G-3); OpenModule answered
+	//! false for it on 1.8.0.13 (U8 and U23, DEC-042), so its presence is not settled.
 	//! NavmeshGeneratorMain left the list with build 1.9.0.37, where its class is gone (W5 OD-5, DEC-068).
 	static typename ModuleType(string name)
 	{
@@ -342,6 +376,8 @@ class EMCP_WB_Guard
 			moduleType = AudioEditor;
 		else if (name == "BehaviorEditor")
 			moduleType = BehaviorEditor;
+		else if (name == "DialogueEditor")
+			moduleType = DialogueEditor;
 		else if (name == "LocalizationEditor")
 			moduleType = LocalizationEditor;
 		else if (name == "ParticleEditor")
@@ -359,17 +395,28 @@ class EMCP_WB_Guard
 
 	//------------------------------------------------------------------------------------------------
 	//! ModuleType for a read: the Particle Editor is refused (its module read crashed the Workbench
-	//! in S-D, DEC-042).
+	//! in S-D, DEC-042), and so is the Dialogue Editor, whose presence is unsettled (U8): it is
+	//! reached through open and info only (ModuleTypeForInfo), never action, save, diag, plugin or container.
 	static typename ModuleTypeForRead(string name)
 	{
 		typename moduleType = typename.Empty;
-		if (name != "ParticleEditor")
+		if (name != "ParticleEditor" && name != "DialogueEditor")
 			moduleType = ModuleType(name);
 		return moduleType;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! ModuleType for open, front and close: all 9 present modules, the Particle Editor included.
+	//! ModuleType for wb_module info and open's GetModule read-back: ModuleTypeForRead plus the
+	//! Dialogue Editor, for the U8 re-check (RUNBOOK-LIVE G-3).
+	static typename ModuleTypeForInfo(string name)
+	{
+		if (name == "DialogueEditor")
+			return ModuleType(name);
+		return ModuleTypeForRead(name);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! ModuleType for open, front and close: all 10 listed modules, the Particle Editor included.
 	static typename ModuleTypeForOpen(string name)
 	{
 		return ModuleType(name);

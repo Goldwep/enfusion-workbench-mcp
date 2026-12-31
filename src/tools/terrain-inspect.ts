@@ -123,8 +123,8 @@ export function registerTerrainInspect(server: McpServer, client: WorkbenchClien
           const msg = e instanceof Error ? e.message : String(e);
           if (msg.toLowerCase().includes("unknown") || msg.toLowerCase().includes("not found")) {
             return err(
-              `EMCP_WB_Terrain handler not deployed in Workbench. ` +
-                `Deploy mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Terrain.c (see docs/L7-PLAN.md) and reload the editor. ` +
+              "EMCP_WB_Terrain handler not deployed in Workbench. " +
+                "Deploy mod/Scripts/WorkbenchGame/EnfusionMCP/EMCP_WB_Terrain.c (see docs/L7-PLAN.md) and reload the editor. " +
                 `Underlying error: ${msg}`,
             );
           }

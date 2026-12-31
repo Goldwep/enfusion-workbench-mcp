@@ -32,7 +32,7 @@ createChild: New child .et; confirm
 | `editState` | no | no | Edit mode on, root, prefab | none |
 | `addMembers` | yes | yes | Add a prefab under a member | `member`* (string), `prefab`* (string) |
 | `removeMembers` | yes | yes | Remove members | `entities`* (array<string>) |
-| `moveToPrefab` | yes | yes | Move entities into a prefab | `parent`* (string), `entities`* (array<string>), `convertTransform` (bool) |
+| `moveToPrefab` | yes | yes | Move entities into a prefab Refuses: NOT_IN_PROJECT when the parent prefab is not a project file (game addon prefabs are read-only); copy it with wb_prefabs clone first | `parent`* (string), `entities`* (array<string>), `convertTransform` (bool) |
 | `clone` | yes | yes | Copy to a new .et; confirm | `prefab`* (string), `path`* (string), `confirm` (bool) |
 | `createChild` | yes | yes | New child .et; confirm | `prefab`* (string), `path`* (string), `confirm` (bool) |
 
@@ -68,8 +68,8 @@ Ledger rows whose `mcp` links name `mcp:action/wb_prefabs.<action>`. A row that 
 | `createTemplate` | 3 | T5 3 | `api:WorldEditorAPI.CreateEntityTemplate/2`, `mcp:action/wb_prefabs.createTemplate`, `mcp:handler-action/EMCP_WB_Prefabs.createTemplate` |
 | `editState` | 4 | T5 4 | `api:SCR_WorldEditorToolHelper.GetPrefabEditModeEntitySource/0`, `api:WorldEditor.IsPrefabEditMode/0`, `mcp:action/wb_prefabs.editState` |
 | `getAncestor` | 2 | T5 2 | `mcp:action/wb_prefabs.getAncestor`, `mcp:handler-action/EMCP_WB_Prefabs.getAncestor` |
-| `getGuid` | 2 | T2 1, T3 1 | `mcp:action/wb_prefabs.getGuid`, `net:handler/GetPrefabGUID` |
-| `locate` | 3 | T2 2, T3 1 | `mcp:action/wb_prefabs.locate`, `net:handler/LocatePrefabsFromPath`, `net:handler/LocateProject` |
+| `getGuid` | 2 | T3 2 | `mcp:action/wb_prefabs.getGuid`, `net:handler/GetPrefabGUID` |
+| `locate` | 3 | T2 1, T3 2 | `mcp:action/wb_prefabs.locate`, `net:handler/LocatePrefabsFromPath`, `net:handler/LocateProject` |
 | `moveToPrefab` | 3 | T4 3 | `api:WorldEditorAPI.MoveEntitiesToPrefab/4`, `mcp:action/wb_prefabs.moveToPrefab`, `mcp:handler-action/EMCP_WB_Prefabs.moveToPrefab` |
 | `removeMembers` | 4 | T3 4 | `api:WorldEditorAPI.RemovePrefabMembers/1`, `mcp:action/wb_prefabs.removeMembers`, `mcp:handler-action/EMCP_WB_Prefabs.removeMembers` |
-| `save` | 6 | T5 6 | `api:WorldEditorAPI.SaveEntityTemplate/1`, `mcp:action/wb_prefabs.save`, `mcp:handler-action/EMCP_WB_Prefabs.save` |
+| `save` | 6 | T1 2, T3 1, T5 3 | `api:WorldEditorAPI.SaveEntityTemplate/1`, `mcp:action/wb_prefabs.save`, `mcp:handler-action/EMCP_WB_Prefabs.save` |

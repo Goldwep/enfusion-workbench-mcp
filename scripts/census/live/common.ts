@@ -468,6 +468,12 @@ export const LIVE_KINDS = [
   "canvas-gesture",
   "module",
   "plugin",
+  "net-function",
+  "net-handler",
+  "net-field",
+  // L08 (container and schema introspection): E10's id forms, `{ class }` and `{ class, key }`.
+  "schema-class",
+  "schema-key",
 ] as const;
 export type LiveKind = (typeof LIVE_KINDS)[number];
 export type Risk = "safe" | "mutating" | "destructive" | "credential" | "external";
@@ -475,6 +481,12 @@ export type Risk = "safe" | "mutating" | "destructive" | "credential" | "externa
 export type LiveKey = { object_name: string } | { path: string[] };
 /** `{ class }`, only for plugin rows (L11: `plugin:<Class>`). */
 export type PluginKey = { class: string };
+/** Net rows (L12), E04's key forms: `{ handler }`, `{ handler, req }`, `{ handler, resp }`, `{ native }`. */
+export type NetKey =
+  | { handler: string }
+  | { handler: string; req: string }
+  | { handler: string; resp: string }
+  | { native: string };
 export interface ObservedState {
   mode?: "edit" | "play" | "prefab-edit";
   selection?:
@@ -491,9 +503,10 @@ export interface ObservedState {
   script_debug?: "on" | "off";
 }
 export interface LiveObservation {
-  dim: "ui" | "diag" | "schema" | "plugin";
+  dim: "ui" | "diag" | "schema" | "plugin" | "net";
   kind: LiveKind;
   module: string;
+  /** Plugin (L11) and net (L12) lines carry PluginKey / NetKey and are cast at emit (C6.md s.1 (c)). */
   key: LiveKey;
   parent_key: { dim: string; kind: LiveKind; module: string; key: LiveKey } | null;
   origin: "vanilla";
@@ -595,6 +608,19 @@ export function validateLine(line: unknown, enumerator: string): string[] {
     if (o.kind === "plugin") {
       if (!(fields.length === 1 && fields[0] === "class"))
         out.push("a plugin row's key must be exactly { class }");
+    } else if (o.kind === "net-handler" || o.kind === "net-field" || o.kind === "net-function") {
+      const want: Record<string, string[]> = {
+        "net-handler": ["handler"],
+        "net-field": ["handler,req", "handler,resp"],
+        "net-function": ["native"],
+      };
+      if (!want[o.kind].includes(fields.join(",")))
+        out.push(`a ${o.kind} row's key must be exactly {${want[o.kind].join("} or {")}}`);
+      if (o.dim !== "net") out.push(`a ${o.kind} row's dim must be "net"`);
+    } else if (o.kind === "schema-class" || o.kind === "schema-key") {
+      const want = o.kind === "schema-class" ? "class" : "class,key";
+      if (fields.join(",") !== want) out.push(`a ${o.kind} row's key must be exactly {${want}}`);
+      if (o.dim !== "schema") out.push(`a ${o.kind} row's dim must be "schema"`);
     } else if (!(fields.length === 1 && (fields[0] === "object_name" || fields[0] === "path")))
       out.push("key must be exactly { object_name } or { path }");
   }
@@ -796,10 +822,16 @@ export function stateFor(
  */
 export const MODULE_TITLES: Readonly<Record<string, { pattern: string; unverified: boolean }>> = {
   LocalizationEditor: { pattern: "^String Editor$", unverified: false },
-  BehaviorEditor: { pattern: "^Behavior Editor - EMCP2_sandbox$", unverified: false },
+  // F4 2026-12-19: with a document open these three titles name it after " - " (e.g. "Animation
+  // Editor - anims/workspaces/generic/tripods/tripods.aw", "Behavior Editor - EMCP2_sandbox -
+  // ArmaReforger/AI/BehaviorTrees/Waypoints/WP_Animate.bt", "Procedural Animation Editor -
+  // $ArmaReforger:anims/proc/clock_pendulum.pap"), and L01/L07 refused the windows. The prefix
+  // stays anchored at ^ so "Animation Editor" never matches "Procedural Animation Editor ...".
+  // The Audio Editor kept its bare title with a document open.
+  BehaviorEditor: { pattern: "^Behavior Editor - EMCP2_sandbox( - .+)?$", unverified: false },
   AudioEditor: { pattern: "^Audio Editor$", unverified: false },
-  AnimEditor: { pattern: "^Animation Editor$", unverified: false },
-  ProcAnimEditor: { pattern: "^Procedural Animation Editor$", unverified: false },
+  AnimEditor: { pattern: "^Animation Editor( - .+)?$", unverified: false },
+  ProcAnimEditor: { pattern: "^Procedural Animation Editor( - .+)?$", unverified: false },
   ScriptEditor: {
     pattern:
       "^Script Editor( - (Debugging: ArmaReforgerWorkbenchSteamDiag\\.exe on port: \\d+ - )?Configuration: WORKBENCH)?$",
@@ -962,7 +994,50 @@ export interface KindNode {
   underDockOrDialog?: boolean;
   /** The node's child count (an unnamed one-child Group is structural). */
   childCount?: number;
+  /**
+   * F4 C1 (L04): the node sits inside an option host (`isOptionHost`: an Options page or a World
+   * Editor tool panel) or is an item of an options/filter drop-down. A value field there is an
+   * `option` row, not a `control` or `property`.
+   */
+  optionField?: boolean;
+  /**
+   * F4-R5 (L04): with `optionField`, the node sits on the Options dialog's Shortcuts page (host
+   * `ShortcutsOptionsPanel`). A field row of its grid edits one key binding (E06's Options >
+   * Shortcuts table), so it is a `shortcut` row, not an `option`.
+   */
+  shortcutField?: boolean;
 }
+
+/**
+ * F4 C1: a node whose value fields are options. Two hosts, both read in real walks:
+ *   - an Options page: a `*OptionsPanel` class (sf-26 Options walk, 1.8.0.13: `ShortcutsOptionsPanel`
+ *     under `MainOptionsDialog.QStackedWidget`);
+ *   - a World Editor tool panel: automationId ending `.currentToolPanel` (P3-3 gate 2 walk
+ *     p33-g2-04: `worldEditorMain.currentToolDock.currentToolDockContents.currentToolPanel`).
+ */
+export function isOptionHost(n: { className?: string; automationId?: string }): boolean {
+  return (
+    /OptionsPanel$/.test(n.className ?? "") || /(^|\.)currentToolPanel$/.test(n.automationId ?? "")
+  );
+}
+
+/** Value-field control types that are an `option` inside an option host (F4 C1). */
+const OPTION_FIELD_TYPES = new Set([
+  "Edit",
+  "ComboBox",
+  "CheckBox",
+  "Spinner",
+  "Slider",
+  "RadioButton",
+]);
+
+/**
+ * F4-R4 CI-1/CI-2: Edit classes inside an option host that hold no setting, so stay `control`:
+ * the page filter box (`WBEditBox`, unlabelled, a `QLineEditIconButton` child, beside the grid;
+ * 1.9.0.42 Options walks, F4-L1 A1c/A1d) and the read-only HTML diagnostics panes (`QTextEdit`,
+ * Terrain Tool Info & Diags; F4-L1 A2b). `QPlainTextEdit` is not listed (R3-options D5).
+ */
+const NOT_OPTION_FIELD_CLASSES = new Set(["WBEditBox", "QTextEdit"]);
 
 /**
  * The table's answer for one node:
@@ -1036,12 +1111,21 @@ export function kindOf(n: KindNode, enumerator?: string): KindVerdict {
   return kinds.includes(v.kind) ? v : { outOfScope: v.kind };
 }
 
-function rawKindOf(n: KindNode): KindVerdict {
+/** D6 without the enumerator filter (exported for the F4 C1 option tests). */
+export function rawKindOf(n: KindNode): KindVerdict {
   const ct = n.controlType;
   const cls = n.className ?? "";
   const name = n.name ?? "";
   if (n.inSystemMenu || (ct === "MenuBar" && name === "System"))
     return { dismissed: "system-menu" };
+  // F4 C1: a value field of an Options page or tool panel, or a leaf item of an options drop-down.
+  // A category (an expandable grid item, a sub-menu) and a toolbar button keep their own kinds.
+  if (n.optionField && !n.underToolBar) {
+    if (ct === "MenuItem" && !n.hasSubPopup) return { kind: "option" };
+    if (ct === "TreeItem" && n.inPropertyGrid && !n.expandable)
+      return { kind: n.shortcutField ? "shortcut" : "option" };
+    if (OPTION_FIELD_TYPES.has(ct) && !NOT_OPTION_FIELD_CLASSES.has(cls)) return { kind: "option" };
+  }
   if (ct === "Window") {
     if (n.isModuleRoot) return { kind: "window" };
     if (cls === "QDockWidget") return { kind: "dock" };
@@ -1075,6 +1159,10 @@ function rawKindOf(n: KindNode): KindVerdict {
       ? { kind: "control" }
       : { deferred: "sampled: a data item outside a dock or dialog" };
   if (CONTROL_TYPES.has(ct)) return { kind: "control" };
+  // F4 C3(b): a slider or spin box on a toolbar is a value control like the Edit and ComboBox
+  // beside it (1.9.0.42 Font and Texture walks: QSlider and QSpinBox under QToolBar). Left
+  // deferred, it kept every such toolbar from a children_count in L01 and L03 (g3g7 G3-C).
+  if ((ct === "Slider" || ct === "Spinner") && n.underToolBar) return { kind: "control" };
   if (STRUCTURAL_TYPES.has(ct)) return { dismissed: `structural-${ct.toLowerCase()}` };
   if (ct === "Separator") return { dismissed: "structural-separator" };
   if (ct === "Group" && !name.trim() && (cls === "QToolBarSeparator" || n.childCount === 0))
@@ -1084,6 +1172,70 @@ function rawKindOf(n: KindNode): KindVerdict {
   if (ct === "Group" && !name.trim() && n.childCount === 1)
     return { dismissed: "structural-group" };
   return { deferred: `unkinded ${ct}` };
+}
+
+// ── Volatile names (F4 C3(c)) ───────────────────────────────────────────────────
+
+/**
+ * Names that carry live data rather than identity, and the stable key segment each takes. The
+ * label keeps the text read; only the key drops the volatile part, so the same widget keeps one id
+ * across builds, browsed folders and camera moves. Each rule is from committed observations:
+ *   build-version  status-bar `Version 1.9.0.37 (production)` beside `Version 1.9.0.42 (production)`
+ *                  (L01/L03 1.9.0.37 and 1.9.0.42; g9ui K02: 10 stale rows)
+ *   item-count     a browser's `5 items`, `152 items`, `155 items`, `13380 items`, `13639 items`
+ *                  (L01 1.9.0.42; state.jsonl carries several counts of one widget; g9ui K12)
+ *   coordinates    World Editor status `0.00 400.00 0.00 [dir: 0.000 0.000 1.000 = north]`
+ *                  (L01 1.9.0.37)
+ *   recent-file    a File menu MRU entry `EMCP2_sandbox/_throwaway/W12/worlds/EMCP_W12_Tiny.ent`
+ *                  (L02 1.9.0.37; g9ui K04); opt-in (`recentFile`), for menu items only: the same
+ *                  shape is a resource path in a list (the Imageset texture list,
+ *                  `UI/Textures/WidgetLibrary/ScrollBarRectangles.edds`), which is data, not chrome
+ */
+export const VOLATILE_NAME_RULES: ReadonlyArray<{
+  id: string;
+  test: RegExp;
+  stable: (name: string) => string;
+  optIn?: "recentFile";
+}> = [
+  {
+    id: "build-version",
+    test: /^Version \d+(?:\.\d+){3}\b/,
+    stable: (s) => s.replace(/^Version \d+(?:\.\d+){3}\b/, "Version"),
+  },
+  { id: "item-count", test: /^\d+ items?$/, stable: () => "N items" },
+  {
+    id: "coordinates",
+    test: /^-?\d+(?:\.\d+)?(?:\s+-?\d+(?:\.\d+)?){2}(?:\s+\[dir:[^\]]*\])?$/,
+    stable: () => "coordinates",
+  },
+  {
+    id: "recent-file",
+    test: /^[^\s\\/][^\\/]*(?:[\\/][^\\/]+)+\.[A-Za-z0-9]{1,8}$/,
+    stable: () => "recent file",
+    optIn: "recentFile",
+  },
+];
+
+/**
+ * The key segment for a normalised name: its stable part when a volatile rule matches (with the
+ * rule id), else the name itself and no rule. An empty name is returned as it is. `recentFile`
+ * turns on the menu-only MRU rule.
+ */
+export function stableKeyName(
+  name: string,
+  o: { recentFile?: boolean } = {},
+): { name: string; rule?: string } {
+  if (!name) return { name };
+  for (const r of VOLATILE_NAME_RULES) {
+    if (r.optIn === "recentFile" && !o.recentFile) continue;
+    if (r.test.test(name)) return { name: normalizeLabel(r.stable(name)), rule: r.id };
+  }
+  return { name };
+}
+
+/** The note a line carries when its key dropped volatile text. */
+export function volatileKeyNote(rule: string): string {
+  return `the name holds live data (${rule}); the key keeps its stable part`;
 }
 
 /**
@@ -1153,6 +1305,12 @@ export interface WalkerOptions {
   lane?: WalkerLane;
   /** The handler port (`--port`, default DEFAULT_PORT). */
   port?: number;
+  /**
+   * F4 C3 (DEC-115 draft, S1(a)): `--tab-page <tab row id>`, L01 only. The walk is taken with that
+   * tab selected and the step emits only the tab's line (with its children_count) and the rows of
+   * its page, so the normaliser merges it beside the base walk instead of superseding it.
+   */
+  tabPage?: string;
 }
 
 /** The lane identity a kernel passes on (walk.ts `--really --id`, child processes). */
@@ -1191,6 +1349,34 @@ export interface WalkerToolResponse {
   next?: string;
   warnings?: string[];
   [extra: string]: unknown;
+}
+
+/** The module name of the launcher walk (L14, sitting P4-4): a launch with no project. */
+export const LAUNCHER_MODULE = "Launcher";
+
+/**
+ * DEC-032 (A278): a walker drives only the Workbench its lease records. Every module but the
+ * launcher needs the lease to record the sandbox project. The launcher walk is the reverse: its
+ * pre-flight variant opens no project, so the lease must record none (a lease that records a
+ * project belongs to an editor launch, where no launcher window is the target). The first run of
+ * P4-4 on 1.9.0.42 was refused here because the gate asked every module for a project.
+ * Returns the refusal text, or null to go on.
+ */
+export function leaseProjectRefusal(
+  module: string,
+  leaseProject: string | null,
+  sandboxGproj: string,
+): string | null {
+  if (module === LAUNCHER_MODULE) {
+    return leaseProject === null
+      ? null
+      : `refused: the lease records the project ${leaseProject}; the launcher walk runs on a launcher-walk launch, which records none`;
+  }
+  if (leaseProject === null)
+    return "refused: the lease records no project: run preflight.ts (default variant) first";
+  if (resolve(leaseProject).toLowerCase() !== resolve(sandboxGproj).toLowerCase())
+    return `refused: the lease records the project ${leaseProject}, not ${sandboxGproj}`;
+  return null;
 }
 
 /** The tool client of a step, train2's shape: `tool(name, args)` and a raw `net(api, params, ms)`. */
@@ -1570,7 +1756,7 @@ export interface WalkerDef {
   script: string;
   /** The module a dry run plans for when `--module` is not given. */
   defaultModule: string;
-  steps: (opts: Pick<WalkerOptions, "module" | "state" | "allowOwned">) => WalkerStep[];
+  steps: (opts: Pick<WalkerOptions, "module" | "state" | "allowOwned" | "tabPage">) => WalkerStep[];
 }
 
 export interface RunWalkerOverrides {
@@ -1625,6 +1811,7 @@ const VALUED = [
   "lease-path",
   "marker-path",
   "port",
+  "tab-page",
 ] as const;
 const FLAGS = ["really", "allow-owned"] as const;
 
@@ -1706,8 +1893,19 @@ export function realWalkerClient(port: number): WalkerClient {
       switch (name) {
         case "wb_module": {
           const { runModule } = await import("../../../src/tools/wb-module.js");
+          const wb = await c();
+          // A step is its own process, so the client's mode starts unknown and the menu gate
+          // answers WRONG_MODE to a World Editor item (seen live on 2026-12-01, L09 toggles). Read
+          // the state once first, as the gate's own message tells a caller to (wb_state).
+          if (wb.state.mode === "unknown") {
+            try {
+              await wb.call<Record<string, unknown>>("EMCP_WB_GetState", {}, { access: "read" });
+            } catch {
+              // the tool call below reports the failure in its own words
+            }
+          }
           return (await runModule(
-            await c(),
+            wb,
             args as unknown as Parameters<typeof runModule>[1],
           )) as unknown as WalkerToolResponse;
         }
@@ -1815,7 +2013,16 @@ export async function runWalker(
     say(`--module ${module} is not a census module`);
     return EXIT.usage;
   }
-  const sel = { module, state, allowOwned: args.flags.has("allow-owned") };
+  const tabPage = o["tab-page"];
+  if (tabPage !== undefined && def.enumerator !== "L01") {
+    say("--tab-page is an L01 option (F4 C3)");
+    return EXIT.usage;
+  }
+  if (tabPage !== undefined && !tabPage.startsWith(`ui:${module}/tab/`)) {
+    say(`--tab-page must be a tab row id of ${module} (ui:${module}/tab/...)`);
+    return EXIT.usage;
+  }
+  const sel = { module, state, allowOwned: args.flags.has("allow-owned"), tabPage };
   const steps = def.steps(sel);
   const plan = walkerPlan(steps, sel);
   const check = checkPlan(plan, over.policy ?? loadPolicy(), { script: def.script });
@@ -1877,15 +2084,9 @@ export async function runWalker(
       : lane.recordedProject();
   if (leaseProject !== undefined) {
     const gproj = join(resolve(o.sandbox), `${SANDBOX_NAME}.gproj`);
-    if (leaseProject === null || resolve(leaseProject).toLowerCase() !== gproj.toLowerCase()) {
-      say(
-        toPlaceholders(
-          leaseProject === null
-            ? "refused: the lease records no project: run preflight.ts (default variant) first"
-            : `refused: the lease records the project ${leaseProject}, not ${gproj}`,
-          { ...ph, sandbox: resolve(o.sandbox) },
-        ),
-      );
+    const refusal = leaseProjectRefusal(module, leaseProject, gproj);
+    if (refusal) {
+      say(toPlaceholders(refusal, { ...ph, sandbox: resolve(o.sandbox) }));
       return EXIT.refused;
     }
   }
@@ -1909,7 +2110,12 @@ export async function runWalker(
     return EXIT.usage;
   }
   // A277: the handlers that answer must be the ones in this tree, and the evidence says which.
-  const stampOf = over.handlerStamp ?? (over.deps ? undefined : () => pingStamp(port));
+  // The launcher walk has no handlers to ask: its launch opens no project, so no script loads and
+  // nothing listens on the port. Its steps are passive UI Automation reads only (P4-4).
+  const stampOf =
+    module === LAUNCHER_MODULE
+      ? undefined
+      : (over.handlerStamp ?? (over.deps ? undefined : () => pingStamp(port)));
   let handlerStamp: string | undefined;
   if (stampOf) {
     const stamp = await stampOf();
@@ -1941,6 +2147,7 @@ export async function runWalker(
       handlerStamp,
       lane: { id: lane.id, leasePath: o["lease-path"], markerPath: o["marker-path"] },
       port,
+      ...(tabPage !== undefined ? { tabPage } : {}),
     });
     for (const rec of r.records) say(`${rec.step}: ${rec.status}`);
     if (r.message)

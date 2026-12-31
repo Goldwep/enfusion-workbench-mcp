@@ -3,7 +3,7 @@
  *
  *   npx --no tsx scripts/census/live/L09-actions.ts [--out <plan.json>] [--outline <file>] [--module <Id>]
  *   npx --no tsx scripts/census/live/L09-actions.ts --really --id <lane> --sandbox <dir> --run-dir <dir>
- *       --module WorldEditor [--state mode=edit,selection=none] --from p4-l09-ledger
+ *       --build <tag> --module WorldEditor [--state mode=edit,selection=none] --from p4-l09-ledger
  *
  * The battery is derived from policy.json `execute_action.allow_list`, never hand-written: each entry
  * is classified once (`classifyAllowList`).
@@ -323,7 +323,7 @@ function toggleStep(
     title: `wb_module action ${item.module} ${label} with the "${item.dock}" dock count before and after; toggled back only when the count moved`,
     risk: "reversible",
     timeout_ms: 2 * 30_000 + 3 * 30_000,
-    expected: `pass: count c, then not c, then c; or ENGINE_FALSE recorded once (a label the handler does not match is data)`,
+    expected: "pass: count c, then not c, then c; or ENGINE_FALSE recorded once (a label the handler does not match is data)",
     kill_criterion:
       "oracle unreadable before the first send: nothing sent; a new window: STOP; a dialog-like window: HANDOFF; any timeout: no retry",
     side_effects: [`the ${item.dock} dock toggles at most twice`],

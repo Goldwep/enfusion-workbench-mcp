@@ -37,9 +37,9 @@ Ledger rows whose `mcp` links name `mcp:action/behavior_tree.<action>`. A row th
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `create` | 2 | T2 1, T3 1 | `file:.bt`, `mcp:action/behavior_tree.create` |
-| `diff` | 2 | T2 1, T3 1 | `file:.bt`, `mcp:action/behavior_tree.diff` |
-| `edit` | 2 | T2 1, T3 1 | `file:.bt`, `mcp:action/behavior_tree.edit` |
-| `inspect` | 2 | T2 1, T3 1 | `file:.bt`, `mcp:action/behavior_tree.inspect` |
-| `nodes` | 2 | T2 1, T3 1 | `file:.bt`, `mcp:action/behavior_tree.nodes` |
-| `validate` | 2 | T2 1, T3 1 | `file:.bt`, `mcp:action/behavior_tree.validate` |
+| `create` | 2 | T3 2 | `file:.bt`, `mcp:action/behavior_tree.create` |
+| `diff` | 2 | T3 2 | `file:.bt`, `mcp:action/behavior_tree.diff` |
+| `edit` | 2 | T3 2 | `file:.bt`, `mcp:action/behavior_tree.edit` |
+| `inspect` | 2 | T3 2 | `file:.bt`, `mcp:action/behavior_tree.inspect` |
+| `nodes` | 2 | T3 2 | `file:.bt`, `mcp:action/behavior_tree.nodes` |
+| `validate` | 2 | T3 2 | `file:.bt`, `mcp:action/behavior_tree.validate` |

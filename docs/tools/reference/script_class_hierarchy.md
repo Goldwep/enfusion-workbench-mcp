@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/script_class_hierarchy.<action>`.
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `file:.c` |
+| `run` | 1 | T3 1 | `file:.c` |

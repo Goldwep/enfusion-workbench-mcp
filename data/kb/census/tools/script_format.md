@@ -2,7 +2,7 @@
 
 Apply safe formatting fixes to an Enforce Script `.c` file: strip trailing whitespace, ensure single trailing newline, collapse blank-line runs.
 
-Row: mcp:tool/script_format. Tier T0/T5.
+Row: mcp:tool/script_format. Tier T2/T5.
 
 ## Actions (1)
 

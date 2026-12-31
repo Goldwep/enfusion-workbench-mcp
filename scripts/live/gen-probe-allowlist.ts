@@ -173,7 +173,7 @@ export interface ProbePolicy extends CensusPolicy {
 function literalProblem(s: string): string | null {
   if (s === "") return "is empty";
   if (s !== s.trim()) return "has leading or trailing white space";
-  // eslint-disable-next-line no-control-regex
+   
   if (/[\u0000-\u001f\u007f]/.test(s)) return "holds a control character";
   if (s.includes('"')) return "holds a double quote";
   if (s.includes("\\")) return "holds a backslash";
@@ -611,7 +611,9 @@ export function main(argv: string[]): number {
     let drift = 0;
     for (const o of outputs) {
       const rel = o.file.slice(REPO_ROOT.length + 1).replace(/\\/g, "/");
-      const current = existsSync(o.file) ? readFileSync(o.file, "utf-8") : null;
+      const raw = existsSync(o.file) ? readFileSync(o.file, "utf-8") : null;
+      // A CRLF checkout of an LF generated file is not drift (W1).
+      const current = raw === null ? null : raw.replace(/\r\n/g, "\n");
       if (check) {
         if (current !== o.text) {
           console.log(`DRIFT ${rel}: differs from what the policy generates`);

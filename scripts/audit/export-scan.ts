@@ -12,24 +12,24 @@
  *
  * Options:
  *   --allow <file>      export filter (default scripts/export-allow.json)
- *   --names <file>      untracked file of owner identity strings, one literal per line
- *                       (# starts a comment). EXPORT_SCAN_NAMES (comma separated) adds more.
- *   --no-auto-names     do not add the OS account name and the repo's git user.email
  *   --max-mb <n>        size limit in MiB (default 50, GitHub's push warning)
  *   --json              print the findings as JSON instead of text
  *
  * Rules (each finding carries rule, file, line, column, excerpt):
- *   user-path         a home folder with a concrete account name (C:\Users\<name>, /home/<name>, /Users/<name>)
- *   owner-identity    an owner identity string (names file, env, OS account name, git user.email)
- *   email             an e-mail address that is not an obvious placeholder or no-reply address
- *   steam-id          a Steam64 id (also the one in a Workbench `.projectList_app<id>_user<id>.conf` name)
- *   registry          an HKCU / HKEY_USERS path, or a Windows account SID
- *   exe-strings       raw executable strings: census quotes with an `exe:0x` offset, MSVC RTTI names, PDB paths
+ *   exe-strings       raw executable strings: any exe:0x offset (four or more hex digits), MSVC RTTI names, PDB paths
  *   executable        a PE or ELF binary in the tree
  *   large-file        a file over the size limit (and `near-limit` from 90 percent of it)
  *   secret            a token, key or private key shape
  *   disallowed-path   a path the export should not carry (programme internals, census evidence, _scratch, local config)
+ *   withheld-id       the id of a ledger row known only from the executable (decision D4); needs the
+ *                     source ledger, so it runs in the --repo form only
+ *   withheld-name     a class, widget or switch name known only from the executable (decision D4);
+ *                     --repo form only, like withheld-id
  *   vanilla-asset     an Enfusion resource file outside the authored roots, or a Bohemia copyright header
+ *
+ * The personal-identity rules (home paths, owner names, e-mail, Steam id, registry/SID) were
+ * removed on the owner's ruling of 2026-12-18 after a sweep found none of the owner's identifiers
+ * in the export tree; this scan keeps the release-hygiene rules only.
  *
  * Exit codes: 0 no findings, 1 findings, 2 usage or git error.
  */
@@ -46,33 +46,32 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { userInfo } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   DEFAULT_EXPORT_ALLOW_PATH,
   applyTransforms,
   filterEntries,
+  findWithheldIds,
   loadExportAllow,
   readTree,
+  withheldInTree,
   type TransformRecord,
   type TreeEntry,
+  type Withheld,
 } from "../export-public.js";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export type Rule =
-  | "user-path"
-  | "owner-identity"
-  | "email"
-  | "steam-id"
-  | "registry"
   | "exe-strings"
   | "executable"
   | "large-file"
   | "near-limit"
   | "secret"
   | "disallowed-path"
+  | "withheld-id"
+  | "withheld-name"
   | "vanilla-asset";
 
 export interface Finding {
@@ -88,12 +87,12 @@ export interface Finding {
 }
 
 export interface ScanOptions {
-  /** Owner identity literals (case-insensitive, whole word). */
-  names?: string[];
   /** Size limit in bytes (default 50 MiB). */
   maxBytes?: number;
   /** Enfusion resource files are allowed under these path prefixes. */
   authoredRoots?: string[];
+  /** Ids and names the export withholds (`withheldInTree` of the source tree). */
+  withheld?: Withheld;
 }
 
 export interface ScanResult {
@@ -106,69 +105,11 @@ export interface ScanResult {
 
 export const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
 
-/** Account names that are placeholders, not a person. Compared case-insensitively. */
-const PLACEHOLDER_USERS = new Set(
-  [
-    "user",
-    "users",
-    "username",
-    "user_name",
-    "yourname",
-    "your-name",
-    "yourusername",
-    "you",
-    "me",
-    "name",
-    "public",
-    "default",
-    "default user",
-    "all users",
-    "administrator",
-    "runneradmin",
-    "x",
-    "xxx",
-    "foo",
-    "test",
-    "tester",
-    "example",
-    "someone",
-    "alice",
-    "bob",
-    "...",
-    "…",
-  ].map((s) => s.toLowerCase()),
-);
-
-/** First character of a placeholder segment: <user>, %USERNAME%, $USER, {user}, *, ... */
-const PLACEHOLDER_START = /^[<%${*.…[(]/;
-
 // Built from parts so this file does not match its own rules when it is exported.
 const BS = "\\\\";
-const HOME_WIN = new RegExp(
-  `\\b[A-Za-z]:(?:${BS}|/)+Users(?:${BS}|/)+([^${BS}/\\s"'\`<>|:*?,;]+)`,
-  "g",
-);
-const HOME_NIX = new RegExp("(?<![\\w.:])/(?:home|Users)/([A-Za-z0-9._-]+)(?=/)", "g");
-const EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/g;
-const EMAIL_PLACEHOLDER =
-  /(?:@example\.(?:com|org|net|invalid)|\.example$|\.invalid$|\.test$|\.local$|noreply|no-reply|@users\.noreply\.github\.com|@localhost)/i;
-const STEAM64 = new RegExp(`(?<!\\d)${"7656"}119\\d{10}(?!\\d)`, "g");
-/**
- * Registry data, not registry key names: a Windows account SID, a key under HKEY_USERS\<SID>,
- * or a .reg export header for a user hive followed by a value line (raw or JSON-escaped).
- * A bare key name such as the product key carries no user data and is not reported.
- */
-const NL = `(?:\\r?\\n|${BS}r${BS}n|${BS}n)`;
-const REGISTRY = new RegExp(
-  [
-    "\\bS-1-5-21-\\d{6,10}-\\d{6,10}-\\d{6,10}(?:-\\d{3,7})?\\b",
-    `\\[HKEY_(?:CURRENT_USER|USERS)(?:${BS}|/)[^\\]\\r\\n]*\\]${NL}+${BS}?"[^"\\r\\n]*${BS}?"=`,
-  ].join("|"),
-  "g",
-);
 const EXE_STRINGS = new RegExp(
   [
-    '"ref"\\s*:\\s*"exe:0x[0-9A-Fa-f]+"',
+    "\\bexe:0x[0-9A-Fa-f]{4,}",
     "\\.\\?A[VU][A-Za-z_][A-Za-z0-9_@]*@@",
     "\\?\\?_[7R][0-9A-Za-z_]*@",
     `\\b[A-Za-z]:(?:${BS}|/)[^"'\\s]*\\.pdb\\b`,
@@ -265,15 +206,6 @@ function cut(s: string): string {
   return s.length > 120 ? `${s.slice(0, 117)}...` : s;
 }
 
-function escapeRe(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function isPlaceholderUser(name: string): boolean {
-  const n = name.toLowerCase();
-  return PLACEHOLDER_START.test(name) || PLACEHOLDER_USERS.has(n) || /^x+$/.test(n);
-}
-
 function sniff(path: string): Buffer {
   const fd = openSync(path, "r");
   try {
@@ -287,8 +219,22 @@ function sniff(path: string): Buffer {
 
 // ── Scanning ─────────────────────────────────────────────────────────────────
 
+/**
+ * Every exclusive name in `text` (a `standIns` key that is not a row id), with its offset. The
+ * export replaces these names only in the files `withhold-ids` and `redact-e05` cover; in any
+ * other shipped file nothing hides them. A switch matches with one dash only: the repository's own
+ * `--flag` options are not the Workbench switch `-flag`.
+ */
+export function findWithheldNames(text: string, w: Withheld): { index: number; text: string }[] {
+  if (!w.pattern) return [];
+  return [...text.matchAll(w.pattern)]
+    .filter((m) => w.standIns.has(m[0]) && !w.rows.has(m[0]))
+    .filter((m) => !(m[0].startsWith("-") && text[m.index - 1] === "-"))
+    .map((m) => ({ index: m.index, text: m[0] }));
+}
+
 /** Scans one file's text. `file` is the reported path. */
-export function scanText(file: string, text: string, names: readonly string[] = []): Finding[] {
+export function scanText(file: string, text: string, withheld?: Withheld): Finding[] {
   const out: Finding[] = [];
   let starts: number[] | undefined;
   const at = (rule: Rule, index: number, match: string): void => {
@@ -304,26 +250,14 @@ export function scanText(file: string, text: string, names: readonly string[] = 
     }
   };
 
-  each(HOME_WIN, (m) => {
-    if (!isPlaceholderUser(m[1])) at("user-path", m.index, m[0]);
-  });
-  each(HOME_NIX, (m) => {
-    if (!isPlaceholderUser(m[1])) at("user-path", m.index, m[0]);
-  });
-  each(EMAIL, (m) => {
-    if (!EMAIL_PLACEHOLDER.test(m[0])) at("email", m.index, m[0]);
-  });
-  each(STEAM64, (m) => at("steam-id", m.index, m[0]));
-  each(REGISTRY, (m) => at("registry", m.index, m[0]));
   each(EXE_STRINGS, (m) => at("exe-strings", m.index, m[0]));
   each(SECRET, (m) => {
     if (!SECRET_PLACEHOLDER.test(m[0])) at("secret", m.index, m[0]);
   });
   each(BOHEMIA_COPYRIGHT, (m) => at("vanilla-asset", m.index, m[0]));
-  for (const name of names) {
-    if (name.trim().length < 3) continue;
-    const re = new RegExp(`(?<![A-Za-z0-9])${escapeRe(name.trim())}(?![A-Za-z0-9])`, "gi");
-    each(re, (m) => at("owner-identity", m.index, m[0]));
+  if (withheld) {
+    for (const m of findWithheldIds(text, withheld)) at("withheld-id", m.index, m.text);
+    for (const m of findWithheldNames(text, withheld)) at("withheld-name", m.index, m.text);
   }
   return out;
 }
@@ -363,7 +297,6 @@ function walk(root: string, dir: string, acc: string[]): void {
 export function scanTree(root: string, options: ScanOptions = {}): ScanResult {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const roots = options.authoredRoots ?? DEFAULT_AUTHORED_ROOTS;
-  const names = options.names ?? [];
   const files: string[] = [];
   walk(root, root, files);
   files.sort();
@@ -393,7 +326,7 @@ export function scanTree(root: string, options: ScanOptions = {}): ScanResult {
       continue;
     }
     if (head.includes(0)) continue; // other binary: no text rules
-    findings.push(...scanText(file, readFileSync(abs, "utf-8"), names));
+    findings.push(...scanText(file, readFileSync(abs, "utf-8"), options.withheld));
   }
   return { files: files.length, bytes, findings };
 }
@@ -420,7 +353,8 @@ function realPath(p: string): string {
 /**
  * Writes the allow-listed tree of `rev` under `out` with each blob's exact bytes, after the
  * allow-list's export transforms (the same `applyTransforms` as `export-public.ts`). Returns the
- * entries written; `onTransform` hears each file a transform rewrote. Refuses an `out` inside
+ * entries written; `onTransform` hears each file a transform rewrote and `onWithheld` gets the ids
+ * and names the export withholds. Refuses an `out` inside
  * the repository or one that is not empty.
  */
 export async function materializeExport(
@@ -429,6 +363,7 @@ export async function materializeExport(
   out: string,
   allowPath: string = DEFAULT_EXPORT_ALLOW_PATH,
   onTransform?: (record: TransformRecord) => void,
+  onWithheld?: (withheld: Withheld) => void,
 ): Promise<TreeEntry[]> {
   const repoTop = realPath(
     execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: repo, encoding: "utf-8" }).trim(),
@@ -445,6 +380,8 @@ export async function materializeExport(
   const allow = loadExportAllow(allowPath);
   const { included } = filterEntries(readTree(repo, rev), allow);
   const blobs = included.filter((e) => e.mode !== "120000");
+  const withheld = withheldInTree(repo, blobs, allow);
+  onWithheld?.(withheld);
 
   // One `git cat-file --batch` process streams every blob.
   await new Promise<void>((done, fail) => {
@@ -468,7 +405,7 @@ export async function materializeExport(
         const raw = buf.subarray(nl + 1, nl + 1 + size);
         let body: Buffer;
         try {
-          const t = applyTransforms(blobs[i].path, raw, allow);
+          const t = applyTransforms(blobs[i].path, raw, allow, withheld);
           body = t.body;
           for (const r of t.records) onTransform?.(r);
         } catch (e) {
@@ -495,39 +432,6 @@ export async function materializeExport(
   return included;
 }
 
-// ── Names ────────────────────────────────────────────────────────────────────
-
-/** Reads owner identity strings from a file, the environment and (optionally) the machine. */
-export function collectNames(opts: { namesFile?: string; auto: boolean; repo?: string }): string[] {
-  const names = new Set<string>();
-  if (opts.namesFile) {
-    for (const raw of readFileSync(opts.namesFile, "utf-8").split(/\r?\n/)) {
-      const s = raw.trim();
-      if (s && !s.startsWith("#")) names.add(s);
-    }
-  }
-  for (const s of (process.env.EXPORT_SCAN_NAMES ?? "").split(","))
-    if (s.trim()) names.add(s.trim());
-  if (opts.auto) {
-    try {
-      const u = userInfo().username;
-      if (u) names.add(u);
-    } catch {
-      /* no account name */
-    }
-    try {
-      const email = execFileSync("git", ["config", "user.email"], {
-        cwd: opts.repo ?? process.cwd(),
-        encoding: "utf-8",
-      }).trim();
-      if (email) names.add(email);
-    } catch {
-      /* no git e-mail */
-    }
-  }
-  return [...names];
-}
-
 // ── CLI ──────────────────────────────────────────────────────────────────────
 
 interface CliOptions {
@@ -536,14 +440,12 @@ interface CliOptions {
   rev?: string;
   out?: string;
   allow?: string;
-  names?: string;
-  auto: boolean;
   maxMb: number;
   json: boolean;
 }
 
 export function parseScanArgs(argv: string[]): CliOptions {
-  const o: CliOptions = { auto: true, maxMb: 50, json: false };
+  const o: CliOptions = { maxMb: 50, json: false };
   const val = (i: number, flag: string): string => {
     const v = argv[i];
     if (!v || v.startsWith("--")) throw new Error(`${flag} needs a value`);
@@ -556,8 +458,6 @@ export function parseScanArgs(argv: string[]): CliOptions {
     else if (a === "--rev") o.rev = val(++i, a);
     else if (a === "--out") o.out = val(++i, a);
     else if (a === "--allow") o.allow = resolve(val(++i, a));
-    else if (a === "--names") o.names = resolve(val(++i, a));
-    else if (a === "--no-auto-names") o.auto = false;
     else if (a === "--max-mb") o.maxMb = Number(val(++i, a));
     else if (a === "--json") o.json = true;
     else throw new Error(`unknown argument: ${a}`);
@@ -581,10 +481,16 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   let root = o.dir ? resolve(o.dir) : "";
+  let withheld: Withheld | undefined;
   try {
     if (!o.dir) {
-      const written = await materializeExport(o.repo!, o.rev!, o.out!, o.allow, (t) =>
-        console.error(`export-scan: ${t.transform} rewrote ${t.changed} lines of ${t.path}`),
+      const written = await materializeExport(
+        o.repo!,
+        o.rev!,
+        o.out!,
+        o.allow,
+        (t) => console.error(`export-scan: ${t.transform} rewrote ${t.changed} lines of ${t.path}`),
+        (w) => (withheld = w),
       );
       root = resolve(o.out!);
       console.error(`export-scan: wrote ${written.length} files of ${o.rev} to ${root}`);
@@ -593,8 +499,7 @@ export async function main(argv: string[]): Promise<number> {
     console.error(`export-scan: ${e instanceof Error ? e.message : String(e)}`);
     return 2;
   }
-  const names = collectNames({ namesFile: o.names, auto: o.auto, repo: o.repo });
-  const result = scanTree(root, { names, maxBytes: o.maxMb * 1024 * 1024 });
+  const result = scanTree(root, { maxBytes: o.maxMb * 1024 * 1024, withheld });
   if (o.json) {
     console.log(JSON.stringify(result, null, 2));
   } else {

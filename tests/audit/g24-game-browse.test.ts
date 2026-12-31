@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PakVirtualFS, type VfsEntry } from "../../src/pak/vfs.js";
 import { fileNameFilter, registerGameBrowse } from "../../src/tools/game-browse.js";
+import { fileNameFilter as sharedFileNameFilter } from "../../src/utils/dir-listing.js";
 import { captureTool, makeConfig, textOf, type ToolHandler } from "../tools/_tool-harness.js";
 
 // Exact-case tree, like the real VFS: the paks hold split pairs such as 'UI' / 'ui'.
@@ -80,6 +81,11 @@ describe("A100: game_browse pattern forms", () => {
     const g = textOf(await handler({ path: "Scripts/Game/Character", pattern: "SCR_*.c" }));
     expect(g).toMatch(/Total: 1 files/);
     expect(g).toMatch(/SCR_CharacterA\.c/);
+  });
+
+  // S45: one copy of the filter, re-exported from dir-listing.
+  it("fileNameFilter is the dir-listing function", () => {
+    expect(fileNameFilter).toBe(sharedFileNameFilter);
   });
 
   it("fileNameFilter matches case aside", () => {

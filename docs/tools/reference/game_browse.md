@@ -15,7 +15,7 @@ Browse base game data files (scripts, prefabs, configs). Shows both unpacked fil
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `path` | string | no | Subdirectory to list (e.g., 'Prefabs/Weapons', 'Scripts/Game/Character'). Omit for root. Default: `""`. |
-| `pattern` | string | no | File extension filter (e.g., '*.et', '*.xob', '*.c') |
+| `pattern` | string | no | File filter: an extension ('*.et', '.et' or 'et') or a file-name glob with * and ? ('SCR_*.c'). Case is ignored. |
 
 ## Linked census rows
 
@@ -23,4 +23,4 @@ Ledger rows whose `mcp` links name `mcp:action/game_browse.<action>`. A row that
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 4 | T2 4 | `file:.c`, `file:.conf`, `file:.et` |
+| `run` | 4 | T3 4 | `file:.c`, `file:.conf`, `file:.et` |

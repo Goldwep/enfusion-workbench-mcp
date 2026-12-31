@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkPlan } from "../../scripts/live/dry-run.js";
+import { acquireLease } from "../../src/workbench/lease.js";
 import { REPO_ROOT, SANDBOX_NAME } from "../../scripts/live/paths.js";
 import { loadPolicy } from "../../scripts/live/policy.js";
 import { validateQueue } from "../../scripts/live/preflight.js";
@@ -293,7 +294,7 @@ describe("W5 battery: writes stay under _throwaway/W5/", () => {
     const src = readFileSync(join(REPO_ROOT, SCRIPT_PATH), "utf-8");
     expect(src).toContain("loadCliPolicy().verbs.has(verb)");
     const cli = offlinePlan(steps).filter((c) => c.tool === "wb_cli_run");
-    expect(cli.map((c) => c.action).sort()).toEqual(["navmeshBake", "navmeshGenerate"]);
+    expect(cli.map((c) => c.action).sort()).toEqual(["navmeshBake"]);
     for (const c of cli) expect(c.params.confirm).not.toBe(true);
   });
 });
@@ -338,7 +339,7 @@ describe("W5 battery: helpers and selection", () => {
     ).toMatchObject({ ok: false, code: "GATED" });
     expect(
       legacyResponse("x", {
-        content: [{ type: "text", text: "navmeshGenerate: NOT_ALLOWLISTED by policy" }],
+        content: [{ type: "text", text: "forceSaveAll: NOT_ALLOWLISTED by policy" }],
         isError: true,
       }),
     ).toMatchObject({ ok: false, code: "NOT_ALLOWLISTED" });
@@ -854,6 +855,50 @@ describe("W5 battery: plant, bake and rollback", () => {
       probe: { result: string };
     };
     expect(rec2.probe.result).toBe("KILLED");
+  });
+
+  it("bake --really still reads the real lease when --lease-path points elsewhere", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "emcp-w5-lease-"));
+    try {
+      const real = join(dir, "real.lease.json");
+      acquireLease(real, { session: `registered:${process.pid}-abc123`, purpose: "other session" });
+      const argv = (extra: string[]) => [
+        "bake",
+        "--really",
+        "--id",
+        "t1",
+        "--sandbox",
+        `C:/x/${SANDBOX_NAME}`,
+        "--sitting-dir",
+        SIT,
+        "--lease-path",
+        join(dir, "custom.lease.json"),
+        ...extra,
+      ];
+      const lines: string[] = [];
+      const io = bakeIo();
+      const code = await main(argv([]), {
+        out: (l) => lines.push(l),
+        platform: "win32",
+        leaseHeld: true,
+        realLeasePath: real,
+        bakeIo: io,
+      });
+      expect(code).toBe(EXIT.refused);
+      expect(lines.join(" ")).toMatch(/held by registered:/);
+      // a free real lease does not block
+      const freeLines: string[] = [];
+      await main(argv([]), {
+        out: (l) => freeLines.push(l),
+        platform: "win32",
+        leaseHeld: true,
+        realLeasePath: join(dir, "none.lease.json"),
+        bakeIo: bakeIo(),
+      });
+      expect(freeLines.join(" ")).not.toMatch(/held by registered:/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("the subcommands refuse a sandbox that is not the test bed", async () => {

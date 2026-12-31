@@ -13,6 +13,8 @@
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { z } from "zod";
 import {
   WorkbenchError,
@@ -33,6 +35,9 @@ import {
   type Change,
   type ErrorCode,
 } from "../manifest/vocabulary.js";
+import { tokenize, withoutTrivia } from "../script-parser/index.js";
+import { childAddons } from "../utils/addon-root.js";
+import { blankCommentsAndStrings } from "./script-lint.js";
 import { codeOfClientError as moduleCodeOfClientError } from "./wb-module.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -65,7 +70,7 @@ export type ScriptsResponse = ActionOk | ScriptsError;
 
 /** The client surface this tool needs (a fake in tests). */
 export type ScriptsClient = Pick<WorkbenchClient, "call" | "probe" | "ping" | "queue"> &
-  Partial<Pick<WorkbenchClient, "pingStatus">> & {
+  Partial<Pick<WorkbenchClient, "pingStatus" | "projectPath">> & {
     readonly lastBuildCheck: BuildStampCheck | null;
   };
 
@@ -300,6 +305,71 @@ async function doValidate(
   }
 }
 
+/**
+ * The lines of `text` where a `modded class EMCP_` declaration starts. Read from tokens, so
+ * whitespace, line breaks, comments and preprocessor lines between the words do not hide one, and
+ * a comment or string that mentions one does not count.
+ */
+function moddedHandlerLines(text: string): number[] {
+  if (!/\bmodded\b/i.test(text) || !/\bEMCP_/i.test(text)) return [];
+  // Blanked first: the tokenizer does not read a single-quoted literal, so '/*' would hide code.
+  const source = blankCommentsAndStrings(text.replace(/\r\n?/g, "\n"));
+  const tokens = withoutTrivia(tokenize(source));
+  const isWord = (i: number, re: RegExp): boolean => {
+    const t = tokens[i];
+    return t !== undefined && (t.type === "keyword" || t.type === "identifier") && re.test(t.text);
+  };
+  return tokens
+    .filter(
+      (_, i) => isWord(i, /^modded$/i) && isWord(i + 1, /^class$/i) && isWord(i + 2, /^EMCP_/i),
+    )
+    .map((t) => t.range.start.line);
+}
+
+/**
+ * A137: `modded class EMCP_` overrides found under `Scripts/WorkbenchGame/**` of the configured
+ * project path and of each addon directly under it (the path may be one addon or the addons
+ * folder). A modded handler class is compiled by `ReloadScripts` and then runs in Workbench on the
+ * next call; reload refuses while any exists.
+ */
+export function moddedHandlerOverrides(projectPath: string): string[] {
+  const hits: string[] = [];
+  const walk = (dir: string): void => {
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      const full = join(dir, name);
+      let isDir = false;
+      try {
+        isDir = statSync(full).isDirectory();
+      } catch {
+        continue;
+      }
+      if (isDir) {
+        walk(full);
+        continue;
+      }
+      if (!name.toLowerCase().endsWith(".c")) continue;
+      let text: string;
+      try {
+        text = readFileSync(full, "utf-8");
+      } catch {
+        continue;
+      }
+      const rel = relative(projectPath, full).split(sep).join("/");
+      for (const line of moddedHandlerLines(text)) hits.push(`${rel}:${line}`);
+    }
+  };
+  for (const addon of [projectPath, ...childAddons(projectPath)]) {
+    walk(join(addon, "Scripts", "WorkbenchGame"));
+  }
+  return hits.sort();
+}
+
 async function doReload(client: ScriptsClient, scope: string): Promise<ScriptsResponse> {
   if (scope !== "scripts") {
     return fail(
@@ -315,6 +385,20 @@ async function doReload(client: ScriptsClient, scope: string): Promise<ScriptsRe
       "BUSY",
       `reload refused: a mutating call is pending (${pending}); nothing was sent`,
     );
+  }
+  const projectPath = client.projectPath;
+  if (projectPath) {
+    const hits = moddedHandlerOverrides(projectPath);
+    if (hits.length) {
+      const shown = hits.slice(0, 5).join(", ");
+      const more = hits.length > 5 ? ` and ${hits.length - 5} more` : "";
+      return fail(
+        "reload",
+        "NOT_ALLOWLISTED",
+        `reload refused: Scripts/WorkbenchGame holds a modded handler class (${shown}${more}); a modded EMCP_ class would replace the handler guard and run in Workbench; nothing was sent`,
+        "Remove the modded EMCP_ class, or move it out of Scripts/WorkbenchGame; reinstall the handlers with wb_launch instead of overriding them.",
+      );
+    }
   }
   const before = await readNativeReadiness(client);
   if (before.error) {

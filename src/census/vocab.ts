@@ -129,9 +129,38 @@ export const PATH_KINDS = [
 ] as const;
 export type PathKind = (typeof PATH_KINDS)[number];
 
-/** Status of a candidate path (plan 4.3). */
-export const PATH_STATUSES = ["candidate", "verified", "refuted"] as const;
+/**
+ * Status of a candidate path (plan 4.3). `pointer` is set by the build only, from a code
+ * pointer that proves the path (PROOF-RULES.md 1.4); a state patch never writes it.
+ */
+export const PATH_STATUSES = ["candidate", "verified", "refuted", "pointer"] as const;
 export type PathStatus = (typeof PATH_STATUSES)[number];
+
+/**
+ * How a tier rung was proven when not by a source or a live run (PROOF-RULES.md 3.3):
+ * `pointer` by the row's own code pointer (with its mechanism rule at T5), `mechanism` by a
+ * GUI control's own locator and its mechanism rule ("accepts input", criterion 4).
+ */
+export const TIER_PROOFS = ["pointer", "mechanism"] as const;
+export type TierProof = (typeof TIER_PROOFS)[number];
+
+/** Pointer record kinds (PROOF-RULES.md 1.2). */
+export const POINTER_KINDS = ["script", "repo", "exe"] as const;
+export type PointerKind = (typeof POINTER_KINDS)[number];
+
+/** Pointer claims, a closed list (PROOF-RULES.md 1.4). */
+export const POINTER_CLAIMS = [
+  "declares",
+  "calls",
+  "dispatches",
+  "reads-switch",
+  "registers",
+  "raises-dialog",
+  "absent",
+  "native-body",
+  "exists-string",
+] as const;
+export type PointerClaim = (typeof POINTER_CLAIMS)[number];
 
 /** Source confidence, ascending. */
 export const CONFIDENCES = ["low", "medium", "high"] as const;
@@ -173,6 +202,22 @@ export const DISPOSITIONS_OWNER_SIGNOFF: readonly DispositionKind[] = [
   "excluded-policy",
   "not-automatable",
 ];
+
+/**
+ * A disposition batched for owner sign-off that has none yet. It closes
+ * nothing: the gates count the row as failing until it is signed
+ * (EXECUTION.md section 4, R3).
+ */
+export function awaitsOwnerSignoff(row: {
+  disposition?: { kind: DispositionKind };
+  owner_signoff?: string;
+}): boolean {
+  return (
+    row.disposition !== undefined &&
+    DISPOSITIONS_OWNER_SIGNOFF.includes(row.disposition.kind) &&
+    !row.owner_signoff
+  );
+}
 
 /** Where a row's target tier came from. */
 export const TARGET_SOURCES = ["policy", "risk-override", "override"] as const;

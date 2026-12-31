@@ -9,6 +9,8 @@
  *   check         opens a file in its editor and reads the engine log between two markers (GATED, P-W4-14)
  *   txaExport     a new .txa from keys; registered and rebuilt; a dry run unless `confirm: true`
  *   txaEdit       events or properties of a .txa; a dry run unless `confirm: true` (writes GATED, P-W4-06)
+ *   aeRead        read: a .ae event table loaded by the engine (Resource.Load, else LoadContainer) and
+ *                 its entries read back; ENGINE_FALSE when neither loads it (criterion 7, the .ae proof)
  *
  * OI-W4-1 (DEC-067 OD-2): no .apr ships with the game. Until the owner exports one into the loaded
  * project every txa* action refuses RESOURCE_NOT_FOUND with that owner step in `next`. Nothing here
@@ -269,6 +271,9 @@ function checkValues(action: string, p: Raw): string | undefined {
   if (action === "txaRead" || action === "txaEdit") {
     if (extOf(str(p.path)) !== ".txa") return `path must name a .txa, got '${str(p.path)}'`;
   }
+  if (action === "aeRead") {
+    if (extOf(str(p.path)) !== ".ae") return `path must name a .ae, got '${str(p.path)}'`;
+  }
   if (action === "txaExport") {
     if (extOf(str(p.target)) !== ".txa") return `target must name a .txa, got '${str(p.target)}'`;
     const frames = num(p.frames) ?? 0;
@@ -375,7 +380,10 @@ export function prepareRequest(input: unknown): Prepared {
   const req = { ...(parsed.data as Raw) };
   try {
     if (typeof req.path === "string") {
-      req.path = action === "check" ? checkFilePath(req.path) : checkRelativePath(req.path);
+      req.path =
+        action === "check" || action === "aeRead"
+          ? checkFilePath(req.path)
+          : checkRelativePath(req.path);
     }
     if (typeof req.target === "string") req.target = checkRelativePath(req.target);
     if (typeof req.profile === "string") req.profile = checkProfile(req.profile);
@@ -570,6 +578,34 @@ export function parseEvents(lines: string[]): EventRow[] {
   });
 }
 
+export interface AeEntry {
+  /** The root variable the entry sits in (e.g. the table's name list). */
+  var: string;
+  index: number;
+  /** Empty for a string element; the item's class for an object item. */
+  className: string;
+  /** The string element, or an object item's `var=value;...` text. */
+  value: string;
+  /** An object item's variables (absent for a string element). */
+  vars?: Array<{ name: string; value: string }>;
+}
+
+/** aeRead entries `var|index|class|value`; the value keeps any further `|`. */
+export function parseAeEntries(lines: string[]): AeEntry[] {
+  return lines.map((line) => {
+    const [name = "", index = "", className = "", value = ""] = splitFixed(line, 4);
+    const n = Number(index);
+    const entry: AeEntry = {
+      var: name,
+      index: Number.isFinite(n) && index !== "" ? n : -1,
+      className,
+      value,
+    };
+    if (className !== "") entry.vars = parseVars(value);
+    return entry;
+  });
+}
+
 /** `name=value` lines split at the first `=`. */
 export function parseProps(lines: string[]): Array<{ name: string; value: string }> {
   return lines.map((line) => {
@@ -706,6 +742,25 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ActionOk 
         errMsg,
       };
       if (cursor) next = `wb_anim txaRead with cursor "${cursor}" for the next page`;
+      break;
+    }
+    case "aeRead": {
+      const entries = parseAeEntries(strs(r.events));
+      readback = {
+        path: str(r.path) || str(params.path),
+        // loaded: the handler read the root back (result) and named its class; a load whose root
+        // could not be read proves nothing about the file.
+        loaded: truthy(r.result) && str(r.docClass) !== "",
+        loader: str(r.loader),
+        resource: str(r.resource),
+        docClass: str(r.docClass),
+        entryCount: num(r.eventCount) ?? entries.length,
+        entries,
+        props: parseProps(strs(r.props)),
+      };
+      if (!truthy(r.result)) warnings.push("the handler did not report the table loaded and read");
+      else if (str(r.docClass) === "")
+        warnings.push("the handler reported the table loaded but named no root class");
       break;
     }
     case "txaExport": {

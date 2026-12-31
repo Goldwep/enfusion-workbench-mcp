@@ -1663,6 +1663,29 @@ export interface HandlerScan {
   requestFields?: string[];
   /** Distinct classes named in `Workbench.GetModule(X)` in the handler class body, sorted. */
   getModules: string[];
+  /**
+   * Distinct non-class arguments of `GetModule(...)` / `OpenModule(...)` in the handler class body
+   * (a typename variable: the module is chosen at run time), sorted. The module rule does not read
+   * them (`handlerModule` takes `getModules` only); the audit lists them (C12, G7-W7).
+   */
+  runtimeModuleArgs: string[];
+}
+
+/**
+ * Arguments of `GetModule(...)` and `OpenModule(...)` calls in `code` (comments and strings blanked)
+ * that are not a bare class name: the module such a call reaches is chosen at run time, so no
+ * source line names it. Distinct, sorted.
+ */
+export function runtimeModuleArgs(code: string): string[] {
+  const out = new Set<string>();
+  for (const m of code.matchAll(/\b(?:GetModule|OpenModule)\s*\(/g)) {
+    const open = (m.index as number) + m[0].length - 1;
+    const close = matchClose(code, open);
+    if (close < 0) continue;
+    const arg = code.slice(open + 1, close).replace(/\s+/g, " ").trim();
+    if (arg !== "" && !/^[A-Z]\w*$/.test(arg)) out.add(arg);
+  }
+  return [...out].sort(compareCodeUnits);
 }
 
 const DECL_RE = /\b([A-Z][A-Za-z0-9_]*)\s*(?:<[^;(){}=]*>)?\s+([A-Za-z_]\w*)\s*(?=[=;,)])/g;
@@ -1967,6 +1990,7 @@ function scanHandlerClass(ft: FileText, cls: ClassInfo, env: Env): HandlerScan {
         ),
       ),
     ].sort(compareCodeUnits),
+    runtimeModuleArgs: runtimeModuleArgs(code.slice(cls.open, cls.close)),
   };
 }
 
@@ -2631,6 +2655,20 @@ export function auditText(
       called_handlers_but_none: model.toolModules
         .filter((t) => t.module === "none" && t.reason !== "no-handler-call")
         .map((t) => ({ tool: t.tool, reason: t.reason, handlers: t.handlers })),
+      // Handlers that also obtain a module chosen at run time (GetModule / OpenModule of a
+      // typename variable). The rule above reads only the classes a source names, so the modules
+      // these handlers reach that way are stated by no row (C12, G7-W7).
+      runtime_module_handlers: model.handlers
+        .filter((x) => x.runtimeModuleArgs.length > 0)
+        .map((x) => ({
+          handler: x.cls,
+          args: x.runtimeModuleArgs,
+          module_by_rule: handlerModule(x.getModules),
+          tools: model.toolModules
+            .filter((t) => t.handlers.includes(x.cls))
+            .map((t) => t.tool)
+            .sort(compareCodeUnits),
+        })),
     },
     registration: model.audit,
     headline: headlineNoMismatches,

@@ -461,7 +461,13 @@ function shapeOk(action: string, target: string, params: Raw, r: Raw): ViewRespo
       // The handler frames the entity's bounds when no distance is given (W1.7 run 6: a fixed 10 m
       // left a small prop invisible) and names the distance it used in its message.
       const used = /from distance ([0-9.]+) m/.exec(str(r.message));
-      if (str(r.message).includes("the requested distance 0 was replaced")) {
+      // Decided from the request as well as the message: the 2026-11-30 live run framed a distance 0
+      // at 1.5 m and its answer did not carry the handler's "replaced" text.
+      const askedZero = params.distance !== undefined && Number(params.distance) === 0;
+      if (
+        str(r.message).includes("the requested distance 0 was replaced") ||
+        (askedZero && used !== null && Number(used[1]) !== 0)
+      ) {
         warnings.push(
           "the requested distance 0 was replaced by the framing distance (readback.distance is the one used)",
         );

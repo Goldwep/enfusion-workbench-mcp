@@ -1,7 +1,7 @@
 # find_unused_resources
 
 ```text
-List resources with zero inbound references — orphans that no inheritance / asset_path / dep / value entry points at. Use this before publishing a mod to find dead assets you can prune, or for general index hygiene. Read-only; pair with `refactor_remove_unused` (L5) when ready to actually delete. Paginate via `cursor`.
+List resources with zero inbound references — orphans that no inheritance / asset_path / dep / value entry points at. Use this before publishing a mod to find candidate dead assets, or for general index hygiene. References are parsed from .gproj/.conf/.et/.layout/.ent/.emat/.ptc/.styles/.st/.acp/.sig/.afm files; .layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, so a resource used only by a bare path or in a later root of a multi-root file is still listed; verify before pruning. Materials (.emat) named by a mesh (its .xob.meta sidecar or .xob bytes) count as used; script string references are not indexed. Read-only; pair with `refactor_remove_unused` (L5) when ready to actually delete. Paginate via `cursor`.
 ```
 
 | Field | Value |
@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/find_unused_resources.<action>`. 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 9 | T2 9 | `file:.conf`, `file:.emat`, `file:.ent` |
+| `run` | 9 | T2 1, T3 8 | `file:.conf`, `file:.emat`, `file:.ent` |

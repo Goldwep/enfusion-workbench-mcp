@@ -556,6 +556,12 @@ describe.skipIf(!HAS_PYTHON)("walker.py on a fake tree", () => {
     expect(d.u7.automation_ids).toMatchObject({ non_empty: 4, dotted: 2 });
     expect(typeof d.elapsed_ms).toBe("number");
     expect(typeof d.attach_ms).toBe("number");
+    // Wall clock around the UIA work (L15 --net-inflight places the walk against its own clock).
+    const s = d.uia_started_epoch_ms as number;
+    const e = d.uia_ended_epoch_ms as number;
+    expect(typeof s).toBe("number");
+    expect(e).toBeGreaterThanOrEqual(s);
+    expect(Math.abs(s - Date.now())).toBeLessThan(10 * 60_000);
     expect(d.uia_calls.count).toBeGreaterThan(0);
   });
 

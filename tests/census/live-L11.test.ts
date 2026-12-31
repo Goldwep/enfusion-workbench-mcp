@@ -40,6 +40,7 @@ const ALLOW = [
   { module: "WorldEditor", className: "SCR_SnapAndOrientToTerrainPlugin" },
   { module: "ScriptEditor", className: "SCR_CopyClassAndMethodPlugin" },
   { module: "ScriptEditor", className: "SCR_DebugLinePlugin" },
+  { module: "ResourceManager", className: "NewMlodBakerPlugin" },
 ];
 const { pairs } = matrixPairs(ALLOW, FIX.e03);
 
@@ -92,7 +93,7 @@ for (const f of Object.values(FIX.plugins)) {
 
 describe("L11 matrix", () => {
   it("keeps only allow-listed pairs in the modules E03 declares", () => {
-    expect(pairs).toHaveLength(3);
+    expect(pairs).toHaveLength(4);
     const r = matrixPairs([{ module: "WorldEditor", className: "SCR_DebugLinePlugin" }], FIX.e03);
     expect(r.pairs).toHaveLength(0);
     expect(r.dropped[0].why).toContain("ScriptEditor");
@@ -136,13 +137,14 @@ describe("L11 run", () => {
     // ctx.emit writes through deps.appendFile, one obs file per plugin module.
     const obsFiles = [...files.keys()].filter((f) => f.endsWith(".obs.jsonl"));
     expect(obsFiles.map((f) => f.slice(run.length + 1)).sort()).toEqual([
+      "L11-ResourceManager-none.obs.jsonl",
       "L11-ScriptEditor-none.obs.jsonl",
       "L11-WorldEditor-none.obs.jsonl",
     ]);
     const lines = obsFiles
       .flatMap((f) => files.get(f)!.trim().split("\n"))
       .map((l) => JSON.parse(l));
-    expect(lines).toHaveLength(3);
+    expect(lines).toHaveLength(4);
     for (const l of lines) {
       expect(validateLine(l, "L11")).toEqual([]);
       expect(l.dim).toBe("plugin");
@@ -158,7 +160,7 @@ describe("L11 run", () => {
       { enumerator: "L11", build: "t", def: { generator: def.script } },
     );
     expect(m.rejected).toEqual([]);
-    expect(m.rows).toBe(3);
+    expect(m.rows).toBe(4);
   });
   it("a refusal is a recorded observation with no row; a hard code stops the run", async () => {
     const run = join(TMP, "run2");

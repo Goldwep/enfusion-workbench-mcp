@@ -26,9 +26,9 @@
  * second Workbench outlives the call.
  */
 
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, win32 } from "node:path";
 import { findGameAcrossSteamLibraries, steamRootOf } from "../utils/steam.js";
 import { logger } from "../utils/logger.js";
 import { checkLease, leaseBlocker, resolveLeasePath } from "./lease.js";
@@ -101,6 +101,82 @@ export interface RunOptions {
 }
 
 const DEFAULT_MAX_OUTPUT_BYTES = 1 * 1024 * 1024;
+
+/**
+ * Injectable parts of {@link windowsShortPath}: the platform, a file-exists probe and the one
+ * cmd.exe line it runs (a fake in tests).
+ */
+export interface ShortPathDeps {
+  platform?: NodeJS.Platform;
+  exists?: (path: string) => boolean;
+  /** Runs `cmd.exe /d /s /c "<line>"` verbatim and returns stdout. */
+  cmd?: (line: string) => string;
+}
+
+/** A function that answers a path's 8.3 short form, or null when there is none. */
+export type ShortPathFn = (path: string) => string | null;
+
+// windowsVerbatimArguments: Node's own quoting turns the inner quotes into \\" which cmd.exe
+// does not read (checked on Windows 11 2026-12-01: only the verbatim form answers the short name).
+const defaultCmd = (line: string): string => {
+  const r = spawnSync("cmd.exe", ["/d", "/s", "/c", `"${line}"`], {
+    encoding: "utf-8",
+    windowsHide: true,
+    windowsVerbatimArguments: true,
+    timeout: 10_000,
+  });
+  if (r.error || r.status !== 0) throw r.error ?? new Error(`cmd.exe exited ${r.status}`);
+  return r.stdout;
+};
+
+/**
+ * The 8.3 short form of an existing absolute Windows path, by `cmd /c for %I in ("<path>") do
+ * @echo %~sI` (no new dependency). Null when the platform is not win32, the path is relative,
+ * has a character cmd.exe would act on inside the line (`"` `%` `^` `&` `|` `<` `>` `!`, a
+ * control character), does not exist, the command fails, or the volume has no short names (the
+ * answer still holds white space or equals the input). Injectable for tests.
+ */
+export function windowsShortPath(path: string, deps: ShortPathDeps = {}): string | null {
+  const platform = deps.platform ?? process.platform;
+  if (platform !== "win32") return null;
+  // A drive letter or UNC root only: a root-relative "\dir" would be given the current drive.
+  if (!/^(?:[A-Za-z]:[\\/]|\\\\(?![?.]))/.test(path) || /[\u0000-\u001f"%^&|<>!]/.test(path)) return null;
+  const exists = deps.exists ?? existsSync;
+  if (!exists(path)) return null;
+  let out: string;
+  try {
+    out = (deps.cmd ?? defaultCmd)(`for %I in ("${path}") do @echo %~sI`);
+  } catch {
+    return null;
+  }
+  const short = out
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (!short || /\s/.test(short) || short === path || !win32.isAbsolute(short)) return null;
+  // cmd.exe writes the OEM code page, read here as UTF-8: a garbled name would not exist.
+  if (!exists(short)) return null;
+  return short;
+}
+
+/**
+ * A `-key=<path>` token value the engine will not cut: the engine splits the raw command line at
+ * the first space of such a token and reads the rest as further switches (header). A value with
+ * no white space passes unchanged; an absolute Windows path with white space is replaced by its
+ * 8.3 short form (`from` names the original); anything else with white space answers null, the
+ * caller's refusal. NUL and double quotes always answer null.
+ */
+export function spaceFreeArgValue(
+  value: string,
+  shortPath: ShortPathFn = (p) => windowsShortPath(p),
+): { value: string; from?: string } | null {
+  if (value.includes("\0") || value.includes('"')) return null;
+  if (!/\s/.test(value)) return { value };
+  // Only an absolute path has a short form: a relative value or free text is never handed over.
+  if (!win32.isAbsolute(value) && !isAbsolute(value)) return null;
+  const short = shortPath(value);
+  return short && !/\s/.test(short) ? { value: short, from: value } : null;
+}
 
 /**
  * Build the win32 `taskkill` argv for a process tree. Pure — exported for

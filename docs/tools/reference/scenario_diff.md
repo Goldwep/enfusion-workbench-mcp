@@ -1,7 +1,7 @@
 # scenario_diff
 
 ```text
-Compute a high-level structural diff between two scenario .conf files. Reports per-section deltas (game-mode class, linked world, factions, base/spawn count, objective count, layer set) plus a list of scalar properties whose values differ. Differs from `world_diff` (per-entity): this is per-section summary, useful for spotting what changed between a Beta-Branch version of a scenario and its main-branch counterpart before merging. Pure filesystem read — no project-index dependency.
+Compute a high-level structural diff between two scenario .conf files. Reports per-section deltas (game-mode class, linked world, factions, base/spawn count, objective count, layer set) plus a list of scalar properties whose values differ. Factions, base/spawn and objective counts and the layer set come from the mission header .conf only; the world's .layer files, where those entities usually live, are not read (use scenario_inspect for layer counts). Differs from `world_diff` (per-entity): this is per-section summary, useful for spotting what changed between a Beta-Branch version of a scenario and its main-branch counterpart before merging. Pure filesystem read — no project-index dependency.
 ```
 
 | Field | Value |
@@ -23,4 +23,4 @@ Ledger rows whose `mcp` links name `mcp:action/scenario_diff.<action>`. A row th
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `file:.conf` |
+| `run` | 1 | T3 1 | `file:.conf` |

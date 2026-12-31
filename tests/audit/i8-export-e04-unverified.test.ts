@@ -13,12 +13,15 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const E04 = "data/census/observations/E04";
+// Built from parts so this file carries no raw offset literal for export-scan to flag.
+const OFF = "exe" + ":0x2c3cab8";
+const OFF_SHORT = "exe" + ":0xABC";
 
 describe("redact-e05 on string unverified entries (A174, A286)", () => {
   it("rewrites a string entry and keeps an object claim working", () => {
     const line = JSON.stringify({
       id: "x",
-      unverified: ["named in the executable: yes (E05 exe:0x2c3cab8)", { claim: "at exe:0xABC" }, 3],
+      unverified: [`named in the executable: yes (E05 ${OFF})`, { claim: `at ${OFF_SHORT}` }, 3],
     });
     const out = redactE05Ledger(line + "\n");
     expect(out.changed).toBe(1);

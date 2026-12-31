@@ -16,7 +16,7 @@ import { checkPlan, main as dryRunMain } from "../../scripts/live/dry-run.js";
 import { loadPolicy } from "../../scripts/live/policy.js";
 import { defaultPlaceholderContext, SANDBOX_NAME } from "../../scripts/live/paths.js";
 import {
-  BUILD_DATA_DIR,
+  BUILD_DATA_POSITIONAL_DIR,
   CI_INFO_FILE,
   EXIT,
   NEVER_FLAG,
@@ -25,7 +25,7 @@ import {
   acknowledge,
   addonBuildInfoArgv,
   buildActionPlan,
-  buildDataArgv,
+  buildDataPositionalArgv,
   buildScriptsArgv,
   buildSteps,
   forbiddenInArgv,
@@ -68,19 +68,32 @@ function ok(extra: Partial<RunResult> = {}): RunResult {
   };
 }
 
+const GAME_DIR = join(tmpdir(), "game");
+
 function fake(
-  o: { pids?: number[]; policy?: CliPolicy; lease?: boolean; runThrows?: boolean } = {},
+  o: {
+    pids?: number[];
+    policy?: CliPolicy;
+    lease?: boolean;
+    runThrows?: boolean;
+    /** c-04b's outcome: files written and exit 0 (default), no files, exit 1, or idle. */
+    positional?: "ok" | "empty" | "exit1" | "idle";
+    gameDir?: string | null;
+  } = {},
 ): {
   deps: CliDeps;
   spawned: string[][];
+  cwds: Array<string | null>;
 } {
   const spawned: string[][] = [];
+  const cwds: Array<string | null> = [];
   let clock = 0;
   const deps: CliDeps = {
     workbenchPids: () => o.pids ?? [],
     laneHoldsLease: () => o.lease ?? true,
     cliPolicy: () => o.policy ?? POLICY,
-    run: async ({ args, pollSignal }) => {
+    gameDir: () => (o.gameDir === undefined ? GAME_DIR : o.gameDir),
+    run: async ({ args, pollSignal, cwd }) => {
       spawned.push(args);
       if (o.runThrows) throw new Error("cut off");
       if (args.some((a) => a.startsWith("-validate="))) {
@@ -91,13 +104,18 @@ function fake(
         writeFileSync(dst, "{}");
         return ok();
       }
-      if (args.some((a) => a.startsWith("-buildData="))) {
-        // Nothing changes: the idle meter must end it after TIMEOUTS.buildDataIdleMs.
-        for (let i = 0; i < 1000; i++) {
-          const s = await pollSignal!.check({ pid: 1 });
-          if (s) return ok({ exitCode: null, earlySignal: s, durationMs: clock });
+      if (args.includes("-builddata")) {
+        // The positional form: exits 0 by itself having written into the existing folder.
+        if (o.positional === "idle") {
+          for (let i = 0; i < 1000; i++) {
+            const s = await pollSignal!.check({ pid: 1 });
+            if (s) return ok({ exitCode: null, earlySignal: s });
+          }
         }
-        return ok({ exitCode: null, timedOut: true });
+        cwds.push(cwd ?? null);
+        const out = args[args.indexOf("-builddata") + 2];
+        if (o.positional !== "empty") writeFileSync(join(out, "EMCP2_sandbox.gproj"), "x");
+        return ok({ exitCode: o.positional === "exit1" ? 1 : 0 });
       }
       return ok();
     },
@@ -109,7 +127,7 @@ function fake(
     now: () => (clock += TIMEOUTS.pollMs),
     log: () => {},
   };
-  return { deps, spawned };
+  return { deps, spawned, cwds };
 }
 
 function options(runName = "run"): CliOptions {
@@ -155,14 +173,41 @@ describe("CLI battery: the plan and the argv", () => {
     expect(await main([NEVER_FLAG], { out: () => {} })).toBe(EXIT.usage);
   });
 
-  it("puts each plugin argument and the buildData folder in ONE token", () => {
+  it("puts each plugin argument in ONE token", () => {
     const a = addonBuildInfoArgv(PLAN_PATHS);
     expect(a).toContain("-plugin=AddonBuildInfoTool");
     expect(a).toContain("-addonPath=<sandbox>");
     expect(a.some((x) => x.startsWith("-ciInfoDst=<run>") && x.endsWith(CI_INFO_FILE))).toBe(true);
-    const b = buildDataArgv(PLAN_PATHS);
-    expect(b.filter((x) => x.startsWith("-buildData"))).toHaveLength(1);
-    expect(b.find((x) => x.startsWith("-buildData="))).toMatch(new RegExp(`${BUILD_DATA_DIR}$`));
+  });
+
+  it("c-04b: the lower-case switch with positional platform, existing outDir and addon ID, last on the line", () => {
+    const a = buildDataPositionalArgv(PLAN_PATHS);
+    expect(a.slice(0, 5)).toEqual([
+      "-gproj",
+      PLAN_PATHS.gproj,
+      "-scriptAuthorizeAll",
+      "-forceSettings",
+      PLAN_PATHS.forceSettings,
+    ]);
+    expect(a.slice(5)).toEqual([
+      "-wbModule=ResourceManager",
+      "-builddata",
+      "PC",
+      join("<run>", BUILD_DATA_POSITIONAL_DIR),
+      SANDBOX_NAME,
+    ]);
+    expect(a.some((x) => x.startsWith("-buildData"))).toBe(false);
+    expect(IDS.indexOf("c-04b-build-data-positional")).toBe(IDS.indexOf("c-03-addon-build-info") + 1);
+  });
+
+  it("the dry run lists c-04b in the outline and the plan", async () => {
+    const lines: string[] = [];
+    const out = join(tmp(), "plan.json");
+    expect(await main(["--out", out], { out: (l) => lines.push(l) })).toBe(EXIT.done);
+    expect(lines.join("\n")).toContain("c-04b-build-data-positional: -builddata");
+    const plan = JSON.parse(readFileSync(out, "utf-8")) as Array<{ step: string; args: string[] }>;
+    const step = plan.find((p) => p.step === "c-04b-build-data-positional")!;
+    expect(step.args).toContain("-builddata");
   });
 
   it("opens the module each verb needs: ScriptEditor before -validate, ResourceManager before -plugin (2026-11-14)", () => {
@@ -189,14 +234,50 @@ describe("CLI battery: the run against a fake runner", () => {
     expect(r.exit).toBe(EXIT.done);
     expect(r.records.map((x) => x.step)).toEqual(IDS);
     expect(r.records.slice(0, 4).every((x) => x.status === "pass")).toBe(true);
-    const bd = r.records[4];
-    expect(bd.status).toBe("observed");
-    expect(bd.evidence.endedBy).toBe("harness (idle)");
-    expect(bd.evidence.earlySignal).toBe("idle-timeout");
+    const pos = r.records[4];
+    expect(pos.step).toBe("c-04b-build-data-positional");
+    expect(pos.status).toBe("pass");
+    expect(pos.evidence).toMatchObject({
+      endedBy: "itself",
+      exitCode: 0,
+      outputFiles: 1,
+      built: true,
+    });
+    expect(f.cwds).toEqual([GAME_DIR]);
     const argvLog = readFileSync(join(o.paths.runDir, "argv.jsonl"), "utf-8").trim().split("\n");
     expect(argvLog).toHaveLength(4);
     expect(f.spawned).toHaveLength(4);
     expect(f.spawned[1]).toContain("-validate=PC");
+  });
+
+  it("c-04b fails without output, on a non-zero exit, or when the harness ends it", async () => {
+    for (const positional of ["empty", "exit1", "idle"] as const) {
+      const f = fake({ positional });
+      const r = await runBattery(buildSteps(), f.deps, options());
+      expect(r.exit, positional).toBe(EXIT.done);
+      const pos = r.records.find((x) => x.step === "c-04b-build-data-positional")!;
+      expect(pos.status, positional).toBe("fail");
+      if (positional === "idle") expect(pos.evidence.endedBy).toBe("harness (idle)");
+    }
+  });
+
+  it("c-04b stops, spawning nothing, with no game folder to start in", async () => {
+    const f = fake({ gameDir: null });
+    const r = await runBattery(buildSteps(), f.deps, options());
+    expect(r.stoppedAt).toBe("c-04b-build-data-positional");
+    expect(r.message).toMatch(/game install folder/);
+    expect(f.spawned).toHaveLength(3);
+  });
+
+  it("c-04b stops when its output folder would lie inside the addon tree", async () => {
+    const o = options();
+    o.paths.runDir = join(o.paths.sandboxDir, "run");
+    const f = fake();
+    const r = await runBattery(buildSteps(), f.deps, o);
+    // The pre-flight refuses a run folder outside the artifacts folder only; the sandbox is inside it here.
+    expect(r.stoppedAt).toBe("c-04b-build-data-positional");
+    expect(r.message).toMatch(/inside the addon tree/);
+    expect(f.spawned).toHaveLength(3);
   });
 
   it("stops at the pre-flight when a Workbench image runs, and spawns nothing", async () => {
@@ -245,7 +326,7 @@ describe("CLI battery: the run against a fake runner", () => {
     expect((await runBattery(pre, fake().deps, o)).exit).toBe(EXIT.refused);
   });
 
-  it("puts -forceSettings <scratch ini> on every spawn, -buildData included", async () => {
+  it("puts -forceSettings <scratch ini> on every spawn, -builddata included", async () => {
     const f = fake();
     const o = options();
     await runBattery(buildSteps(), f.deps, o);

@@ -145,6 +145,8 @@ Differs from `world_diff` (which does per-entity diff inside a world). This is p
 
 **Note:** writes by default — pass `dry_run: true` first to preview the count, sample GUID swaps, and translate vector. Refuses if `dest_layer_path` exists unless `force: true`.
 
+**Known issue, not fixed:** may write duplicate component GUIDs. The tool gives every component of a cloned entity a new GUID, also when the component overrides one that comes from the prefab. Workbench may then no longer match the override to the prefab's component and may treat it as a second one. This was found by reading the code and has not been checked in the engine. Check the components of the cloned entities in Workbench before you keep the result.
+
 ### scenario_apply_template
 
 **FS write with L5 safety.** Stamp a curated template (`fob_basic` / `checkpoint` / `patrol_grid`) into an existing scenario layer at a world position. Appends the template's entities as new top-level entries; existing entities are left untouched. Placeholder resource refs use sentinel GUIDs that agents are expected to replace via `refactor_replace_guid`.

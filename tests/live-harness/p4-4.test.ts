@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
+import { mkdtempSync as mkCensusTmp, rmSync as rmCensusTmp, writeFileSync as writeCensusFile } from "node:fs";
+import { tmpdir as censusTmpdir } from "node:os";
+import { join as joinCensus } from "node:path";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { REPO_ROOT } from "../../scripts/live/paths.js";
 import { checkPlan } from "../../scripts/live/dry-run.js";
 import {
   CLOSE_COMMAND,
@@ -29,6 +34,9 @@ import {
 import { LAUNCHER_CLASS, SCRIPT as L14 } from "../../scripts/census/live/L14-launcher.js";
 import { loadPolicy } from "../../scripts/live/policy.js";
 import { PROBE_MUT_SESSIONS, validateQueue } from "../../scripts/live/preflight.js";
+
+// A real walker run passes the census build (audit A277); read it the way the sitting does.
+const CENSUS_BUILD = readCurrentBuild(join(REPO_ROOT, "data", "census"));
 
 const IN = {
   laneId: "p4-4",
@@ -77,6 +85,8 @@ describe("P4-4 composed commands", () => {
     expect(w1.script).toBe(L14);
     expect(w1.argv).toEqual([
       "--really",
+      "--build",
+      CENSUS_BUILD,
       "--id",
       "p4-4",
       "--sandbox",
@@ -202,5 +212,22 @@ describe("P4-4 plan and queue", () => {
   it("equals the committed queue file", () => {
     const file = JSON.parse(readFileSync(DEFAULT_QUEUE, "utf-8")) as unknown;
     expect(file).toEqual(JSON.parse(JSON.stringify(buildQueue())));
+  });
+});
+
+describe("P4-4 --build (audit: unchecked current-build fill)", () => {
+  it("passes current-build.json only when ledger.meta.json agrees, else refuses", () => {
+    const dir = mkCensusTmp(joinCensus(censusTmpdir(), "emcp-p44-build-"));
+    try {
+      writeCensusFile(joinCensus(dir, "current-build.json"), JSON.stringify({ tag: "1.9.0.42" }));
+      writeCensusFile(joinCensus(dir, "ledger.meta.json"), JSON.stringify({ build: { tag: "1.9.0.42" } }));
+      const ok = composeArgs("w-01", { ...IN, censusRoot: dir });
+      if ("refusal" in ok) throw new Error(ok.refusal);
+      expect(ok.argv).toEqual(expect.arrayContaining(["--build", "1.9.0.42"]));
+      writeCensusFile(joinCensus(dir, "ledger.meta.json"), JSON.stringify({ build: { tag: "1.9.0.43" } }));
+      expect(composeArgs("w-01", { ...IN, censusRoot: dir })).toMatchObject({ refusal: expect.stringContaining("1.9.0.43") });
+    } finally {
+      rmCensusTmp(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -18,9 +18,12 @@ import {
   type PakMethodInfo,
 } from "../../src/scraper/backfill.js";
 import {
+  API_FILE_MAX_LF_BYTES,
   API_INDEX_FILES,
   apiFileText,
   applySourceBackfill,
+  classIndexText,
+  lfByteLength,
   parseApiFileText,
 } from "../../src/scraper/backfill-io.js";
 import { backfillScraped } from "../../src/scraper/writer.js";
@@ -725,15 +728,24 @@ describe("correctMethodNames", () => {
 });
 
 describe("stored form and the scraper writer", () => {
-  it("writes the files back byte for byte in their stored form (CRLF kept, no final newline)", () => {
+  it("writes the files back byte for byte in their stored form (one class per line, CRLF kept)", () => {
     const files = plantedFiles();
     for (const crlf of [false, true]) {
       const text = apiFileText(files[0].classes, crlf);
       const parsed = parseApiFileText(text);
       expect(parsed.crlf).toBe(crlf);
+      expect(parsed.classes).toEqual(files[0].classes);
       expect(apiFileText(parsed.classes, parsed.crlf)).toBe(text);
-      expect(text.endsWith("]")).toBe(true);
+      const eol = crlf ? "\r\n" : "\n";
+      expect(text.endsWith(`]${eol}`)).toBe(true);
+      const lines = text.split(eol);
+      expect(lines.length).toBe(files[0].classes.length + 3);
+      files[0].classes.forEach((c, i) =>
+        expect(lines[i + 1]).toBe(JSON.stringify(c) + (i < files[0].classes.length - 1 ? "," : "")),
+      );
     }
+    expect(classIndexText([])).toBe("[]\n");
+    expect(JSON.parse(classIndexText([]))).toEqual([]);
   });
 
   it("backfills freshly scraped lists before they are written; a preserved file is read, not written", () => {
@@ -783,7 +795,7 @@ describe("stored form and the scraper writer", () => {
       const probe = plantedFiles();
       applySourceBackfill(probe, plantedIndex());
       const [enfSize, armaSize] = probe.map((f) =>
-        Buffer.byteLength(JSON.stringify(f.classes, null, 2)),
+        Buffer.byteLength(classIndexText(f.classes)),
       );
       expect(enfSize).toBeGreaterThan(armaSize);
       const meta = backfillScraped(dir, output, plantedIndex(), armaSize);
@@ -877,7 +889,7 @@ describe("stored form and the scraper writer", () => {
 
 // ── Gate: the committed index against the real source index ──────────────────
 
-const REAL_BUILD = "1.8.0.13";
+const REAL_BUILD = "1.9.0.42";
 const realIndexFile = ((): string | undefined => {
   try {
     const f = sourceIndexPath(REAL_BUILD, artifactsDir());
@@ -918,23 +930,33 @@ const KNOWN_RESIDUAL_LOSSES: Record<string, string> = {
   ),
 };
 
-/** Pak entries at build 1.8.0.13: 1,113 methods and 40 classes; 67 alternatives withheld. */
-const PAK_METHODS = 1113;
-const PAK_CLASSES = 40;
+/**
+ * Pak entries at build 1.9.0.42 (scripts/backfill-api-index.ts on the 2026-12-01 scrape):
+ * 945 methods and 104 classes (enfusion 35 and 2, arma 910 and 102); 67 alternatives
+ * withheld (1 and 66). At 1.8.0.13 they were 1,113, 40 and 67 (DEC-027).
+ */
+const PAK_METHODS = 945;
+const PAK_CLASSES = 104;
 const WITHHELD = 67;
 
-/** The 28 `WorldEditorAPI` methods the `/endcode` typos at lines 161 and 182 of WorldEditorAPI.c hid from Doxygen (E12). */
+/**
+ * The 31 `WorldEditorAPI` methods the `/endcode` typos at lines 120 and 141 of WorldEditorAPI.c
+ * hid from Doxygen (E12 `methods_inside_typo_regions`, build 1.9.0.42; 28 at 1.8.0.13).
+ */
 const WEA_TYPO_LOST = [
   "AddCommentEntity/4",
   "AddTerrainFlatterEntity/9",
   "AreGeneratorEventsEnabled/0",
+  "BeginTerrainAction/2",
   "BuildShoreMap/0",
   "CreateEntityInWindow/6",
   "CreateEntityInWindowEx/6",
   "DeleteEntities/1",
   "DeleteEntity/1",
+  "EndTerrainAction/1",
   "GetCommentCategories/1",
   "GetCurrentEntityLayerId/0",
+  "GetSurfaceMaterials/2",
   "GetTerrainResolutionX/1",
   "GetTerrainResolutionY/1",
   "GetTerrainSurfaceTile/4",
@@ -960,15 +982,27 @@ const methodKeyOf = (m: MethodInfo): string =>
 
 // Needs only the committed files: runs on every machine that has data/api.
 describe.skipIf(!hasApi)("committed API index (KD-013 guard)", { timeout: 120_000 }, () => {
-  it("WorldEditorAPI holds 124 methods: the 96 from Doxygen plus the 28 backfilled, by name", () => {
+  it("both class files are under the size cap, parse, and are stored one class per line", () => {
+    for (const p of apiPaths) {
+      const text = readFileSync(p, "utf-8");
+      expect(lfByteLength(text)).toBeLessThanOrEqual(API_FILE_MAX_LF_BYTES);
+      const parsed = parseApiFileText(text);
+      expect(parsed.classes.length).toBeGreaterThan(0);
+      // Byte for byte the stored form: `[`, one `JSON.stringify(class)` per line, `]`, final newline.
+      expect(text === apiFileText(parsed.classes, parsed.crlf)).toBe(true);
+      expect(text.split(/\r?\n/)).toHaveLength(parsed.classes.length + 3);
+    }
+  });
+
+  it("WorldEditorAPI holds 123 methods: the 92 from Doxygen plus the 31 backfilled, by name", () => {
     const enf = parseApiFileText(readFileSync(apiPaths[0], "utf-8")).classes;
     const wea = enf.find((c) => c.name === "WorldEditorAPI");
     expect(wea).toBeDefined();
     const all = [...wea!.methods, ...wea!.protectedMethods, ...wea!.staticMethods];
     const fromPak = all.filter((m) => (m as Partial<PakMethodInfo>).origin === "pak");
     const fromDoxygen = all.filter((m) => (m as Partial<PakMethodInfo>).origin !== "pak");
-    expect(wea!.methods).toHaveLength(124);
-    expect(fromDoxygen).toHaveLength(96);
+    expect(wea!.methods).toHaveLength(123);
+    expect(fromDoxygen).toHaveLength(92);
     expect(fromPak.map(methodKeyOf).sort()).toEqual(WEA_TYPO_LOST);
     for (const m of fromPak)
       expect((m as PakMethodInfo).pakFile).toBe(
@@ -978,7 +1012,7 @@ describe.skipIf(!hasApi)("committed API index (KD-013 guard)", { timeout: 120_00
 
   it("every method's name is the identifier its own signature declares", () => {
     // Exceptions by rule, not by entry: an entry whose signature declares no
-    // identifier before its `(` keeps its name (there are none at 1.8.0.13).
+    // identifier before its `(` keeps its name (there are none at 1.9.0.42).
     const differ: string[] = [];
     let noIdentifier = 0;
     let checked = 0;
@@ -1057,10 +1091,10 @@ describe.skipIf(!realIndexFile || !hasApi)(
       expect(a.rows.scopeClassesNotInIndex).toEqual([]);
     });
 
-    it("WorldEditorAPI: E12 counts 124 declared, 124 indexed, none lost", () => {
+    it("WorldEditorAPI: E12 counts 123 declared, 123 indexed, none lost", () => {
       expect(a.report.worldeditorapi).toMatchObject({
-        methods_declared_public_or_protected: 124,
-        methods_in_index: 124,
+        methods_declared_public_or_protected: 123,
+        methods_in_index: 123,
         lost: 0,
       });
     });

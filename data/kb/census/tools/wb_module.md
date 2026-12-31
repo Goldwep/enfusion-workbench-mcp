@@ -17,8 +17,9 @@ Row: mcp:tool/wb_module. Tier T2/T2.
 | save | mutating | mcp action 'wb_module.save' in WorldEditor under wb_module |
 | setResource | mutating | mcp action 'wb_module.setResource' in WorldEditor under wb_module |
 
-## Rows linked to this tool (81)
+## Rows linked to this tool (82)
 
+- api:Workbench.OpenResource/1 (setResource read)
 - mcp:action/wb_module.action (action drive)
 - mcp:action/wb_module.close (close drive)
 - mcp:action/wb_module.front (front drive)
@@ -68,5 +69,4 @@ Row: mcp:tool/wb_module. Tier T2/T2.
 - ui:BehaviorEditor/menu-item/Edit/Undo (action drive)
 - ui:BehaviorEditor/menu-item/Window/Breakpoints (action drive)
 - ui:BehaviorEditor/menu-item/Window/Debug (action drive)
-- ui:BehaviorEditor/menu-item/Window/Nodes palette (action drive)
-- ... 31 more
+- ... 32 more

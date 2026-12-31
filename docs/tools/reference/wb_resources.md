@@ -77,9 +77,9 @@ Ledger rows whose `mcp` links name `mcp:action/wb_resources.<action>`. A row tha
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
 | `addons` | 3 | T3 1, T5 2 | `api:Workbench.GetCurrentGameProjectFile/0`, `mcp:action/wb_resources.addons`, `mcp:handler-action/EMCP_WB_Resources.addons` |
-| `browse` | 2 | T2 1, T3 1 | `mcp:action/wb_resources.browse`, `mcp:handler-action/EMCP_WB_Resources.search` |
+| `browse` | 2 | T3 2 | `mcp:action/wb_resources.browse`, `mcp:handler-action/EMCP_WB_Resources.search` |
 | `create` | 2 | T5 2 | `mcp:action/wb_resources.create`, `mcp:handler-action/EMCP_WB_Resources.create` |
-| `getInfo` | 2 | T2 1, T5 1 | `mcp:action/wb_resources.getInfo`, `net:handler/GetResourceInfo` |
+| `getInfo` | 2 | T3 1, T5 1 | `mcp:action/wb_resources.getInfo`, `net:handler/GetResourceInfo` |
 | `import` | 2 | T5 2 | `mcp:action/wb_resources.import`, `mcp:handler-action/EMCP_WB_Resources.import` |
 | `newGuid` | 3 | T3 1, T5 2 | `api:Workbench.GenerateGloballyUniqueID64/0`, `mcp:action/wb_resources.newGuid`, `mcp:handler-action/EMCP_WB_Resources.newGuid` |
 | `open` | 2 | T0 1, T3 1 | `mcp:action/wb_resources.open`, `mcp:handler-action/EMCP_WB_Resources.open` |
@@ -87,6 +87,6 @@ Ledger rows whose `mcp` links name `mcp:action/wb_resources.<action>`. A row tha
 | `rebuild` | 4 | T5 4 | `api:ResourceManager.RebuildResourceFile/3`, `api:ResourceManager.RebuildResourceFiles/2`, `mcp:action/wb_resources.rebuild` |
 | `register` | 3 | T5 3 | `api:ResourceManager.RegisterResourceFile/2`, `mcp:action/wb_resources.register`, `mcp:handler-action/EMCP_WB_Resources.register` |
 | `resolve` | 5 | T3 3, T5 2 | `api:MetaFile.GetResourceID/0`, `api:Workbench.GetAbsolutePath/3`, `api:Workbench.GetResourceName/1` |
-| `search` | 2 | T2 1, T3 1 | `mcp:action/wb_resources.search`, `mcp:handler-action/EMCP_WB_Resources.search` |
-| `selection` | 3 | T2 1, T3 2 | `api:ResourceManager.GetResourceBrowserSelection/2`, `mcp:action/wb_resources.selection`, `mcp:handler-action/EMCP_WB_Resources.selection` |
+| `search` | 2 | T3 2 | `mcp:action/wb_resources.search`, `mcp:handler-action/EMCP_WB_Resources.search` |
+| `selection` | 3 | T3 3 | `api:ResourceManager.GetResourceBrowserSelection/2`, `mcp:action/wb_resources.selection`, `mcp:handler-action/EMCP_WB_Resources.selection` |
 | `wait` | 3 | T5 3 | `api:ResourceManager.WaitForFile/2`, `mcp:action/wb_resources.wait`, `mcp:handler-action/EMCP_WB_Resources.wait` |

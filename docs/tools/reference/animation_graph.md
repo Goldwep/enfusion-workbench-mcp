@@ -14,7 +14,7 @@ Animation graph files (.agf .agr .ast .asi .aw), offline, lossless. inspect (for
 
 `author`, `inspect`, `setup`, `validate`, `nodes`, `edit`
 
-## Input parameters (47)
+## Input parameters (48)
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -28,7 +28,8 @@ Animation graph files (.agf .agr .ast .asi .aw), offline, lossless. inspect (for
 | `hasSteeringLinkage` | boolean | no | (author/setup) Steering axis IK chains. Default: `false`. |
 | `seatTypes` | array<string> | no | (author/setup) Seat types. Default: `["driver"]`. |
 | `dialList` | array<string> | no | (author/setup) Variables used as dials. Default: `[]`. |
-| `outputPath` | string | no | (author/setup) Destination folder in the project. |
+| `outputPath` | string | no | (author/setup) Destination folder in the project; required to write. |
+| `overwrite` | boolean | no | (author/setup) true replaces an existing .agr/.ast with the template, keeping a .bak; otherwise an existing file is not written. |
 | `modName` | string | no | (author/setup) Addon folder name. |
 | `projectPath` | string | no | Project root. Uses the configured project when omitted. |
 | `path` | string | no | The file (.agr .agf .ast .asi .aw), project-relative (source mod) or game-relative (source game). |
@@ -39,7 +40,7 @@ Animation graph files (.agf .agr .ast .asi .aw), offline, lossless. inspect (for
 | `format` | string | no | (inspect) json: paged items instead of the text summary. One of: `text`, `json`. |
 | `cursor` | string | no | (inspect json, validate, nodes) <start>:<count> from nextCursor. |
 | `limit` | integer | no | Page size (default 100). |
-| `step` | string | no | (setup) Section to return. One of: `all`, `agr`, `agf_instructions`, `prefab_setup`, `checklist`. Default: `"all"`. |
+| `step` | string | no | (setup) Section to return; all and agr also write the .agr/.ast (author). One of: `all`, `agr`, `agf_instructions`, `prefab_setup`, `checklist`. Default: `"all"`. |
 | `agfPath` | string | no | (setup suggest) The .agf to analyse. |
 | `preset` | string | no | (setup guide) Preset. One of: `character`, `weapon`, `prop`, `custom`. |
 | `setupSubAction` | string | no | (setup) Sub-action. One of: `setup`, `suggest`, `guide`. Default: `"setup"`. |
@@ -72,9 +73,9 @@ Ledger rows whose `mcp` links name `mcp:action/animation_graph.<action>`. A row 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `author` | 7 | T2 6, T3 1 | `file:.agf`, `file:.agr`, `file:.anm` |
-| `edit` | 3 | T2 2, T3 1 | `file:.agf`, `file:.agr`, `mcp:action/animation_graph.edit` |
-| `inspect` | 7 | T2 6, T3 1 | `file:.agf`, `file:.agr`, `file:.anm` |
-| `nodes` | 3 | T2 2, T5 1 | `file:.agf`, `file:.agr`, `mcp:action/animation_graph.nodes` |
-| `setup` | 7 | T2 6, T3 1 | `file:.agf`, `file:.agr`, `file:.anm` |
-| `validate` | 3 | T2 2, T5 1 | `file:.agf`, `file:.agr`, `mcp:action/animation_graph.validate` |
+| `author` | 7 | T2 1, T3 6 | `file:.agf`, `file:.agr`, `file:.anm` |
+| `edit` | 3 | T3 3 | `file:.agf`, `file:.agr`, `mcp:action/animation_graph.edit` |
+| `inspect` | 7 | T2 1, T3 6 | `file:.agf`, `file:.agr`, `file:.anm` |
+| `nodes` | 3 | T3 2, T5 1 | `file:.agf`, `file:.agr`, `mcp:action/animation_graph.nodes` |
+| `setup` | 7 | T2 1, T3 6 | `file:.agf`, `file:.agr`, `file:.anm` |
+| `validate` | 3 | T3 2, T5 1 | `file:.agf`, `file:.agr`, `mcp:action/animation_graph.validate` |

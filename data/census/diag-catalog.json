@@ -1,12 +1,12 @@
 {
   "$diag_catalog": 1,
-  "build": "1.9.0.37",
+  "build": "1.9.0.42",
   "generator": "scripts/census/gen-diag-catalog.ts",
   "sources": {
-    "index_inputs_sha256": "b7ab59b692a79cead643e33275cba826f7484f841656deafb24ca3dc9374cd77",
+    "index_inputs_sha256": "ce8e0a6b3f6782cdf0b5992d3126883cf7fa46442e9116fcf3c72e40ec721c18",
     "register_calls": 217,
     "register_calls_other": 3,
-    "scripts_scanned": 6719
+    "scripts_scanned": 6725
   },
   "counts": {
     "engine": 7,
@@ -39,7 +39,7 @@
       "kind": "bool",
       "label": "Enable Debug UI",
       "path": "Character/Enable Debug UI",
-      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1168",
+      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1181",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -53,7 +53,7 @@
       "kind": "bool",
       "label": "Disable Banking",
       "path": "Character/Disable Banking",
-      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1170",
+      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1183",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -137,7 +137,7 @@
       "kind": "bool",
       "label": "Enable transform info",
       "path": "Character/Enable transform info",
-      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1171",
+      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1184",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -165,7 +165,7 @@
       "kind": "bool",
       "label": "Disable recoil cam shake",
       "path": "Character/Disable recoil cam shake",
-      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1172",
+      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1185",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -179,7 +179,7 @@
       "kind": "bool",
       "label": "Disable additional cam shake",
       "path": "Character/Disable additional cam shake",
-      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1173",
+      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1186",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -193,7 +193,7 @@
       "kind": "bool",
       "label": "Show shake diag",
       "path": "Character/Show shake diag",
-      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1174",
+      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1187",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -249,7 +249,7 @@
       "kind": "bool",
       "label": "Hydration / stamina boost",
       "path": "Character/Hydration / stamina boost",
-      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1176",
+      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1189",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -837,7 +837,7 @@
       "kind": "bool",
       "label": "Show Debug",
       "path": "Editor/Show Debug",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2148",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2158",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -851,7 +851,7 @@
       "kind": "bool",
       "label": "Is Opened",
       "path": "Editor/Is Opened",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2145",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2155",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -865,7 +865,7 @@
       "kind": "bool",
       "label": "Can Open",
       "path": "Editor/Can Open",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2146",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2156",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -879,7 +879,7 @@
       "kind": "bool",
       "label": "Can Close",
       "path": "Editor/Can Close",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2147",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2157",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -893,7 +893,7 @@
       "kind": "bool",
       "label": "Force Limited",
       "path": "Editor/Force Limited",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2149",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2159",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -921,7 +921,7 @@
       "kind": "range",
       "label": "Mode",
       "path": "Editor/Mode",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2161",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2171",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -935,7 +935,7 @@
       "kind": "bool",
       "label": "Log Async Load",
       "path": "Editor/Log Async Load",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2150",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2160",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -949,7 +949,7 @@
       "kind": "range",
       "label": "Simulated Network Delay",
       "path": "Editor/Simulated Network Delay",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2152",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2162",
       "registrations": 1,
       "shortcut": "",
       "values": "0 1000 0 100"
@@ -963,7 +963,7 @@
       "kind": "bool",
       "label": "Show Screenshot",
       "path": "Editor/Show Screenshot",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2151",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2161",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -977,7 +977,7 @@
       "kind": "value",
       "label": "Budget to clear",
       "path": "Editor/Budget to clear",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2164",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2174",
       "registrations": 1,
       "shortcut": "",
       "values": "AI, Vehicles"
@@ -991,7 +991,7 @@
       "kind": "bool",
       "label": "Clear selected budget",
       "path": "Editor/Clear selected budget",
-      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2165",
+      "registered": "scripts/Game/Editor/Entities/SCR_EditorManagerEntity.c:2175",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -2825,7 +2825,7 @@
       "kind": "bool",
       "label": "Inspection LookAt",
       "path": "Character/Inspection LookAt",
-      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1175",
+      "registered": "scripts/Game/Character/SCR_CharacterControllerComponent.c:1188",
       "registrations": 1,
       "shortcut": "",
       "values": ""
@@ -3175,7 +3175,7 @@
       "kind": "bool",
       "label": "Debug ambient vehicle spawner",
       "path": "World/Debug ambient vehicle spawner",
-      "registered": "scripts/Game/Components/Locations/SCR_AmbientVehicleSpawnPointComponent.c:440",
+      "registered": "scripts/Game/Components/Locations/SCR_AmbientVehicleSpawnPointComponent.c:518",
       "registrations": 1,
       "shortcut": "",
       "values": ""

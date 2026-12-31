@@ -192,7 +192,9 @@ function writeWorld(rel: string, extra: Record<string, string> = {}): void {
   const files: Record<string, string> = {
     [`${rel}.ent`]: "World {}\n",
     [`${rel}.ent.meta`]: "MetaFileClass {}\n",
-    [`${rel}_Layers/default.layer`]: "layer\n",
+    // An unnamed terrain entity: its terrain is <name>/<name>.terr beside the .ent.
+    [`${rel}_Layers/default.layer`]: "GenericTerrainEntity {\n}\n",
+    [`${rel}/${rel.split("/").at(-1)}.terr`]: "TERR",
     [`${rel}/terrain/tile_0_0.bin`]: "AAAA",
     ...extra,
   };
@@ -921,6 +923,250 @@ describe("flatter, maps, exportMasks", () => {
 
 const sha = (p: string) => createHash("sha256").update(readFileSync(p)).digest("hex");
 
+/** Writes project-relative files. */
+function put(files: Record<string, string>): void {
+  for (const [p, text] of Object.entries(files)) {
+    const abs = join(project, ...p.split("/"));
+    mkdirSync(join(abs, ".."), { recursive: true });
+    writeFileSync(abs, text);
+  }
+}
+
+const TW = "_throwaway/W7/tw";
+const TW_WORLD = `${TW}/EMCP_W7_Terrain.ent`;
+/** The terrain data a World Editor "Create new terrain..." named Terrain writes (1.9.0.42). */
+const TW_TERRAIN = [
+  `${TW}/Terrain/.Data/Terrain_0.ttile`,
+  `${TW}/Terrain/.EditorData/Terrain.bterr`,
+  `${TW}/Terrain/.EditorData/Terrain_0.bterr`,
+  `${TW}/Terrain/Terrain.terr`,
+  `${TW}/Terrain/Terrain.terr.meta`,
+];
+
+/** The P-W7-03 world: an empty .ent, two layers, the terrain entity Terrain in the second one. */
+function writeTerrainWorld(): void {
+  put({
+    [TW_WORLD]: "",
+    [`${TW_WORLD}.meta`]: `MetaFileClass {\n Name "{2FCF82749D2F24C9}${TW_WORLD}"\n}\n`,
+    [`${TW}/EMCP_W7_Terrain_Layers/default.layer`]:
+      'GenericWorldEntity world {\n blockSize 100 1500 100\n}\nGenericEntity sign {\n coords 1 2 3\n Name "a { brace"\n}\n',
+    [`${TW}/EMCP_W7_Terrain_Layers/roads/terrain.layer`]: "GenericTerrainEntity Terrain {\n}\n",
+    [`${TW}/Terrain/.Data/Terrain_0.ttile`]: "TTILE",
+    [`${TW}/Terrain/.EditorData/Terrain.bterr`]: "BTERR",
+    [`${TW}/Terrain/.EditorData/Terrain_0.bterr`]: "BTERR0",
+    [`${TW}/Terrain/Terrain.terr`]: "FORM",
+    [`${TW}/Terrain/Terrain.terr.meta`]: `MetaFileClass {\n Name "{A7535A971E1E2AAC}${TW}/Terrain/Terrain.terr"\n}\n`,
+    [`${TW}/.Shore/shoreMaskAtlas.edds`]: "SHORE",
+    [`${TW}/Unrelated/x.bin`]: "X",
+  });
+}
+
+const relsOf = (world: string) => terrainFileSet(project, world).map((f) => f.rel);
+
+describe("terrain file set (P-W7-03)", () => {
+  it("covers the terrain entity's folder with its dot-folders, every layer, and .Shore", () => {
+    writeTerrainWorld();
+    expect(relsOf(TW_WORLD)).toEqual(
+      [
+        `${TW}/.Shore/shoreMaskAtlas.edds`,
+        TW_WORLD,
+        `${TW_WORLD}.meta`,
+        `${TW}/EMCP_W7_Terrain_Layers/default.layer`,
+        `${TW}/EMCP_W7_Terrain_Layers/roads/terrain.layer`,
+        ...TW_TERRAIN,
+      ].sort(),
+    );
+  });
+
+  it("a .terr path reference wins over the entity name", () => {
+    put({
+      "_throwaway/W7/R.ent": "World {}\n",
+      "_throwaway/W7/R_Layers/default.layer":
+        'GenericTerrainEntity Ground {\n Data "{1111222233334444}maps/land/Land.terr"\n}\n',
+      "maps/land/Land.terr": "FORM",
+      "maps/land/.Data/Land_0.ttile": "T",
+    });
+    expect(relsOf("_throwaway/W7/R.ent")).toEqual([
+      "_throwaway/W7/R.ent",
+      "_throwaway/W7/R_Layers/default.layer",
+      "maps/land/.Data/Land_0.ttile",
+      "maps/land/Land.terr",
+    ]);
+  });
+
+  it("a GUID-only reference resolves through the .meta files", () => {
+    put({
+      "_throwaway/W7/G.ent": "World {}\n",
+      "_throwaway/W7/G_Layers/a.layer": "GenericEntity x {\n}\n",
+      "_throwaway/W7/G_Layers/b.layer":
+        'GenericTerrainEntity Ground {\n Material "{E755137CEA663544}"\n Data "{AAAABBBBCCCCDDDD}"\n}\n',
+      "maps/g/Land.terr": "FORM",
+      "maps/g/Land.terr.meta": 'MetaFileClass {\n Name "{AAAABBBBCCCCDDDD}maps/g/Land.terr"\n}\n',
+      "maps/g/.EditorData/Land.bterr": "B",
+    });
+    expect(relsOf("_throwaway/W7/G.ent")).toEqual([
+      "_throwaway/W7/G.ent",
+      "_throwaway/W7/G_Layers/a.layer",
+      "_throwaway/W7/G_Layers/b.layer",
+      "maps/g/.EditorData/Land.bterr",
+      "maps/g/Land.terr",
+      "maps/g/Land.terr.meta",
+    ]);
+  });
+
+  it("a sub-scene follows its parent world in the project", () => {
+    writeTerrainWorld();
+    put({ "_throwaway/W7/sub/S.ent": `SubScene {\n Parent "{2FCF82749D2F24C9}${TW_WORLD}"\n}\n` });
+    const rels = relsOf("_throwaway/W7/sub/S.ent");
+    expect(rels).toContain("_throwaway/W7/sub/S.ent");
+    for (const f of TW_TERRAIN) expect(rels).toContain(f);
+  });
+
+  it.each([
+    [
+      "a named entity with no folder",
+      {
+        "_throwaway/W7/U.ent": "",
+        "_throwaway/W7/U_Layers/default.layer": "GenericTerrainEntity Terrain {\n}\n",
+      },
+    ],
+    [
+      "a .terr reference outside the project",
+      {
+        "_throwaway/W7/U.ent": "",
+        "_throwaway/W7/U_Layers/default.layer":
+          'GenericTerrainEntity Terrain {\n Data "{A9806AF617972E97}worlds/Arland/Arland.terr"\n}\n',
+      },
+    ],
+    [
+      "a GUID-only reference no .meta names",
+      {
+        "_throwaway/W7/U.ent": "",
+        "_throwaway/W7/U_Layers/default.layer":
+          'GenericTerrainEntity Terrain {\n Data "{0000111122223333}"\n}\n',
+      },
+    ],
+    [
+      "a sub-scene of a game world",
+      {
+        "_throwaway/W7/U.ent":
+          'SubScene {\n Parent "{A9806AF617972E97}worlds/Arland/Arland.ent"\n}\n',
+      },
+    ],
+  ])("unresolvable (%s): backup fails closed and writes stay NO_BACKUP", async (_why, files) => {
+    put(files);
+    expect(() => terrainFileSet(project, "_throwaway/W7/U.ent")).toThrow(/cannot be placed/);
+    wb.worldPath = "$Proj:_throwaway/W7/U.ent";
+    const o = opts();
+    const b = bad(await runTerrainEdit(wb.client, { action: "backup" }, o));
+    expect(b.code).toBe("TERRAIN_UNRESOLVED");
+    expect(b.next).toContain("NO_BACKUP");
+    expect(existsSync(join(artifacts, "terrain-backup", "U"))).toBe(false);
+    const w = bad(
+      await runTerrainEdit(wb.client, { action: "tileWrite", patches: PATCH, confirm: true }, o),
+    );
+    expect(w.code).toBe("NO_BACKUP");
+  });
+
+  it("a world with no terrain entity backs up its world files and opens writes", async () => {
+    put({
+      "_throwaway/W7/N.ent": "Layer default {\n Index 0\n}\n",
+      "_throwaway/W7/N.ent.meta": "MetaFileClass {}\n",
+      "_throwaway/W7/N_Layers/default.layer": "GenericEntity x {\n coords 1 2 3\n}\n",
+      "_throwaway/W7/Other/x.bin": "X",
+    });
+    const files = [
+      "_throwaway/W7/N.ent",
+      "_throwaway/W7/N.ent.meta",
+      "_throwaway/W7/N_Layers/default.layer",
+    ];
+    expect(relsOf("_throwaway/W7/N.ent")).toEqual(files);
+    wb.worldPath = "$Proj:_throwaway/W7/N.ent";
+    const o = opts();
+    const r = good(await runTerrainEdit(wb.client, { action: "backup" }, o));
+    const manifest = JSON.parse(readFileSync(rb(r).manifest as string, "utf8"));
+    expect(manifest.files.map((x: { rel: string }) => x.rel)).toEqual(files);
+    expect(o.session!.backupOf("_throwaway/W7/N.ent")).toBe(rb(r).backupId);
+  });
+
+  it("a world that has a terrain entity beside plain entities still fails closed", async () => {
+    put({
+      "_throwaway/W7/U.ent": "Layer default {\n Index 0\n}\n",
+      "_throwaway/W7/U_Layers/a.layer": "GenericEntity x {\n}\n",
+      "_throwaway/W7/U_Layers/b.layer": "GenericTerrainEntity Missing {\n}\n",
+    });
+    expect(() => relsOf("_throwaway/W7/U.ent")).toThrow(/GenericTerrainEntity Missing/);
+    wb.worldPath = "$Proj:_throwaway/W7/U.ent";
+    const o = opts();
+    expect(bad(await runTerrainEdit(wb.client, { action: "backup" }, o)).code).toBe(
+      "TERRAIN_UNRESOLVED",
+    );
+    expect(o.session!.backupOf("_throwaway/W7/U.ent")).toBeUndefined();
+  });
+
+  it("a world .ent that cannot be read fails closed instead of counting as no terrain", () => {
+    put({ "_throwaway/W7/Other.ent": "" });
+    expect(() => relsOf("_throwaway/W7/Gone.ent")).toThrow(/Gone\.ent cannot be read/);
+  });
+
+  it("backup and restore bring the terrain data back, dot-folders included", async () => {
+    writeTerrainWorld();
+    wb.worldPath = `$Proj:${TW_WORLD}`;
+    const o = opts();
+    const r = good(await runTerrainEdit(wb.client, { action: "backup" }, o));
+    const manifest = JSON.parse(readFileSync(rb(r).manifest as string, "utf8"));
+    const listed = manifest.files.map((f: { rel: string }) => f.rel);
+    for (const f of TW_TERRAIN) expect(listed).toContain(f);
+    expect(manifest.fileSet).toContain(".terr");
+
+    const ttile = join(project, ...`${TW}/Terrain/.Data/Terrain_0.ttile`.split("/"));
+    const bterr = join(project, ...`${TW}/Terrain/.EditorData/Terrain_0.bterr`.split("/"));
+    writeFileSync(ttile, "RAISED");
+    rmSync(bterr);
+    const stray = join(project, ...`${TW}/Terrain/.Data/Terrain_1.ttile`.split("/"));
+    writeFileSync(stray, "NEW");
+
+    wb.worldPath = "";
+    const id = rb(r).backupId as string;
+    const back = good(
+      await runTerrainEdit(wb.client, { action: "restore", backupId: id, confirm: true }, o),
+    );
+    expect(back.readback).toMatchObject({
+      verified: true,
+      changedFiles: [`${TW}/Terrain/.Data/Terrain_0.ttile`],
+      missingFiles: [`${TW}/Terrain/.EditorData/Terrain_0.bterr`],
+      extra: [`${TW}/Terrain/.Data/Terrain_1.ttile`],
+    });
+    expect(readFileSync(ttile, "utf8")).toBe("TTILE");
+    expect(readFileSync(bterr, "utf8")).toBe("BTERR0");
+    // Restore deletes nothing it did not back up.
+    expect(readFileSync(stray, "utf8")).toBe("NEW");
+  });
+
+  it("restore refuses when a backed-up terrain file no longer matches the manifest", async () => {
+    writeTerrainWorld();
+    wb.worldPath = `$Proj:${TW_WORLD}`;
+    const o = opts();
+    const r = good(await runTerrainEdit(wb.client, { action: "backup" }, o));
+    const copy = join(
+      rb(r).folder as string,
+      "files",
+      ...`${TW}/Terrain/.EditorData/Terrain.bterr`.split("/"),
+    );
+    writeFileSync(copy, "TAMPERED");
+    wb.worldPath = "";
+    const x = bad(
+      await runTerrainEdit(
+        wb.client,
+        { action: "restore", backupId: rb(r).backupId as string, confirm: true },
+        o,
+      ),
+    );
+    expect(x.code).toBe("INVALID_ARGUMENT");
+    expect(x.message).toContain("does not match its manifest");
+  });
+});
+
 describe("backup and restore", () => {
   it("the file set: the .ent, its siblings and the <name> and <name>_<word> folders", () => {
     writeWorld("_throwaway/W7/T_Big", {});
@@ -930,6 +1176,7 @@ describe("backup and restore", () => {
       "_throwaway/W7/T.desc",
       "_throwaway/W7/T.ent",
       "_throwaway/W7/T.ent.meta",
+      "_throwaway/W7/T/T.terr",
       "_throwaway/W7/T/terrain/tile_0_0.bin",
       "_throwaway/W7/T_Layers/default.layer",
     ]);
@@ -940,7 +1187,7 @@ describe("backup and restore", () => {
     const r = good(await runTerrainEdit(wb.client, { action: "backup", label: "pre" }, o));
     const back = r.readback as Record<string, unknown>;
     expect(back.backupId).toBe("20261112T100000000Z-pre");
-    expect(back.files).toBe(4);
+    expect(back.files).toBe(5);
     const manifest = JSON.parse(readFileSync(back.manifest as string, "utf8"));
     expect(manifest.worldRel).toBe("_throwaway/W7/T.ent");
     expect(manifest.worldPath).toBe(wb.worldPath);
@@ -980,9 +1227,12 @@ describe("backup and restore", () => {
       files: 2,
       changedFiles: ["_throwaway/W7/T/terrain/tile_0_0.bin"],
       missingFiles: ["_throwaway/W7/T_Layers/default.layer"],
+      // The layer that names the terrain is gone, so the world now has no terrain entity: its set
+      // is the world files and the <name> folder, and the new file there is reported, not deleted.
       extra: ["_throwaway/W7/T/terrain/new.bin"],
     });
     expect(dry.warnings.join(" ")).toContain("is open in the World Editor");
+    expect(dry.warnings.join(" ")).not.toContain("TERRAIN_UNRESOLVED");
     expect(sha(tile)).not.toBe(before);
 
     const open = bad(
@@ -997,6 +1247,8 @@ describe("backup and restore", () => {
     );
     expect(sha(tile)).toBe(before);
     expect(existsSync(join(project, "_throwaway", "W7", "T_Layers", "default.layer"))).toBe(true);
+    // A file the backup does not hold is left in place.
+    expect(existsSync(join(project, "_throwaway", "W7", "T", "terrain", "new.bin"))).toBe(true);
     expect(r.readback).toMatchObject({ dryRun: false, verified: true, files: 2 });
     const safety = (r.readback as Record<string, unknown>).safetyBackup as string;
     expect(safety).toContain("prerestore");

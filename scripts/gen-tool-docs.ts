@@ -71,6 +71,8 @@ export interface LedgerRowDoc {
   id: string;
   tier: string;
   mcp: Array<{ action: string; role: string }>;
+  /** `absent-in-build` on an `mcp:action/` row: the tool no longer has that action. */
+  disposition?: { kind: string } | null;
 }
 export interface DocInput {
   tools: ListedTool[];
@@ -196,13 +198,25 @@ interface ActionLinks {
   sample: string[];
 }
 
+/** The actions the ledger marks as removed from the tool, sorted. */
+function removedActions(rows: LedgerRowDoc[], tool: string): string[] {
+  return rows
+    .filter((r) => r.disposition?.kind === "absent-in-build")
+    .map((r) => TOOL_LINK.exec(r.id))
+    .filter((m): m is RegExpExecArray => m !== null && m[1] === tool)
+    .map((m) => m[2])
+    .sort(cmp);
+}
+
+/** Rows linked to each current action of the tool; removed actions are left out. */
 function linksByAction(rows: LedgerRowDoc[], tool: string): Map<string, ActionLinks> {
   const out = new Map<string, ActionLinks>();
+  const removed = new Set(removedActions(rows, tool));
   for (const r of rows) {
     const seen = new Set<string>();
     for (const l of r.mcp ?? []) {
       const m = TOOL_LINK.exec(l.action);
-      if (!m || m[1] !== tool || seen.has(m[2])) continue;
+      if (!m || m[1] !== tool || removed.has(m[2]) || seen.has(m[2])) continue;
       seen.add(m[2]);
       let e = out.get(m[2]);
       if (!e) {
@@ -315,6 +329,13 @@ export function renderToolPage(tool: ListedTool, input: DocInput): string {
             e.sample.map((s) => `\`${s}\``).join(", "),
           ]),
       ),
+      "",
+    );
+  }
+  const removed = removedActions(input.rows, tool.name);
+  if (removed.length > 0) {
+    out.push(
+      `Removed, no longer accepted (their links are left out): ${removed.map((a) => `\`${a}\``).join(", ")}.`,
       "",
     );
   }

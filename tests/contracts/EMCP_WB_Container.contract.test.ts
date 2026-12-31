@@ -2,8 +2,8 @@
  * The Container handler (EMCP_WB_Container.c) checked over its Enforce text offline: the contract
  * matches the structs, the per-action linter finds nothing, and the read path (Walk's value cell,
  * GetPath's value) answers through ReadValueText, which adds VECTOR2/VECTOR3 and the scalar arrays
- * while the set paths keep ReadAsText unchanged (W11 run 6 follow-up). Nothing here talks to
- * Workbench.
+ * (W11 run 6 follow-up); the entity set and clear read before / after through WriteValueText
+ * (audit S49), and the by-path set keeps ReadAsText. Nothing here talks to Workbench.
  */
 
 import { describe, expect, it } from "vitest";
@@ -89,12 +89,34 @@ describe("EMCP_WB_Container read path", () => {
     expect(body).not.toMatch(/\?[^"]*:/);
   });
 
-  it("Walk and GetPath read through ReadValueText; the set paths keep ReadAsText", () => {
+  it("Walk and GetPath read through ReadValueText; entity set and clear read through WriteValueText; the by-path set keeps ReadAsText", () => {
     expect(method(src, "Walk")).toContain("string current = ReadValueText(cont, varName, dataType);");
     expect(c).toContain("resp.value = ScrubHome(ReadValueText(holder, leafName, dataType));");
-    expect(c.match(/ReadValueText\(/g)?.length).toBe(3);
-    expect(c.match(/resp\.before = ScrubHome\(ReadAsText\(/g)?.length).toBe(3);
-    expect(c.match(/resp\.after = ScrubHome\(ReadAsText\(/g)?.length).toBe(3);
+    expect(c.match(/ReadValueText\(/g)?.length).toBe(4);
+    expect(c.match(/resp\.before = ScrubHome\(ReadAsText\(/g)?.length).toBe(1);
+    expect(c.match(/resp\.after = ScrubHome\(ReadAsText\(/g)?.length).toBe(1);
+    expect(c.match(/ScrubHome\(WriteValueText\(/g)?.length).toBe(4);
+    for (const name of ["SetEntity", "ClearVar"]) {
+      const body = method(src, name);
+      expect(body, name).toContain("resp.before = ScrubHome(WriteValueText(holder, leafName, dataType));");
+      expect(body, name).toContain("resp.after = ScrubHome(WriteValueText(again, againName, dataType));");
+    }
+  });
+
+  it("WriteValueText sends scalar, vector and scalar-array types to ReadValueText, the rest to ReadAsText", () => {
+    const write = method(src, "WriteValueText");
+    expect(write).toContain('IsScalar(dataType) || typeName == "VECTOR2" || typeName == "VECTOR3"');
+    for (const match of [
+      "dataType == DataVarType.STRING_ARRAY",
+      "dataType == DataVarType.INTEGER_ARRAY",
+      "dataType == DataVarType.BOOLEAN_ARRAY",
+      'typeName == "SCALAR_ARRAY"',
+      'typeName == "RESOURCE_NAME_ARRAY"',
+    ])
+      expect(write, match).toContain(match);
+    expect(write).toContain("return ReadValueText(cont, varName, dataType);");
+    expect(write).toContain("return ReadAsText(cont, varName, dataType);");
+    expect(write).not.toMatch(/DataVarType\.(VECTOR\d|SCALAR_ARRAY|RESOURCE_NAME_ARRAY)/);
   });
 
   it("ReadAsText and IsScalar are unchanged", () => {

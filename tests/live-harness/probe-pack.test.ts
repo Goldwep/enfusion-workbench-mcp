@@ -413,6 +413,8 @@ describe("generated lists", () => {
       ["File", "Save World As (Prefab)"],
       ["File", "Force  Save All"],
       ["File", "Save World As…"],
+      // On the signed list since DEC-123 (R2): a deny label, caught before its refused word.
+      ["File", "Save All"],
     ]) {
       const denied = structuredClone(policy);
       denied.execute_action = { ...denied.execute_action, allow_list: [bad] };
@@ -421,7 +423,7 @@ describe("generated lists", () => {
     // A refused word in any segment: save, close, rename, open, publish, ...
     for (const bad of [
       ["File", "Save"],
-      ["File", "Save All"],
+      ["File", "Save Selected"],
       ["File", "Rename"],
       ["Window", "Close Tab"],
       ["File", "Open Resource..."],

@@ -47,12 +47,18 @@ class EMCP_WB_EntityRef
 		res.Reset();
 		if (!api)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.Resolve#224d29ae|then");
 			res.m_Code = ENTITY_NOT_FOUND;
 			res.m_Why = "no World Editor API: open the World Editor with a world first";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.Resolve#224d29ae|else");
 		if (entityRef.StartsWith(PREFIX_ID))
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.Resolve#04a52145|then");
 			return ResolveId(api, entityRef.Substring(PREFIX_ID.Length(), entityRef.Length() - PREFIX_ID.Length()), res);
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.Resolve#04a52145|else");
 		if (entityRef.StartsWith(PREFIX_NAME))
 			return ResolveName(api, entityRef.Substring(PREFIX_NAME.Length(), entityRef.Length() - PREFIX_NAME.Length()), res);
 		if (entityRef.StartsWith(PREFIX_INDEX))
@@ -71,12 +77,18 @@ class EMCP_WB_EntityRef
 		string norm = NormalizeHex(hex);
 		if (norm == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.ResolveId#cdc75a6a|then");
 			res.m_Code = INVALID_ARGUMENT;
 			res.m_Why = "id: takes 1 to 16 hex digits with an optional 0x, got '" + hex + "'";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.ResolveId#cdc75a6a|else");
 		if (ID_BY_FIND)
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.ResolveId#8bd88756|then");
 			return ResolveIdByFind(api, norm, res);
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.ResolveId#8bd88756|else");
 		return ResolveIdByScan(api, norm, res);
 	}
 
@@ -90,10 +102,12 @@ class EMCP_WB_EntityRef
 		int lo = 0;
 		if (!HexToInts(norm, hi, lo))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.ResolveIdByFind#dfe88ef9|then");
 			res.m_Code = INVALID_ARGUMENT;
 			res.m_Why = "id: is not 16 hex digits after normalising: '" + norm + "'";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_EntityRef.ResolveIdByFind#dfe88ef9|else");
 		IEntitySource found = api.FindEntityByID(EntityID.FromInt(hi, lo));
 		if (!found)
 		{

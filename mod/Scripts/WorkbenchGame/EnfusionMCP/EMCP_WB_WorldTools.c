@@ -34,7 +34,7 @@
  * Keys: contracts/EMCP_WB_WorldTools.json.
  */
 
-class EMCP_WB_WorldToolsRequest : JsonApiStruct
+class EMCP_WB_WorldToolsRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! exportObjects, floaters, snapToTerrain, resetFlags: entity refs (default: the selection)
@@ -120,7 +120,7 @@ class EMCP_WB_WorldToolsRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_WorldToolsResponse : JsonApiStruct
+class EMCP_WB_WorldToolsResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -384,7 +384,8 @@ class EMCP_WB_WorldTools : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		return Api(resp);
@@ -770,19 +771,25 @@ class EMCP_WB_WorldTools : NetApiHandler
 		string parseWhy = "";
 		if (!FloatOr(req.radius, RADIUS_DEFAULT, "radius", radiusValue, parseWhy) || !FloatOr(req.minOffset, MIN_OFFSET_DEFAULT, "minOffset", minValue, parseWhy) || !FloatOr(req.maxOffset, MAX_OFFSET_DEFAULT, "maxOffset", maxValue, parseWhy))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Floaters#9b73c8f6|then");
 			Answer(resp, "error", INVALID_ARGUMENT, parseWhy, "numbers as text");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Floaters#9b73c8f6|else");
 		if (radiusValue <= 0 || radiusValue > RADIUS_MAX)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Floaters#95bbc3e9|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "radius must be above 0 and at most " + RADIUS_MAX.ToString() + ", got " + radiusValue.ToString(), "a radius in metres");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Floaters#95bbc3e9|else");
 		if (minValue >= maxValue)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Floaters#d9ceb878|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "minOffset must be below maxOffset", "minOffset < maxOffset");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Floaters#d9ceb878|else");
 		int hitCap = req.limit;
 		if (hitCap <= 0)
 			hitCap = PAGE_DEFAULT;
@@ -792,6 +799,7 @@ class EMCP_WB_WorldTools : NetApiHandler
 		WorldEditorAPI api = Api(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Floaters#224d29ae|else");
 		if (InPrefabEdit())
 		{
 			Refuse(resp, WRONG_MODE, "the World Editor is editing a prefab, not a world", "open a world (wb_module setResource)");
@@ -928,12 +936,15 @@ class EMCP_WB_WorldTools : NetApiHandler
 	{
 		if (req.gridSize < 0 || req.gridSize > MAX_GRID)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Stats#dd44efc4|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "gridSize must be 0 to " + MAX_GRID.ToString() + ", got " + req.gridSize.ToString(), "0 for no grid");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Stats#dd44efc4|else");
 		WorldEditorAPI api = Api(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Stats#224d29ae|else");
 
 		int cells = req.gridSize;
 		vector terrainMin = vector.Zero;
@@ -943,6 +954,7 @@ class EMCP_WB_WorldTools : NetApiHandler
 		array<int> gridCounts = {};
 		if (cells > 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Stats#b072721d|then");
 			WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 			if (!worldEditor || !worldEditor.GetTerrainBounds(terrainMin, terrainMax) || terrainMax[0] <= terrainMin[0] || terrainMax[2] <= terrainMin[2])
 			{
@@ -988,16 +1000,24 @@ class EMCP_WB_WorldTools : NetApiHandler
 			layerCounts.Set(layerPath, layerCounts.Get(layerPath) + 1);
 			if (cells > 0)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Stats#b072721d|then");
 				IEntity ent = api.SourceToEntity(src);
 				if (ent)
 				{
 					vector mat[4];
 					ent.GetWorldTransform(mat);
 					vector pos = mat[3];
-					int cx = (pos[0] - terrainMin[0]) / cellX;
-					int cz = (terrainMax[2] - pos[2]) / cellZ;
-					if (cx >= 0 && cx < cells && cz >= 0 && cz < cells)
-						gridCounts.Set(cx + cells * cz, gridCounts.Get(cx + cells * cz) + 1);
+					// A035: check the float offsets before the int conversion; a negative offset in
+					// (-cell, 0) would truncate toward zero into cell 0 instead of being excluded.
+					float offX = pos[0] - terrainMin[0];
+					float offZ = terrainMax[2] - pos[2];
+					if (offX >= 0 && offZ >= 0)
+					{
+						int cx = offX / cellX;
+						int cz = offZ / cellZ;
+						if (cx < cells && cz < cells)
+							gridCounts.Set(cx + cells * cz, gridCounts.Get(cx + cells * cz) + 1);
+					}
 				}
 			}
 		}
@@ -1042,6 +1062,7 @@ class EMCP_WB_WorldTools : NetApiHandler
 			}
 			if (cells > 0)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Stats#b072721d|then");
 				resp.cellSize = cellX.ToString();
 				for (int gz = 0; gz < cells; gz++)
 				{
@@ -1059,7 +1080,10 @@ class EMCP_WB_WorldTools : NetApiHandler
 		int shown = end - start;
 		string gridNote = "";
 		if (cells > 0)
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.Stats#b072721d|then");
 			gridNote = "; grid " + cells.ToString() + "x" + cells.ToString() + ", cells " + cellX.ToString() + " x " + cellZ.ToString() + " m, north row first";
+		}
 		Answer(resp, "ok", "", "stats: " + scannedCount.ToString() + " entities, " + shown.ToString() + " of " + total.ToString() + " prefabs" + gridNote, "");
 	}
 
@@ -1139,19 +1163,24 @@ class EMCP_WB_WorldTools : NetApiHandler
 		WorldEditorAPI api = EditApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#224d29ae|else");
 		if (!req.rows || req.rows.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#04f5f681|then");
 			if (req.path != "")
 				Answer(resp, "error", INVALID_ARGUMENT, "path '" + req.path + "' is read by the TS tool into rows; the handler reads no file; nothing was created", "call wb_world_tools importObjects through the MCP server, or send rows");
 			else
 				Answer(resp, "error", INVALID_ARGUMENT, "rows required; nothing was created", "rows as prefab;x y z;qx qy qz qw;scale");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#04f5f681|else");
 		if (req.rows.Count() > MAX_ROWS)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#d9d4d783|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "rows holds " + req.rows.Count().ToString() + " rows, at most " + MAX_ROWS.ToString() + "; nothing was created", "send the rows in calls of " + MAX_ROWS.ToString());
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#d9d4d783|else");
 		int layerId = api.GetCurrentEntityLayerId();
 		if (req.layer != "")
 		{
@@ -1189,24 +1218,31 @@ class EMCP_WB_WorldTools : NetApiHandler
 		}
 		if (plan.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#2785a343|then");
 			string noneCode = INVALID_ARGUMENT;
 			if (unknownPrefabs == req.rows.Count())
 				noneCode = RESOURCE_NOT_FOUND;
 			Answer(resp, "error", noneCode, "no row is valid (see failed); nothing was created", "fix the rows");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#2785a343|else");
 
 		resp.undoName = UNDO_IMPORT;
 		if (!BeginEdit(api, UNDO_IMPORT, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#f6ceafdb|else");
 		int scaleFailed = 0;
 		for (int p = 0; p < plan.Count(); p++)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#78aa7dd9|then");
 			EMCP_WB_WorldToolsImportRow item = plan.Get(p);
 			vector pos = item.m_Pos;
 			pos[2] = -pos[2];
 			if (req.relativeY)
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_WorldTools.ImportObjects#ee5dd05c|then");
 				pos[1] = pos[1] + api.GetTerrainSurfaceY(pos[0], pos[2]);
+			}
 			float quat[4];
 			quat[0] = item.m_Qx;
 			quat[1] = item.m_Qy;
@@ -1786,6 +1822,8 @@ class EMCP_WB_WorldTools : NetApiHandler
 		int relMask = EntityFlags.RELATIVE_Y;
 		int partial = 0;
 		array<IEntitySource> toDelete = {};
+		// A032: replacements whose children could not all be moved; deleted before the old ones.
+		array<IEntitySource> discard = {};
 		resp.undoName = UNDO_REPLACE;
 		if (!BeginEdit(api, UNDO_REPLACE, resp))
 			return;
@@ -1852,14 +1890,40 @@ class EMCP_WB_WorldTools : NetApiHandler
 					if (kid)
 						kids.Insert(kid);
 				}
+				bool childFailed = false;
+				bool childMoved = false;
 				for (int r = 0; r < kids.Count(); r++)
 				{
-					if (!api.ParentEntity(created, kids.Get(r), true))
+					if (api.ParentEntity(created, kids.Get(r), true))
+						childMoved = true;
+					else
+					{
 						partial++;
+						childFailed = true;
+					}
+				}
+				if (childFailed && !childMoved)
+				{
+					// A032: nothing moved to the replacement; drop it and leave the old entity and
+					// its children untouched.
+					discard.Insert(created);
+					IEntitySource none = null;
+					item.m_New = none;
+					resp.failed.Insert(item.m_Ref + ";ParentEntity failed; left unchanged");
+					continue;
+				}
+				if (childFailed)
+				{
+					// Part of the children already moved to the replacement; keep both entities so
+					// no child is deleted. partial is already set and the answer is an error.
+					resp.failed.Insert(item.m_Ref + ";ParentEntity failed for some children; old entity kept");
+					continue;
 				}
 			}
 			toDelete.Insert(src);
 		}
+		if (discard.Count() > 0 && !api.DeleteEntities(discard))
+			partial++;
 		if (toDelete.Count() > 0 && !api.DeleteEntities(toDelete))
 			partial++;
 		for (int n = 0; n < plan.Count(); n++)

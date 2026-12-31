@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { WorkbenchError } from "../../src/workbench/client.js";
 import { DESCRIPTION, inputShape, registerWbBiTool, runBi } from "../../src/tools/wb-bi.js";
 import { AUTH_GATED_NEXT, MUTATING_GATED_NEXT } from "../../src/workbench/bi-handlers.js";
+import { codeOfClientError } from "../../src/tools/wb-module.js";
 
 function deps(impl: (...a: unknown[]) => unknown = async () => ({})) {
   const call = vi.fn(impl);
@@ -143,8 +144,9 @@ describe("call", () => {
       ["WEDGED", "WEDGED"],
       ["API_ERROR", "HANDLER_ERROR"],
       ["CONNECTION_REFUSED", "UNREACHABLE"],
-      ["TIMEOUT", "UNREACHABLE"],
+      ["TIMEOUT", "BUSY"],
       ["PROTOCOL_ERROR", "UNREACHABLE"],
+      ["LEASE_HELD", "UNREACHABLE"],
     ] as const;
     for (const [code, want] of cases) {
       const r = await runBi(
@@ -154,8 +156,9 @@ describe("call", () => {
         }),
       );
       expect(r, code).toMatchObject({ ok: false, code: want });
-      if (code === "TIMEOUT" || code === "PROTOCOL_ERROR")
-        expect((r as { next: string }).next, code).toMatch(/modal/);
+      // The next text comes from the shared mapping (codeOfClientError, wb-module.ts).
+      const shared = codeOfClientError(new WorkbenchError("m", code)).next;
+      if (shared) expect((r as { next: string }).next, code).toBe(shared);
     }
     expect(
       await runBi(

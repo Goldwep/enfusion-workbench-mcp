@@ -147,7 +147,7 @@ describe("crawler", () => {
       mkdirSync(goneRoot);
       writeFileSync(
         join(goneRoot, "addon.gproj"),
-        `GameProject {\n ID "Gone"\n GUID "DEAD000000000001"\n TITLE "Gone"\n}\n`,
+        "GameProject {\n ID \"Gone\"\n GUID \"DEAD000000000001\"\n TITLE \"Gone\"\n}\n",
       );
       const db = openProjectIndex(":memory:");
       cleanups.push(() => db.close());
@@ -202,11 +202,11 @@ describe("crawler", () => {
       mkdirSync(join(root, "Prefabs"), { recursive: true });
       writeFileSync(
         join(root, "addon.gproj"),
-        `GameProject {\n ID "Addon"\n GUID "DEAD000000000002"\n TITLE "Addon"\n}\n`,
+        "GameProject {\n ID \"Addon\"\n GUID \"DEAD000000000002\"\n TITLE \"Addon\"\n}\n",
       );
       const target = join(root, "Prefabs", "Foo.et");
-      const original = `GenericEntity {\n ID "AAAA000000000001"\n}\n`;
-      const torn = `GenericEntity {\n ID "BBBB000000000001"\n}\n`;
+      const original = "GenericEntity {\n ID \"AAAA000000000001\"\n}\n";
+      const torn = "GenericEntity {\n ID \"BBBB000000000001\"\n}\n";
       // Simulate a crash mid-commit: target already swapped, .bak holds the
       // original, journal still in_progress.
       writeFileSync(target, torn);

@@ -1,7 +1,7 @@
 # asset_search
 
 ```text
-Search for base game assets (prefabs, models, textures, scripts, configs) by name. Searches both unpacked files and .pak archives transparently. Returns file paths and GUIDs (for prefabs) that can be used in prefab references. The first search may take a few seconds to build the file index.
+Search for base game assets by name: prefabs, models, textures, scripts, configs, materials, layouts, worlds and layers, audio projects, particles, behaviour trees, imagesets, animation resources and physics materials (sound samples such as .wav are not indexed). Searches both unpacked files and .pak archives transparently. Returns file paths and GUIDs (for prefabs) that can be used in prefab references. The first search may take a few seconds to build the file index.
 ```
 
 | Field | Value |
@@ -25,4 +25,4 @@ Ledger rows whose `mcp` links name `mcp:action/asset_search.<action>`. A row tha
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 8 | T2 8 | `file:.c`, `file:.conf`, `file:.edds` |
+| `run` | 8 | T2 1, T3 7 | `file:.c`, `file:.conf`, `file:.edds` |

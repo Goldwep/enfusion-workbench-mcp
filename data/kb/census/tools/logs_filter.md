@@ -2,7 +2,7 @@
 
 Paginated view of log lines matching regex / level / category filters.
 
-Row: mcp:tool/logs_filter. Tier T0/T5.
+Row: mcp:tool/logs_filter. Tier T2/T5.
 
 ## Actions (1)
 

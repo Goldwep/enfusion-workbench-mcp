@@ -13,14 +13,19 @@
  *
  * It also checks the "from verified labels" half of the deny-list item against the census: every
  * label on a policy deny list must name at least one ui ledger row that a live census enumerator
- * (L01 to L16) observed. A label only the static enumerators know is reported as unverified.
+ * (L01 to L16) observed. A label only the static enumerators know is reported as unverified,
+ * unless the owner signed it as an unverified guard: the list's `unverified_guards` names it
+ * (DEC-123, R2: the Publish, Pack and Login labels that cannot be seen without publishing, packing
+ * or logging in stay on the signed list as guards). A guard that a live enumerator has seen is
+ * reported as verified, with a note that its guard entry is stale.
  *
- * Usage:  npx tsx scripts/audit/live-safety.ts [--md] [--no-ledger]
- *   --md         print the table as Markdown (the inbox note's table)
- *   --no-ledger  skip the deny-label check against data/census/ledger.jsonl
+ * Usage:  npx tsx scripts/audit/live-safety.ts [--md] [--no-ledger] [--strict-labels]
+ *   --md             print the table as Markdown (the inbox note's table)
+ *   --no-ledger      skip the deny-label check against data/census/ledger.jsonl
+ *   --strict-labels  fail on a deny label that is neither live-verified nor a signed guard
  * Exit: 0 every mechanism paired and every reference found; 1 a mechanism with no negative test
  * or a reference that does not resolve; 2 usage. Unverified deny labels are reported, and fail
- * the run only with --strict-labels.
+ * the run only with --strict-labels; signed unverified guards never fail it.
  *
  * Read-only: it reads files under the repository and writes nothing.
  */
@@ -310,7 +315,7 @@ export const MECHANISMS: Mechanism[] = [
       T(PF, "is refused without the owner-go switch, naming plan 5.7 and the owner's go"),
     ],
     note:
-      "The refusal side is tested. The 'from verified labels' side is the ledger check below: the lists are the Appendix B seed, and no DECISIONS entry records the Phase 4 regeneration or the owner's sign-off (plan Appendix B, last line).",
+      "The refusal side is tested. The 'from verified labels' side is the ledger check below: the lists are the owner-signed regeneration of docs/v2/inbox/phase7/deny-list-proposal.md (DEC-123, R2 'Sign as proposed'; plan Appendix B, last line); the labels no live walk can see without publishing, packing or logging in are signed unverified guards (deny_lists.*.unverified_guards).",
   },
   {
     id: "runcommandline-ban",
@@ -429,7 +434,7 @@ export const MECHANISMS: Mechanism[] = [
     positive: [T("tests/live-harness/postflight.test.ts", "reads a UTF-16LE export and reports added and removed lines")],
     negative: [
       T("tests/tools/wb-settings.test.ts", "the registry is never written: every reg call is an export"),
-      T(NR, "every reg call in src/, scripts/ and tests/live/ is an export (no write path exists)", "static"),
+      T(NR, "every reg call in src/, scripts/ and tests/live/ is a read: export or query (no write path exists)", "static"),
       T(NR, "pre-flight exports only a per-user key: HKLM, a bare hive and a quoted key are refused"),
       T("tests/live-harness/w8-battery.test.ts", "the W8 plan check refuses a free-name drive, a commit dismiss, a registry write and a save"),
       T(PO, "is not valid when the run folder of the --before manifest records a forced kill"),
@@ -625,6 +630,24 @@ export interface LabelResult {
   rows: number;
   /** Of those, rows a live census enumerator (L01 to L16) observed. */
   liveRows: number;
+  /** Set when the list's `unverified_guards` names the label (owner-signed guard, DEC-123). */
+  guard?: true;
+}
+
+/** The signed unverified guards: `deny_lists.<list>.unverified_guards`, keyed `list\0label`. */
+export function unverifiedGuards(policy: unknown): Set<string> {
+  const lists = ((policy as Record<string, unknown>)?.deny_lists ?? {}) as Record<string, unknown>;
+  const out = new Set<string>();
+  for (const [list, v] of Object.entries(lists)) {
+    const g = (v as { unverified_guards?: unknown })?.unverified_guards;
+    if (Array.isArray(g)) for (const l of g) if (typeof l === "string") out.add(`${list}\0${l}`);
+  }
+  return out;
+}
+
+/** "verified" (a live row backs it), "guard" (signed unverified guard) or "unverified". */
+export function labelStatus(l: LabelResult): "verified" | "guard" | "unverified" {
+  return l.liveRows > 0 ? "verified" : l.guard ? "guard" : "unverified";
 }
 
 /** The deny lists' labels; a `X:confirm` entry names the confirm button of X's dialog. */
@@ -683,7 +706,11 @@ export function auditDenyLabels(policy: unknown, ledgerLines: Iterable<string>):
     rows: backing.length,
     liveRows: backing.filter(live).length,
   });
-  return denyLabels(policy).map((w) => {
+  const guards = unverifiedGuards(policy);
+  return denyLabels(policy).map((entry) => {
+    const w: { list: string; label: string; guard?: true } = guards.has(`${entry.list}\0${entry.label}`)
+      ? { ...entry, guard: true }
+      : entry;
     if (!w.label.endsWith(":confirm")) return { ...w, ...count(rows.filter((r) => r.label === w.label)) };
     const key = looseLabel(w.label.replace(/:confirm$/, ""));
     const dialogsOf = (r: UiRow): boolean => r.kind === "dialog";
@@ -731,18 +758,31 @@ export function renderText(results: MechanismResult[], labels: LabelResult[] | n
   }
   if (labels) {
     lines.push("Deny labels against the census (ui rows; live = observed by L01..L16; X:confirm = the confirm control of dialog X):");
+    const tag = { verified: "verified  ", guard: "GUARD     ", unverified: "UNVERIFIED" } as const;
     for (const l of labels)
       lines.push(
-        `  ${l.liveRows > 0 ? "verified  " : "UNVERIFIED"} ${l.list} :: ${l.label}  rows ${l.rows}, live ${l.liveRows}`,
+        `  ${tag[labelStatus(l)]} ${l.list} :: ${l.label}  rows ${l.rows}, live ${l.liveRows}` +
+          (l.guard && l.liveRows > 0 ? " (listed in unverified_guards but live-verified: stale guard entry)" : "") +
+          (labelStatus(l) === "guard" ? " (signed unverified guard)" : ""),
       );
     lines.push("");
   }
   const bad = results.filter((r) => r.status !== "PAIRED");
   lines.push(
     `${results.length} mechanisms: ${results.length - bad.length} paired, ${bad.length} not` +
-      (labels ? `; deny labels ${labels.filter((l) => l.liveRows > 0).length}/${labels.length} live-verified` : ""),
+      (labels ? `; ${labelSummary(labels)}` : ""),
   );
   return lines.join("\n");
+}
+
+/** "deny labels V/N live-verified, G signed unverified guards, U unverified". */
+export function labelSummary(labels: LabelResult[]): string {
+  const n = (s: ReturnType<typeof labelStatus>): number => labels.filter((l) => labelStatus(l) === s).length;
+  return (
+    `deny labels ${n("verified")}/${labels.length} live-verified, ` +
+    `${n("guard")} signed unverified guard${n("guard") === 1 ? "" : "s"} (DEC-123), ` +
+    `${n("unverified")} unverified`
+  );
 }
 
 const md = (s: string): string => s.replace(/\|/g, "\\|");
@@ -765,8 +805,10 @@ export function renderMarkdown(results: MechanismResult[], labels: LabelResult[]
   }
   if (labels) {
     out.push("", "| Deny list | Label | ui rows | live-census rows | Verified |", "|---|---|---|---|---|");
+    const cell = { verified: "yes", guard: "no (signed unverified guard)", unverified: "**no**" } as const;
     for (const l of labels)
-      out.push(`| ${l.list} | ${md(l.label)} | ${l.rows} | ${l.liveRows} | ${l.liveRows > 0 ? "yes" : "**no**"} |`);
+      out.push(`| ${l.list} | ${md(l.label)} | ${l.rows} | ${l.liveRows} | ${cell[labelStatus(l)]} |`);
+    out.push("", labelSummary(labels));
   }
   return out.join("\n");
 }
@@ -797,7 +839,7 @@ export function run(argv: string[], io: Io = { out: console.log, err: console.er
   }
   io.out(argv.includes("--md") ? renderMarkdown(results, labels) : renderText(results, labels));
   const unpaired = results.some((r) => r.status !== "PAIRED");
-  const unverified = (labels ?? []).some((l) => l.liveRows === 0);
+  const unverified = (labels ?? []).some((l) => labelStatus(l) === "unverified");
   return unpaired || (argv.includes("--strict-labels") && unverified) ? 1 : 0;
 }
 

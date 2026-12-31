@@ -96,6 +96,30 @@ Module none: ui 31. Seen in builds 1.8.0.13 to 1.8.0.13.
 | ui:none/menu/World Editor menu: View | T0/T3 | candidate: execute-action, gui-automation |
 | ui:none/menu/World Editor menu: Window | T0/T3 | candidate: execute-action |
 
-## Dispositions (0)
+## Dispositions (23)
 
-No row of this module carries a disposition.
+| id | kind | why | evidence |
+| --- | --- | --- | --- |
+| ui:none/menu/Resource Manager menu: Edit | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Resource Manager menu: Editors | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Resource Manager menu: Help | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Resource Manager menu: Plugins | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Resource Manager menu: Utilities | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Resource Manager menu: View | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Resource Manager menu: Window | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Resource Manager menu: Workbench | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Script Editor menu: Bookmarks | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Script Editor menu: Build | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Script Editor menu: Debug | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Script Editor menu: Edit | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Script Editor menu: File | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Script Editor menu: Help | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Script Editor menu: Plugins | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/Script Editor menu: Window | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/World Editor menu: Edit | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/World Editor menu: File | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/World Editor menu: Game | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/World Editor menu: Plugins | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/World Editor menu: Tools | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/World Editor menu: View | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:none/menu/World Editor menu: Window | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |

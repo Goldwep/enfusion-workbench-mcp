@@ -256,7 +256,7 @@ describe("A221: audio catalog says when the project walk was cut", () => {
   it("a folder deeper than 14 levels is reported, not silently dropped", () => {
     const root = tmp("ac");
     const deep = Array.from({ length: 16 }, (_, i) => `d${i}`).join("/");
-    put(root, `Sounds/T.acp`, ACP);
+    put(root, "Sounds/T.acp", ACP);
     put(root, `${deep}/Deep.acp`, ACP);
     const r = runAudio({ action: "catalog", projectPath: root }, makeConfig({ projectPath: root }));
     if (!r.ok) throw new Error(r.message);

@@ -73,15 +73,15 @@ export function registerPrefab(server: McpServer, config: Config): void {
     {
       description:
         "Create or inspect Arma Reforger prefab (.et) files.\n\n" +
-        "action=create: Create a new Entity Template (.et) prefab file for an Arma Reforger mod. Generates a properly structured prefab with components in valid Enfusion text serialization format. " +
-        "When parentPrefab is provided, automatically resolves the full ancestor chain and pre-populates inherited components (set includeAncestry=false to skip). " +
-        "IMPORTANT: For 'interactive' and other visible prefabs, the MeshObject component MUST have its 'Object' property set to a base game .xob model path (e.g., '{5F4C4181F065B447}Assets/Props/Military/Barrels/BarrelGreen_01.xob') or the entity will be invisible in-game. Use api_search to find model paths.\n\n" +
-        "action=inspect: Inspect an Arma Reforger prefab (.et file) and its full inheritance chain. " +
-        "Reads each ancestor prefab, parses all components, and returns a fully merged view " +
+        "action=create: writes a new .et prefab into the mod. " +
+        "With parentPrefab, the ancestor chain is resolved and inherited components pre-populated. " +
+        "IMPORTANT: visible prefabs need MeshObject's 'Object' set to a .xob model path " +
+        "(e.g. '{5F4C4181F065B447}Assets/Props/Military/Barrels/BarrelGreen_01.xob') " +
+        "or the entity is invisible in-game; api_search finds model paths.\n\n" +
+        "action=inspect: reads the prefab and every ancestor and returns the merged component set, " +
         "showing which ancestor each component comes from. " +
-        "Child values override parent values (matched by component GUID). " +
-        "Use this to understand the complete component set of a prefab, including all " +
-        "inherited values not visible in the prefab file itself.",
+        "Child values override parent values " +
+        "(matched by component GUID).",
       inputSchema: {
         action: z
           .enum(["create", "inspect"])
@@ -111,14 +111,13 @@ export function registerPrefab(server: McpServer, config: Config): void {
           ])
           .optional()
           .describe(
-            "(create) Prefab template type. Determines the root entity type, default components, and file location.",
+            "(create) Sets the root entity type, default components and file location.",
           ),
         variant: z
           .string()
           .optional()
           .describe(
-            "(create) Optional recipe variant (e.g., 'handgun' for firearm, 'rifle', 'launcher', 'machinegun'). " +
-              "Variants specialize the recipe with different base parents and placeholder components.",
+            "(create) Recipe variant with its own base parent and placeholders (e.g. firearm: 'handgun', 'rifle', 'launcher', 'machinegun').",
           ),
         parentPrefab: z
           .string()
@@ -138,7 +137,7 @@ export function registerPrefab(server: McpServer, config: Config): void {
           )
           .optional()
           .describe(
-            "(create) Additional components to add beyond the defaults for this prefab type",
+            "(create) Components added beyond the type's defaults",
           ),
         description: z
           .string()
@@ -150,22 +149,20 @@ export function registerPrefab(server: McpServer, config: Config): void {
           .boolean()
           .default(true)
           .describe(
-            "(create) When parentPrefab is provided, resolve the full ancestor chain and pre-populate inherited components. " +
-              "Defaults to true. Set false to skip ancestry resolution (uses hardcoded template defaults instead).",
+            "(create) With parentPrefab, pre-populate inherited components; false uses the template defaults instead.",
           ),
         // inspect params
         path: z
           .string()
           .optional()
           .describe(
-            "(inspect) Relative prefab path, e.g. 'Prefabs/Weapons/Handguns/M9/Handgun_M9.et'. " +
-              "A leading {GUID} prefix is accepted and stripped automatically.",
+            "(inspect) Relative prefab path, e.g. 'Prefabs/Weapons/Handguns/M9/Handgun_M9.et'; a leading {GUID} is stripped.",
           ),
         include_raw: z
           .boolean()
           .default(false)
           .describe(
-            "(inspect) Include the full raw .et text for each ancestor at the bottom of the report.",
+            "(inspect) Append each ancestor's raw .et text.",
           ),
         // shared params
         projectPath: z

@@ -52,7 +52,7 @@ import { registerAnimationGraph } from "./tools/animation-graph.js";
 import { registerWbKnowledge } from "./tools/wb-knowledge.js";
 import { registerBuildingSetup } from "./tools/building-setup.js";
 import { openProjectIndex } from "./project-index/migrate.js";
-import { crawl, type CrawlSource } from "./project-index/crawler.js";
+import { crawlAsync, type CrawlSource } from "./project-index/crawler.js";
 import { ProjectIndex } from "./project-index/project-index.js";
 import { ProjectWatcher } from "./watch/project-watcher.js";
 import { registerResolveGuid } from "./tools/resolve-guid.js";
@@ -257,13 +257,13 @@ export function registerTools(rawServer: McpServer, config: Config): void {
   // spanning workshop subscriptions the walk can take many seconds; doing
   // it sync used to risk handshake-timeout shutdowns. Watchers below still
   // start synchronously — they're event-driven and don't block.
-  // Each source is crawled in its own tick so JSON-RPC traffic is read and
-  // answered between sources. A single source's crawl is still synchronous
-  // and blocks the loop while it runs.
+  // Each source is crawled with crawlAsync, which yields the event loop after
+  // every project, so JSON-RPC traffic is read and answered during the walk
+  // of a large source (a workshop folder) as well as between sources (A126).
   if (sources.length > 0) {
     logger.info(`[server] initial crawl (async): ${sources.length} source(s)`);
     const totals = { indexed: 0, found: 0, files: 0, refs: 0 };
-    const crawlNext = (i: number): void => {
+    const crawlNext = async (i: number): Promise<void> => {
       if (i >= sources.length) {
         logger.info(
           `[server] initial crawl done: ${totals.indexed}/${totals.found} projects, ` +
@@ -272,7 +272,7 @@ export function registerTools(rawServer: McpServer, config: Config): void {
         return;
       }
       try {
-        const crawlResult = crawl(projectIndexDb, [sources[i]]);
+        const crawlResult = await crawlAsync(projectIndexDb, [sources[i]]);
         totals.indexed += crawlResult.projectsIndexed;
         totals.found += crawlResult.projectsFound;
         totals.files += crawlResult.files.filesScanned;
@@ -282,9 +282,9 @@ export function registerTools(rawServer: McpServer, config: Config): void {
           `[server] initial crawl of ${sources[i].path} failed (continuing): ${e instanceof Error ? e.message : String(e)}`,
         );
       }
-      setImmediate(() => crawlNext(i + 1));
+      setImmediate(() => void crawlNext(i + 1));
     };
-    setImmediate(() => crawlNext(0));
+    setImmediate(() => void crawlNext(0));
   } else {
     logger.info("[server] no project-index sources resolved — index will be empty");
   }
@@ -455,7 +455,7 @@ export function registerTools(rawServer: McpServer, config: Config): void {
   registerScriptClassHierarchy(server);
 
   // L6-5: static analysis with 5 rules ported from BI formatter plugin.
-  registerScriptLint(server);
+  registerScriptLint(server, config);
 
   // L6-6: safe-subset formatter (trailing ws, blank runs, EOF newline).
   registerScriptFormat(server, config);

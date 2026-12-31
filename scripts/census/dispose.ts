@@ -27,6 +27,11 @@
  *   {"id": "<row>", "recon_resolution": {"kind": ..., "ref": ...}}
  *   {"id": "<row>", "reconcile_explained": {"universe": ..., "enumerator": ..., "kind": ..., "ref": ...}}
  *   {"id": "<row>", "as": "<disposition>[:<ref>]", "why": "<text>"}
+ *   {"id": "<row>", "clear": ["disposition"], "why": "<text>"}   (a clear patch, then the why
+ *     in notes; refused when the row has no disposition, is cleared twice or given a
+ *     disposition earlier in the batch, is non-provisional, below its target tier and with no
+ *     work item (here or on an earlier line), has a risk policy that needs a disposition, or is provisional with no
+ *     recon resolution or work item (here or earlier) and no unrun live enumerator for its kind)
  *   {"id": "<row>", "work_item": "<id>", "reason": "<text>"}            (stays active)
  *   {"id": "<row>", "defer": {"reason": "<text>", "work_item": "<id>"}}
  *   {"id": "<row>", "mcp": [{"action": "mcp:action/<tool>.<action>", "role": "read"|"drive"}]}   (appended)
@@ -42,9 +47,10 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { buildLedger } from "../../src/census/build-ledger.js";
-import { loadPolicy, policyPathExists } from "../../src/census/census-config.js";
+import { loadPolicy, policyPathExists, riskOverride } from "../../src/census/census-config.js";
 import type { Row } from "../../src/census/schemas.js";
-import { checkEvidence, foldProbes } from "../../src/census/state.js";
+import { unrunLiveKinds } from "../../src/census/gates.js";
+import { checkEvidence, foldProbes, foldState } from "../../src/census/state.js";
 import {
   appendProbeLine,
   appendStatePatch,
@@ -221,6 +227,8 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
       const builtForBatch = buildLedger(paths);
       const rows = new Map<string, Row>(builtForBatch.rows.map((r) => [r.id, r]));
       const absent = new Set((builtForBatch.meta.absent_candidates as string[]) ?? []);
+      const overlays = foldState(paths).overlays;
+      const awaitsUnrun = unrunLiveKinds(paths, builtForBatch);
       const statusOf = <const S extends string>(
         value: unknown,
         allowed: readonly S[],
@@ -236,6 +244,13 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
         // The checking pass writes nothing, so it cannot see a probe opened by
         // an earlier line of the same batch; a second open is refused here.
         const openedHere = new Set<string>();
+        // Rows given a work item by an earlier line of this batch (a clear line may follow).
+        const workItemHere = new Set<string>();
+        // Rows given a recon resolution, a disposition or a clear by an earlier
+        // line: `rows` is the pre-batch ledger, so later checks must not trust it.
+        const reconHere = new Set<string>();
+        const disposedHere = new Set<string>();
+        const clearedHere = new Set<string>();
         items.forEach((it, i) => {
           try {
             if (typeof it.probe === "string") {
@@ -302,6 +317,7 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
             const base = { id: it.id, evidence, by: "dispose.ts" as const, at };
             let req: PatchRequest;
             if (it.recon_resolution !== undefined) {
+              reconHere.add(it.id);
               req = { ...base, op: "set", fields: { recon_resolution: it.recon_resolution } };
             } else if (it.reconcile_explained !== undefined) {
               req = {
@@ -313,6 +329,7 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
               if (typeof it.why !== "string" || it.why === "")
                 throw new Error("a disposition line needs as and why");
               const d = checkDisposition(paths, rows, absent, it.id, it.as);
+              disposedHere.add(it.id);
               req = {
                 ...base,
                 op: "set",
@@ -326,9 +343,73 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
                 done.push(`${p.id} retired as absent-in-build`);
                 return;
               }
+            } else if (it.clear !== undefined) {
+              // Drops a disposition so the row falls back to its work item (C13):
+              // one clear patch, then the why in notes, both under the batch evidence.
+              if (
+                !Array.isArray(it.clear) ||
+                it.clear.length !== 1 ||
+                it.clear[0] !== "disposition"
+              )
+                throw new Error('clear takes ["disposition"] only');
+              if (typeof it.why !== "string" || it.why === "")
+                throw new Error("a clear line needs why");
+              const row = rows.get(it.id);
+              if (!row) throw new Error(`${it.id} is not a ledger row`);
+              if (clearedHere.has(it.id))
+                throw new Error(`${it.id} is cleared twice in this batch`);
+              if (disposedHere.has(it.id))
+                throw new Error(
+                  `${it.id} is given a disposition by an earlier line of this batch; clear it in another batch`,
+                );
+              if (!row.disposition) throw new Error(`${it.id} carries no disposition to clear`);
+              clearedHere.add(it.id);
+              if (row.provisional) {
+                // A provisional (E01-only) row's exit is G6's: a recon resolution,
+                // a work item, or a kind whose live enumerator has not run.
+                const kept =
+                  reconHere.has(it.id) ||
+                  overlays.get(it.id)?.recon_resolution !== undefined ||
+                  row.work_item !== undefined ||
+                  workItemHere.has(it.id) ||
+                  awaitsUnrun.has(row.kind);
+                if (!kept)
+                  throw new Error(
+                    `${it.id} is provisional with no recon resolution, work item or unrun live enumerator; clearing its disposition would leave it no G6 exit`,
+                  );
+              } else {
+                // A row at or above its target tier needs no G9 exit (gates.ts g9: only rows
+                // below target fail without a disposition or work item).
+                const below = TIERS.indexOf(row.tier) < TIERS.indexOf(row.target_tier);
+                if (below && !row.work_item && !workItemHere.has(it.id))
+                  throw new Error(
+                    `${it.id} has no work item; clearing its disposition would leave it no G9 exit`,
+                  );
+                if (row.risk !== undefined && riskOverride(loadPolicy(paths), row.risk))
+                  throw new Error(
+                    `${it.id}: risk ${row.risk} needs a disposition (policy risk_overrides)`,
+                  );
+              }
+              const old = `${row.disposition.kind}${row.disposition.ref ? `:${row.disposition.ref}` : ""}`;
+              const note = `disposition ${old} cleared: ${it.why}`;
+              appendStatePatch(
+                paths,
+                rows,
+                { ...base, op: "clear", fields: { disposition: null } },
+                { dryRun: dry },
+              );
+              const p = appendStatePatch(
+                paths,
+                rows,
+                { ...base, op: "set", fields: { notes: row.notes ? `${row.notes} | ${note}` : note } },
+                { dryRun: dry },
+              );
+              done.push(`${p.id} disposition cleared`);
+              return;
             } else if (typeof it.work_item === "string") {
               if (typeof it.reason !== "string" || it.reason === "")
                 throw new Error("a work_item line needs reason");
+              workItemHere.add(it.id);
               req = {
                 ...base,
                 op: "set",
@@ -338,6 +419,7 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
               const d = it.defer as { reason?: unknown; work_item?: unknown };
               if (typeof d.reason !== "string" || typeof d.work_item !== "string")
                 throw new Error("a defer line needs defer.reason and defer.work_item");
+              workItemHere.add(it.id);
               req = {
                 ...base,
                 op: "set",
@@ -351,7 +433,7 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
               req = { ...base, op: "append", fields: { mcp: it.mcp } };
             } else {
               throw new Error(
-                "a row line needs recon_resolution, reconcile_explained, as, work_item, defer or mcp",
+                "a row line needs recon_resolution, reconcile_explained, as, clear, work_item, defer or mcp",
               );
             }
             const p = appendStatePatch(paths, rows, req, { dryRun: dry });

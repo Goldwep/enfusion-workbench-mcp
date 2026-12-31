@@ -138,7 +138,7 @@ Module none: plugin 131. Seen in builds 1.8.0.13 to 1.8.0.13.
 
 71 more: wb_census find with module=none.
 
-## Dispositions (24)
+## Dispositions (92)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
@@ -151,18 +151,86 @@ Module none: plugin 131. Seen in builds 1.8.0.13 to 1.8.0.13.
 | plugin:plugin/Plugin CLI: WorldDataExport | duplicate-of | duplicate-of:plugin:WorldDataExport (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:WorldDataExport at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | plugin:plugin/Plugin CLI: WorldTestPlugin | duplicate-of | duplicate-of:plugin:WorldTestPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:WorldTestPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | plugin:plugin/Resource Manager Plugins > Batch resource processor | duplicate-of | duplicate-of:plugin:ResourceProcessorPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:ResourceProcessorPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/Resource Manager Plugins > Batch texture processor | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 1 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 10 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 2 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 3 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 4 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 5 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 6 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 7 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 8 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Bookmark 9 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Create%2FUpdate Selected Editable Prefabs | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Data To Spreadsheet plugin | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Edit Selected Prefab(s) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Export Assets | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > File(s) VCS Changelog | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Find Linked Resources | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Generate Class from Layout | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Generate Controls Scheme | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Image Set Generator | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Localise Selected Files | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Maintain Editable Entities | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > MultiPhase Destruction Soundless Prefab Search | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > Prefab Template Class Check | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/Resource Manager Plugins > Re-Save Meta Tool | duplicate-of | duplicate-of:plugin:ResaveMetaPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:ResaveMetaPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | plugin:plugin/Resource Manager Plugins > Re-Save Tool | duplicate-of | duplicate-of:plugin:ResavePlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:ResavePlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | plugin:plugin/Resource Manager Plugins > Register Placeable Entities... | duplicate-of | duplicate-of:plugin:SCR_RegisterPlaceableEntitiesPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_RegisterPlaceableEntitiesPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/Resource Manager Plugins > Run Tracy Profiler | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/Resource Manager Plugins > Search Tool (XOBs) | duplicate-of | duplicate-of:plugin:SearchXOBPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SearchXOBPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | plugin:plugin/Resource Manager Plugins > Update All Editable Prefabs | duplicate-of | duplicate-of:plugin:SCR_UpdateAllEditablePrefabsPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/Resource Manager Plugins > VCS Blame | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > VCS Commit | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Resource Manager Plugins > VCS Diff | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/Resource Manager Plugins > Validate Asset | duplicate-of | duplicate-of:plugin:ValidateFBXPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:ValidateFBXPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/Resource Manager Plugins > Validate Behavior Trees | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/Resource Manager Plugins > Validate Prefabs | duplicate-of | duplicate-of:plugin:SCR_PrefabValidatorPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_PrefabValidatorPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/Script Editor Plugins > AI Script Generator | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > Autocomplete | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/Script Editor Plugins > Basic Code Formatter | duplicate-of | duplicate-of:plugin:SCR_BasicCodeFormatterPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_BasicCodeFormatterPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | plugin:plugin/Script Editor Plugins > Basic Code Formatter - forced | duplicate-of | duplicate-of:plugin:SCR_BasicCodeFormatterForcedPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_BasicCodeFormatterForcedPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/Script Editor Plugins > Class Renaming Plugin | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > Create New Script | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > Doxygen Filler | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > Fill from Template | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > Run Tracy Profiler | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > VCS Blame | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > VCS Commit | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > VCS Diff | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Script Editor Plugins > VCS Log | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/String Editor Plugins > Check localization in UI | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/String Editor Plugins > Generate Image Links | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/World Editor Plugins > Build shore map | duplicate-of | duplicate-of:plugin:BuildShoreMap (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:BuildShoreMap at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/World Editor Plugins > CSV Object Import | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Change absolute Y to relative | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Create%2FUpdate Selected Editable Prefabs | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Dedicated Server Tool | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Edit Selected Prefab(s) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Entities Setup | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Entity Flags Manager | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Export Geographic data | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > FPS Diagnostic | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Floaters Finder | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Game Mode Setup | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Maintain Editable Entities | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/World Editor Plugins > Map Exporter | duplicate-of | duplicate-of:plugin:WorldExporterPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:WorldExporterPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/World Editor Plugins > Mark shapes editor only | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Missing Ruin Prefabs Creator | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Optimize Damage Area Shapes | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Playmode Entity Spawner | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Prefab Structure Creation | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Prefab Structure Filling | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/World Editor Plugins > Regenerate river flow-maps | duplicate-of | duplicate-of:plugin:GenerateFlowMaps (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:GenerateFlowMaps at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/World Editor Plugins > Ruin Prefab Assigner | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Run Tracy Profiler | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Run game with current world | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Scenario Framework 1.0.0 -> 1.1.0 Update - phase 1 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Scenario Framework 1.0.0 -> 1.1.0 Update - phase 2 | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/World Editor Plugins > Terrain Entity Variant Replacement | duplicate-of | duplicate-of:plugin:SCR_TerrainEntityVariantReplacementPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_TerrainEntityVariantReplacementPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
 | plugin:plugin/World Editor Plugins > Update All Editable Prefabs | duplicate-of | duplicate-of:plugin:SCR_UpdateAllEditablePrefabsPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_UpdateAllEditablePrefabsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/World Editor Plugins > Verify Items | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/World Editor Plugins > Verify Slot Entities | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:plugin/World Editor Plugins > World Entities Statistics | duplicate-of | duplicate-of:plugin:SCR_WorldEntitiesStatisticsPlugin (proposal docs/v2/inbox/w6/remainder.jsonl; plugin:SCR_WorldEntitiesStatisticsPlugin at T2, target T2, on 1.9.0.37) | EV-P6-BK1-001 |
+| plugin:plugin/World Editor Plugins > [Experimental] World Entity Setup (LOAD the world after this, do NOT save!) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |

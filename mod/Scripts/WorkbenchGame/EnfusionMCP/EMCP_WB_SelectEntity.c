@@ -11,7 +11,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_SelectEntity"
  */
 
-class EMCP_WB_SelectEntityRequest : JsonApiStruct
+class EMCP_WB_SelectEntityRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	string name;
@@ -23,7 +23,7 @@ class EMCP_WB_SelectEntityRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_SelectEntityResponse : JsonApiStruct
+class EMCP_WB_SelectEntityResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;

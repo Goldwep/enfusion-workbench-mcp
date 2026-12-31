@@ -210,6 +210,17 @@ describe("engine calls per action (spec section 2.3)", () => {
     expect(src).toMatch(/static float FramingDistance\(float radius\)/);
   });
 
+  it("focus names an explicit distance 0 it replaced, in the answer message (live run 2026-11-30)", () => {
+    const body = method(src, "FocusEntity");
+    const set = body.indexOf('replaced = "; the requested distance 0 was replaced by the framing distance";');
+    expect(set).toBeGreaterThan(-1);
+    // Only when a distance was sent: the wire carries it as text, "" when absent.
+    expect(body.lastIndexOf('if (req.distance != "")', set)).toBeGreaterThan(body.indexOf("if (distance == 0)"));
+    const answer = body.indexOf("Answer(resp, \"ok\"");
+    expect(answer).toBeGreaterThan(set);
+    expect(body.slice(answer)).toMatch(/" m" \+ replaced, ""\);/);
+  });
+
   it("select answers the previous selection before it changes it", () => {
     const body = method(src, "ChangeSelection");
     const [prev, clear, set, gui, count] = at(body, [

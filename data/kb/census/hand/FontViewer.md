@@ -21,6 +21,6 @@
 
 ## Not to be confused with
 
-- The Script Editor options Font Family and Font Size set the editor text font and are not the Font Viewer. [row: ui:ResourceManager/option/Options/Script Editor/Font Family] [row: ui:ResourceManager/option/Options/Script Editor/Font Size]
+- The Script Editor options Font Family and Font Size set the editor text font and are not the Font Viewer. [row: ui:ResourceManager/option/Options/Script Editor/General/Font Family] [row: ui:ResourceManager/option/Options/Script Editor/General/Font Size]
 
 [Module page: ResourceManager.Font](../modules/ResourceManager.Font.md)

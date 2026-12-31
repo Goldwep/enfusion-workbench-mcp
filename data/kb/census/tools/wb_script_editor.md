@@ -23,7 +23,7 @@ Row: mcp:tool/wb_script_editor. Tier T2/T2.
 | setLine | mutating | mcp action 'wb_script_editor.setLine' in ScriptEditor under wb_script_editor |
 | state | mutating | mcp action 'wb_script_editor.state' in ScriptEditor under wb_script_editor |
 
-## Rows linked to this tool (39)
+## Rows linked to this tool (40)
 
 - api:ScriptEditor.GetCurrentFile/1 (getCurrentFile drive, getLines drive, insertLine drive, jump drive, open drive, removeLine drive, replaceRange drive, setLine drive, state drive)
 - api:ScriptEditor.GetCurrentLine/0 (getCurrentFile drive, jump drive, state drive)
@@ -32,6 +32,7 @@ Row: mcp:tool/wb_script_editor. Tier T2/T2.
 - api:ScriptEditor.InsertLine/2 (insertLine drive, replaceRange drive)
 - api:ScriptEditor.RemoveLine/1 (insertLine drive, removeLine drive, replaceRange drive, setLine drive)
 - api:ScriptEditor.SetLineText/2 (replaceRange drive, setLine drive)
+- api:WBModuleDef.SetOpenedResource/1 (open read)
 - api:Workbench.GetModule/1 (state read)
 - api:Workbench.JumpToScriptSymbol/1 (jump drive)
 - api:Workbench.OpenModule/1 (open drive)

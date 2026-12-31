@@ -4,7 +4,7 @@
  * temporary directory (`--data <dir>`).
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeFileAtomic as writeAtomic } from "../utils/atomic-write.js";
 import { splitLines } from "./canon.js";
@@ -63,6 +63,70 @@ export interface CensusPaths {
 /** File name of a shard: `ledger.jsonl` for core, `ledger.<shard>.jsonl` otherwise. */
 export function shardFileName(shard: Shard): string {
   return shard === "core" ? "ledger.jsonl" : `ledger.${shard}.jsonl`;
+}
+
+/**
+ * Size cap in LF bytes for one written shard file (W17): a shard over this is split into
+ * numbered part files so no file passes the 50 MiB export scan limit.
+ */
+export const SHARD_PART_MAX_BYTES = 40_000_000;
+
+/** Numbered part file name of a split shard: `ledger.schema.1.jsonl`. */
+export function shardPartFileName(shard: Shard, n: number): string {
+  return `${shardFileName(shard).replace(/\.jsonl$/, "")}.${n}.jsonl`;
+}
+
+/**
+ * Splits a shard's text into part texts of at most `maxBytes` LF bytes each; `[text]` when it
+ * fits. Whole lines only, and the parts joined equal `text` byte for byte.
+ */
+export function splitShardText(text: string, maxBytes: number = SHARD_PART_MAX_BYTES): string[] {
+  if (Buffer.byteLength(text, "utf-8") <= maxBytes) return [text];
+  const parts: string[] = [];
+  let cur = "";
+  let curBytes = 0;
+  for (const line of text.split(/(?<=\n)/)) {
+    if (line === "") continue;
+    const b = Buffer.byteLength(line, "utf-8");
+    if (cur !== "" && curBytes + b > maxBytes) {
+      parts.push(cur);
+      cur = "";
+      curBytes = 0;
+    }
+    cur += line;
+    curBytes += b;
+  }
+  if (cur !== "") parts.push(cur);
+  return parts;
+}
+
+/**
+ * Shard files on disk for one shard, in read order: the base file when present, then any
+ * numbered parts (`ledger.schema.1.jsonl`, `.2`, ...).
+ */
+export function shardFilesOnDisk(paths: CensusPaths, shard: Shard): string[] {
+  const base = shardFileName(shard);
+  const stem = base.slice(0, -".jsonl".length);
+  const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`^${escaped}(?:\\.(\\d+))?\\.jsonl$`);
+  let names: string[];
+  try {
+    names = readdirSync(paths.root);
+  } catch {
+    return [];
+  }
+  const hits: { name: string; part: number }[] = [];
+  for (const name of names) {
+    const m = re.exec(name);
+    if (m) hits.push({ name, part: m[1] ? Number(m[1]) : 0 });
+  }
+  hits.sort((a, b) => a.part - b.part);
+  return hits.map((h) => join(paths.root, h.name));
+}
+
+/** Every shard file on disk, all shards, in read order. */
+export function allShardFiles(paths: CensusPaths): string[] {
+  return SHARDS.flatMap((s) => shardFilesOnDisk(paths, s));
 }
 
 export function censusPaths(root: string = DEFAULT_CENSUS_ROOT): CensusPaths {
@@ -200,21 +264,23 @@ export function loadLedger(paths: CensusPaths): LoadedLedger {
   const byId = new Map<string, Row>();
   const children = new Map<string, Row[]>();
   for (const shard of SHARDS) {
-    const file = paths.shards[shard];
-    for (const l of readJsonl(file, shardFileName(shard))) {
-      const row = l.value as Row;
-      if (typeof row !== "object" || row === null || typeof row.id !== "string") {
-        throw new CensusDataError(`${shardFileName(shard)} line ${l.line}: row without an id`);
-      }
-      if (byId.has(row.id)) {
-        throw new CensusDataError(`${shardFileName(shard)} line ${l.line}: duplicate id ${row.id}`);
-      }
-      byId.set(row.id, row);
-      rows.push(row);
-      if (typeof row.parent === "string") {
-        const list = children.get(row.parent);
-        if (list) list.push(row);
-        else children.set(row.parent, [row]);
+    for (const file of shardFilesOnDisk(paths, shard)) {
+      const name = basename(file);
+      for (const l of readJsonl(file, name)) {
+        const row = l.value as Row;
+        if (typeof row !== "object" || row === null || typeof row.id !== "string") {
+          throw new CensusDataError(`${name} line ${l.line}: row without an id`);
+        }
+        if (byId.has(row.id)) {
+          throw new CensusDataError(`${name} line ${l.line}: duplicate id ${row.id}`);
+        }
+        byId.set(row.id, row);
+        rows.push(row);
+        if (typeof row.parent === "string") {
+          const list = children.get(row.parent);
+          if (list) list.push(row);
+          else children.set(row.parent, [row]);
+        }
       }
     }
   }
@@ -224,5 +290,5 @@ export function loadLedger(paths: CensusPaths): LoadedLedger {
 
 /** True when no ledger shard file and no meta file exist ("run build.ts"). */
 export function ledgerMissing(paths: CensusPaths): boolean {
-  return !existsSync(paths.meta) && SHARDS.every((s) => !existsSync(paths.shards[s]));
+  return !existsSync(paths.meta) && allShardFiles(paths).length === 0;
 }

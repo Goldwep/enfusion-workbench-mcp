@@ -165,6 +165,28 @@ describe("the record format", () => {
       locator: { build: "1.8.0.13" },
     });
   });
+  it("keeps each source's build, enumerator and observed state (w8-30's state-dependence)", () => {
+    const rows = parseCensusRows(
+      JSON.stringify({
+        id: "ui:b",
+        dim: "ui",
+        sources: [
+          {
+            build: "1.9.0.42",
+            enumerator: "L06",
+            observed_state: { selection: "entity" },
+            ref: "x",
+          },
+          { build: "1.9.0.42", enumerator: "E07" },
+          { enumerator: "no build" },
+        ],
+      }),
+    );
+    expect(rows.get("ui:b")!.sources).toEqual([
+      { build: "1.9.0.42", enumerator: "L06", observed_state: { selection: "entity" } },
+      { build: "1.9.0.42", enumerator: "E07", observed_state: null },
+    ]);
+  });
 });
 
 describe("resolution over a snapshot", () => {
@@ -318,14 +340,24 @@ describe("carryLocators: P-W8-02 results only (DEC-076)", () => {
       kind: "control",
       label: "Size:",
       risk: "mutating",
-      locator: { build: BUILD, automationId: "A.QToolBar.QCheckBox", controlType: "CheckBox", uiaName: "Bold" },
+      locator: {
+        build: BUILD,
+        automationId: "A.QToolBar.QCheckBox",
+        controlType: "CheckBox",
+        uiaName: "Bold",
+      },
     };
     // Run 8: the template library's Library list, which the walk saw unnamed.
     const lib: CensusRowLite = {
       ...snap,
       id: "ui:WorldEditor/control/templateLibraryDock/templateLibraryDockContents/Library",
       label: "Library",
-      locator: { build: BUILD, automationId: "A.templateLibrary", controlType: "List", uiaName: "" },
+      locator: {
+        build: BUILD,
+        automationId: "A.templateLibrary",
+        controlType: "List",
+        uiaName: "",
+      },
     };
     const res = (row: CensusRowLite, name: string) => ({
       ...ok,
@@ -361,7 +393,12 @@ describe("carryLocators: P-W8-02 results only (DEC-076)", () => {
       ...ROW,
       id: "ui:ResourceManager.Model/control/Colliders",
       label: "Colliders (2)",
-      locator: { build: BUILD, automationId: "A.qt_toolbox_toolboxbutton", controlType: "Button", ordinal: 4 },
+      locator: {
+        build: BUILD,
+        automationId: "A.qt_toolbox_toolboxbutton",
+        controlType: "Button",
+        ordinal: 4,
+      },
     };
     const c = carryLocators(
       [
@@ -521,6 +558,33 @@ describe("scripts/census/locators-carry.ts", () => {
     expect(carryRun(["--results", res, "--data", root, "--write"], memoryIo())).toBe(0);
     const text = readFileSync(locatorFilePath(root, BUILD), "utf-8");
     expect(parseLocatorFile(text, BUILD).records.get(ROW.id)?.evidence).toBe("EV-W8-010");
+  });
+  it("a newer build's sweep hinted by an older file carries into the newer build's file only", () => {
+    const root = census();
+    writeFileSync(join(root, "current-build.json"), JSON.stringify({ tag: "1.9.0.42" }));
+    const res = join(root, "r.jsonl");
+    writeFileSync(
+      res,
+      JSON.stringify({ ...result, build: "1.9.0.42", locatorBuild: BUILD }) +
+        "\n" +
+        JSON.stringify({ ...result, rowId: "ui:none", build: BUILD }) +
+        "\n",
+    );
+    const io = memoryIo();
+    expect(carryRun(["--results", res, "--data", root, "--write"], io)).toBe(0);
+    expect(JSON.parse(io.stdout().split("\n")[0])).toMatchObject({
+      build: "1.9.0.42",
+      carried: 1,
+      byLocatorBuild: { [BUILD]: 1, unrecorded: 1 },
+      out: "locators/1.9.0.42.jsonl",
+    });
+    const recs = parseLocatorFile(
+      readFileSync(locatorFilePath(root, "1.9.0.42"), "utf-8"),
+      "1.9.0.42",
+    );
+    expect(recs.errors).toEqual([]);
+    expect(recs.records.get(ROW.id)?.build).toBe("1.9.0.42");
+    expect(existsSync(locatorFilePath(root, BUILD))).toBe(false);
   });
   it("nothing carried is exit 1; a bad line exit 3; no --results exit 2", () => {
     const root = census();

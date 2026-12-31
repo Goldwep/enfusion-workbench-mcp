@@ -358,7 +358,7 @@
             "type": "string"
           },
           "status": {
-            "enum": ["candidate", "verified", "refuted"],
+            "enum": ["candidate", "verified", "refuted", "pointer"],
             "type": "string"
           }
         },
@@ -514,6 +514,10 @@
       "items": {
         "additionalProperties": false,
         "properties": {
+          "proof": {
+            "enum": ["pointer", "mechanism"],
+            "type": "string"
+          },
           "ref": {
             "minLength": 1,
             "type": "string"

@@ -115,6 +115,8 @@ describe("prepareRequest (nothing sent on refusal)", () => {
     ["center that is not numeric", { action: "query", center: "a b c", radius: 3 }],
     ["create without prefab", { action: "create" }],
     ["create with blank prefab", { action: "create", prefab: "  " }],
+    ["create with a bare prefab path", { action: "create", prefab: "Prefabs/Props/Crate.et" }],
+    ["create with a bare .et name", { action: "create", prefab: "Crate.et" }],
     ["create with bad coords", { action: "create", prefab: "X", coords: "1,2" }],
     ["rename with empty name", { action: "rename", entity: A, name: "" }],
     ["transform with nothing", { action: "transform", entity: A }],
@@ -275,7 +277,7 @@ describe("runEntity reads", () => {
   });
 
   it("query maps a sphere and warns when the handler's cap was hit", async () => {
-    const { client, sent } = fakeClient(() => ok({ rows: [rowOf(A, "Rock")], total: 20000 }));
+    const { client, sent } = fakeClient(() => ok({ rows: [rowOf(A, "Rock")], total: 20000, capped: 1 }));
     const res = await runEntity(client, {
       action: "query",
       center: "10 0 10",
@@ -283,7 +285,24 @@ describe("runEntity reads", () => {
     });
     expect(sent[0].params).toMatchObject({ center: "10 0 10", radius: "5" });
     expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.warnings.join(" ")).toContain("20000");
+      expect(res.readback).toMatchObject({ capped: true });
+    }
+  });
+
+  it("query warns on the handler's capped flag even when total is below the cap", async () => {
+    const { client } = fakeClient(() => ok({ rows: [rowOf(A, "Rock")], total: 19999, capped: 1 }));
+    const res = await runEntity(client, { action: "query", mins: "0 0 0", maxs: "9 9 9" });
+    expect(res.ok).toBe(true);
     if (res.ok) expect(res.warnings.join(" ")).toContain("20000");
+  });
+
+  it("query does not warn on total alone when capped is false", async () => {
+    const { client } = fakeClient(() => ok({ rows: [], total: 20000, capped: 0 }));
+    const res = await runEntity(client, { action: "query", mins: "0 0 0", maxs: "9 9 9" });
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.warnings).toEqual([]);
   });
 
   it("query maps a box", async () => {
@@ -306,6 +325,8 @@ describe("runEntity reads", () => {
         subScene: 0,
         coords: "1 2 3",
         angles: "0 90 0",
+        localCoords: "1 2 3",
+        localAngles: "0 90 0",
         visible: 1,
         selected: 0,
         childCount: 0,
@@ -320,6 +341,8 @@ describe("runEntity reads", () => {
         id: A,
         ancestor: "{AAAA}Prefabs/Rock.et",
         parentId: null,
+        localCoords: "1 2 3",
+        localAngles: "0 90 0",
         visible: true,
         selected: false,
         components: [

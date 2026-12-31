@@ -619,7 +619,7 @@
       "summary": "Save (confirm)",
       "mutating": true,
       "projectOnly": true,
-      "refuses": "NO_DOCUMENT unless the table was opened through open; NOT_IN_PROJECT for a file outside the project",
+      "refuses": "NO_DOCUMENT unless the table was opened through open or wb_module setResource; NOT_IN_PROJECT for a file outside the project",
       "params": [
         {
           "key": "confirm",
@@ -671,7 +671,7 @@
     },
     {
       "name": "buildRuntime",
-      "summary": "Build runtime table",
+      "summary": "GATED. Build runtime",
       "mutating": true,
       "projectOnly": true,
       "refuses": "GATED until P-W3-18 passes",
@@ -726,7 +726,7 @@
     },
     {
       "name": "close",
-      "summary": "Close (confirm)",
+      "summary": "GATED. Close",
       "mutating": true,
       "projectOnly": false,
       "refuses": "GATED until P-W3-19 passes",

@@ -17,6 +17,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseHierarchyPage } from "../src/scraper/doxygen-parser.js";
 import type { ClassInfo, HierarchyNode } from "../src/index/types.js";
+import { classIndexText } from "../src/scraper/backfill-io.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dataDir = resolve(__dirname, "..", "data");
@@ -118,10 +119,10 @@ const enfStats = repairClasses(enfClasses, "Enfusion");
 const armaStats = repairClasses(armaClasses, "Arma");
 
 // --- Step 3: Write repaired data ---
-writeJson(enfPath, enfClasses);
+writeFileSync(enfPath, classIndexText(enfClasses), "utf-8");
 console.log(`Wrote ${enfPath}`);
 
-writeJson(armaPath, armaClasses);
+writeFileSync(armaPath, classIndexText(armaClasses), "utf-8");
 console.log(`Wrote ${armaPath}`);
 
 // Update hierarchy.json with the parsed data

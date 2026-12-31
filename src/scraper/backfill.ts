@@ -54,10 +54,12 @@
  * that differs from the identifier the entry's own signature declares.
  * Running it twice changes nothing the second time.
  */
-import type { ClassInfo, MethodInfo, ParamInfo } from "../index/types.js";
+import type { ClassInfo, MethodInfo, ParamInfo, StandaloneEnumInfo } from "../index/types.js";
 import type {
   ClassRecord,
+  EnumValueRecord,
   MergedClass,
+  MergedEnum,
   MethodRecord,
   SourceIndex,
 } from "../census/source-index.js";
@@ -405,6 +407,59 @@ function insertClass(classes: ClassInfo[], cls: ClassInfo): void {
   const at = classes.findIndex((c) => c.name.toLowerCase() > key);
   if (at < 0) classes.push(cls);
   else classes.splice(at, 0, cls);
+}
+
+/**
+ * An enum's values: those of the non-modded declaration(s) first, then those each `modded enum`
+ * adds, each group in (file, line) order and each declaration's values in source order. The index
+ * numbers ordinals from 0 in every declaration, so an ordinal orders values only within one.
+ */
+function enumValuesInOrder(e: MergedEnum): EnumValueRecord[] {
+  const declarations = [
+    ...e.declarations.filter((d) => !d.modded),
+    ...e.declarations.filter((d) => d.modded),
+  ];
+  const rank = (v: EnumValueRecord): number => {
+    const at = declarations.findIndex(
+      (d) => d.file === v.file && v.line >= d.line && v.line <= d.end_line,
+    );
+    return at < 0 ? declarations.length : at;
+  };
+  return [...e.values].sort((a, b) => rank(a) - rank(b) || a.ordinal - b.ordinal);
+}
+
+/**
+ * Top-level enums the source index declares (`index.enums`), in name order. Values are in the
+ * base declaration's order, then the additions of each `modded enum` in theirs
+ * (`enumValuesInOrder`). `source` follows the file whose script module's classes are held in
+ * it, the same rule as a backfilled class.
+ */
+export function standaloneEnums(
+  files: readonly ApiIndexFile[],
+  index: SourceIndex,
+): StandaloneEnumInfo[] {
+  const fileFor = fileForModule(files, index, indexByName(files, index));
+  const out: StandaloneEnumInfo[] = [];
+  for (const e of [...index.enums.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    const decl = e.declarations.find((d) => !d.modded) ?? e.declarations[0];
+    if (!decl) continue;
+    const values = enumValuesInOrder(e).map((v) => ({
+      name: v.name,
+      value: v.value ?? "",
+      description: (v.doc ?? "").trim(),
+    }));
+    out.push({
+      name: e.name,
+      source: fileFor(decl.script_module).source,
+      description: description(decl.doc),
+      values,
+      origin: "pak",
+      pakFile: decl.file,
+      pakLine: decl.line,
+      ...(decl.guards.length > 0 ? { guards: [...decl.guards] } : {}),
+    });
+  }
+  return out;
 }
 
 function classEntry(

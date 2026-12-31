@@ -1,7 +1,7 @@
 # script_find_rpc_handlers
 
 ```text
-Locate every method decorated with an `[RPC(...)]` attribute (or another custom attribute name) across a project's `.c` files. Surfaces class context, method signature, and the attribute arguments (channel/reliability/etc). Use to audit network-code entry points or to find every `[RplProp]`/`[Replicated]` field by passing the attribute name explicitly.
+Locate every method or field decorated with an `[RPC(...)]` attribute (or another custom attribute name) across a project's `.c` files. Surfaces class context, method signature or field type, and the attribute arguments (channel/reliability/etc). Use to audit network-code entry points or to find every `[RplProp]`/`[Replicated]` field by passing the attribute name explicitly.
 ```
 
 | Field | Value |
@@ -23,4 +23,4 @@ Ledger rows whose `mcp` links name `mcp:action/script_find_rpc_handlers.<action>
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `file:.c` |
+| `run` | 1 | T3 1 | `file:.c` |

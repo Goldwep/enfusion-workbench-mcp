@@ -206,7 +206,7 @@ export const TIMEOUTS = {
 
 /**
  * Deny labels and the other spellings the census suggests for them (deny-list-proposal.md: "New
- * Terrain...", "Login/Logout", the pack dialog "PackageProjectDialog"). An exact match is what
+ * Terrain...", "Login/Logout", the class name of the pack dialog). An exact match is what
  * live-safety.ts counts; the others need the owner's spelling ruling.
  */
 export const LABEL_ALIASES: Readonly<Record<string, readonly string[]>> = {

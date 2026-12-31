@@ -19,7 +19,7 @@ These are repo-wide context that every cluster ended up needing. Capturing once.
 1. **Static file analysis** — `.gproj`, `.et`, `.conf`, `.ent`, `.layout`, `.emat`, `.ptc`, `.styles`, `.st` all use Enfusion text container format. One parser (`src/formats/enfusion-text.ts`) covers all of them. The project-index currently scans only the first five extensions; adding the rest unlocks ~10 tools as thin SQL queries.
 2. **Live Workbench RPC via TCP** — the existing `WorkbenchClient` + JsonApi pattern (handler scripts `EMCP_WB_*.c` shipped via `wb_launch`) is the canonical bridge. Every "live" tool needs (a) a Workbench-side `.c` handler with `LoadFromString` / `SaveToString` and (b) a Node-side MCP tool that calls `client.call(...)`. This is a **two-sided architecture** — plan time accordingly.
 3. **PAK VFS read** — `core/data.pak` is partially decompressable via a custom zlib central-dir walker (already partly built at `src/pak/`). Exposes engine-generated script headers (`scripts/Core/generated/WorkbenchAPI/...`) that document class shapes missing from public Doxygen. A handful of entries hit `inflateRawSync: invalid block type` — capture as a known gotcha; non-blocking.
-4. **CLI invocation** — `ArmaReforgerWorkbenchSteamDiag.exe` has ~80 documented flags (Startup_Parameters BIKI page). `-validate`, `-buildData`, `-publishAddon*`, `-wbModule=X -plugin=Y -run` are the high-leverage ones. `-help` is silent so flags are discovered via BIKI + `strings`, not via the binary itself.
+4. **CLI invocation** — `ArmaReforgerWorkbenchSteamDiag.exe` has ~80 documented flags (Startup_Parameters BIKI page). `-validate`, `-builddata`, `-publishAddon*`, `-wbModule=X -plugin=Y -run` are the high-leverage ones. `-help` is silent so flags are discovered via BIKI + `strings`, not via the binary itself.
 5. **Doxygen API zips** — `Workbench/docs/{Arma,Enfusion}ScriptAPIPublic.zip` extracted to local cache → ~8700 classes searchable. Sufficient for class lookups; insufficient for examples (only one rendered example file exists).
 
 ### Hard ceilings (don't propose tools around these)
@@ -284,7 +284,7 @@ Log format confirmed: `<profile>/logs/logs_YYYY-MM-DD_HH-MM-SS/{console,error,sc
 |---|---|---|---|
 | `wb_validate_scripts` | `-wbModule=ScriptEditor -validate [config]`. Supports PC/HEADLESS/XBOX_SERIES etc. **`HEADLESS` is a real validated config** — free "server-side compile" check | G | P0 |
 | `wb_cli_run` | Generic CLI runner with **curated, validated** flag surface. Enum input `command` → strictly-shaped arg list (prevents injection). Parses last log for errors | G | P1 |
-| `wb_build_data` | Wrap `-buildData PC <out>` with type/path/tag filters. Used for CI/automation | G | P1 |
+| `wb_build_data` | Wrap `-wbModule=ResourceManager -builddata PC <outDir> <addon ID>` with type/path/tag filters. Used for CI/automation | G | P1 |
 | `wb_plugin_run` | Invoke specific plugin by class name via `-wbModule=<X> -plugin=<ClassName>` | Y | P1 |
 | `wb_plugin_list` | Grep `.c` files for `WorkbenchPluginAttribute(` → enumerate plugin classes per editor module | G | P2 |
 | `wb_navmesh_generate` | `-wbModule=NavmeshGeneratorMain -run -autogenerate <world>` (alternate path to `terrain_navmesh_bake`) | G | P2 |
@@ -341,7 +341,7 @@ plugin discovery ──────────┼──► terrain_inspect, ter
                            │    terrain_save_world_as, terrain_brush_apply, terrain_layer_stats,
                            │    material_validate, character_inspect (live mode)
                            │
-                           └──► long-running task pattern (async + poll for bake/buildData/publish)
+                           └──► long-running task pattern (async + poll for bake/build/publish)
 
 Independent pure-FS tools (no prereqs):
   ├──► logs_list, logs_tail, logs_filter, logs_summarize_errors, logs_extract_crash

@@ -51,13 +51,13 @@ events: GATED. Turn generator events on or off
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/wb_generator.<action>`. A row that links several actions is counted under each (6 links in all).
+Ledger rows whose `mcp` links name `mcp:action/wb_generator.<action>`. A row that links several actions is counted under each (7 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
 | `attach` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_Generator.attach` |
 | `detach` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_Generator.detach` |
-| `events` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_Generator.events` |
+| `events` | 2 | T3 2 | `api:WorldEditorAPI.ToggleGeneratorEvents/1`, `mcp:handler-action/EMCP_WB_Generator.events` |
 | `list` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_Generator.list` |
 | `pointData` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_Generator.pointData` |
 | `regenerate` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_Generator.regenerate` |

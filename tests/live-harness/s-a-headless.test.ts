@@ -56,7 +56,6 @@ import {
   addonsDirFromDeps,
   decoyGproj,
   acknowledgedMarkerPath,
-  decoyPreselectionRefusal,
   deniedSwitch,
   descendantPlan,
   echoMatches,
@@ -512,7 +511,6 @@ function fixture(
     runDir,
     evidenceDir: join(runDir, "evidence"),
     decoyDir: decoy,
-    launcherLastIsDecoy: true,
     lint: "passed",
     queuePath: DEFAULT_QUEUE,
     ledgerMetaPath: join(root, "ledger.meta.json"),
@@ -543,14 +541,13 @@ function list(app: string, entries: string[], readable = true): ProjectListFile 
 }
 
 const SANDBOX_OK: Scenario = { opened: "EMCP2_sandbox", exitAfterMs: 12_000, exitCode: 0 };
-/** S-A-1's expected result: the ignored switch opens the launcher's last project, the decoy. */
+/** An ignored project switch: the launcher opens its preselected project, the decoy. */
 const DECOY_OPENS: Scenario = { opened: DECOY_NAME, exitAfterMs: null };
 /** The launcher's hold signature: engine created, no echo, the launcher window up. */
 const LAUNCHER_HOLD: Scenario = { hold: true, launcherAfterMs: 3_000, exitAfterMs: null };
 
 function happyScenarios(): Scenario[] {
   return [
-    { ...DECOY_OPENS },
     { ...SANDBOX_OK },
     { ...SANDBOX_OK, exitCode: 0 },
     {
@@ -625,22 +622,16 @@ describe("dry run", () => {
       expect(r.violations).toEqual([]);
       expect(r.ok).toBe(true);
       expect(JSON.stringify(plan)).not.toContain(f.root);
-      // S-A-1 names its project with the old switch and carries the decoy precondition.
-      expect(plan[0]).toMatchObject({
-        kind: "launch",
-        step: "S-A-1",
-        precondition: { launcherLast: DECOY_NAME },
-      });
+      // Every launch names its project with -gproj, and none carries a precondition.
+      expect(plan[0]).toMatchObject({ kind: "launch", step: "S-A-2" });
       expect((plan[0].args as string[]).slice(0, 2)).toEqual([
-        "-wbProjectPath",
+        "-gproj",
         join("<sandbox>", "EMCP2_sandbox.gproj"),
       ]);
-      expect(plan.filter((a) => a.precondition !== undefined)).toHaveLength(1);
+      expect(plan.filter((a) => a.precondition !== undefined)).toHaveLength(0);
       expect(s.schedule.map((x) => x.step.id)).toEqual(selectSteps({}).map((x) => x.id));
       const out = f.world.lines.join("\n");
-      expect(out).toContain(
-        `S-A-1 decoy ${DECOY_NAME}: present; named by every launcher list (app 1874880: names it; app 1874910: names it)`,
-      );
+      expect(out).toContain("-gproj preselection gate: passes");
       expect(out).toContain("all name the sandbox");
       expect(out).toContain("shipped set (2 files)");
       expect(out).toContain("Enforce lint passed");
@@ -650,27 +641,12 @@ describe("dry run", () => {
     }
   });
 
-  it("a plan without the decoy confirmation fails the checker on S-A-1's launch only", async () => {
-    const f = fixture([], { really: false });
-    try {
-      const s = await runSession({ ...f.cfg, launcherLastIsDecoy: false }, f.deps);
-      const r = checkPlan(s.plan, policy, { script: SCRIPT_PATH });
-      expect(r.ok).toBe(false);
-      expect(r.violations.map((v) => [v.index, v.rule])).toEqual([[0, "launch-not-sandbox"]]);
-      expect(r.violations[0].detail).toContain(DECOY_NAME);
-    } finally {
-      cleanup(f);
-    }
-  });
-
-  it("puts the old project switch in S-A-1 only and -gproj in every other launch", async () => {
+  it("puts -gproj in every launch and never the old project switch", async () => {
     const f = fixture([], { really: false });
     try {
       const s = await runSession(f.cfg, f.deps);
-      const [first, ...rest] = s.schedule;
-      expect(first.args.slice(0, 2)).toEqual(["-wbProjectPath", f.cfg.gproj]);
-      expect(first.args).toContain("-exitAfterInit");
-      for (const x of rest) {
+      expect(s.schedule[0].args).toContain("-exitAfterInit");
+      for (const x of s.schedule) {
         expect(x.args.slice(0, 2)).toEqual(["-gproj", f.cfg.gproj]);
         expect(x.args).not.toContain("-wbProjectPath");
         expect(x.args).not.toContain("-addonsDir");
@@ -722,14 +698,12 @@ describe("dry run", () => {
       );
       expect(code).toBe(0);
       expect(lines.join("\n")).toContain(
-        "7 probe queue: 10 probes: 3 read-only, 7 reversible, 0 mutating",
+        "7 probe queue: 9 probes: 2 read-only, 7 reversible, 0 mutating",
       );
-      expect(lines.join("\n")).toContain("NOT confirmed (--launcher-last-is-decoy)");
-      // Without the decoy confirmation the plan fails on S-A-1's launch, and on nothing else.
       const r = checkPlan(JSON.parse(readFileSync(out, "utf-8")) as PlanAction[], policy, {
         script: SCRIPT_PATH,
       });
-      expect(r.violations.map((v) => [v.index, v.rule])).toEqual([[0, "launch-not-sandbox"]]);
+      expect(r.violations).toEqual([]);
       expect(existsSync(join(root, "run"))).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -781,7 +755,8 @@ describe("S-A probe queue", () => {
     expect(scheduled).toContain("P-U1");
     expect(scheduled).toContain("P-U14");
     const answered = new Set(raw.probes.flatMap((p) => p.answers as string[]));
-    expect(scheduled.filter((id) => !answered.has(id))).toEqual([]);
+    const listed = new Set(raw.not_answered.map((n) => n.probe));
+    expect(scheduled.filter((id) => !answered.has(id) && !listed.has(id))).toEqual([]);
     for (const n of raw.not_answered) expect(scheduled).toContain(n.probe);
   });
 
@@ -880,17 +855,9 @@ describe("real mode gates", () => {
     expect(r.lines.join("\n")).toContain("OA-3");
   });
 
-  it("refuses S-A-1 before pre-flight unless the decoy is confirmed as the launcher's last project", async () => {
-    const r = await cli(["--really", "--launcher-knows-sandbox"], {}, true);
-    expect(r.code).toBe(1);
-    expect(r.spawned).toBe(0);
-    expect(r.preflights).toBe(0);
-    expect(r.lines.join("\n")).toContain("--launcher-last-is-decoy");
-  });
-
   it("refuses when the launcher's project lists do not name the sandbox", async () => {
     const r = await cli(
-      ["--really", "--launcher-knows-sandbox", "--launcher-last-is-decoy"],
+      ["--really", "--launcher-knows-sandbox"],
       { projectLists: () => [list("1874880", ["C:\\elsewhere\\Other\\Other.gproj"])] },
       true,
     );
@@ -901,12 +868,7 @@ describe("real mode gates", () => {
 
   it("refuses a run folder outside the artifacts folder", async () => {
     // The CLI's artifacts folder is the host default; the fixture's run folder lies elsewhere.
-    const r = await cli(
-      ["--really", "--launcher-knows-sandbox", "--launcher-last-is-decoy"],
-      {},
-      true,
-      false,
-    );
+    const r = await cli(["--really", "--launcher-knows-sandbox"], {}, true, false);
     expect(r.code).toBe(1);
     expect(r.spawned).toBe(0);
     expect(r.lines.join("\n")).toContain("inside the artifacts folder");
@@ -949,31 +911,18 @@ describe("real mode gates", () => {
       cleanup(f);
     }
   });
-
-  it("refuses S-A-1 when the decoy is missing", async () => {
-    const f = fixture([{ ...DECOY_OPENS }]);
-    try {
-      rmSync(f.cfg.decoyDir, { recursive: true });
-      const s = await runSession(f.cfg, f.deps);
-      expect(s.stopped).toContain("decoy subcommand");
-      expect(f.world.launches).toHaveLength(0);
-    } finally {
-      cleanup(f);
-    }
-  });
 });
 
 // ── The whole sitting with a scripted Workbench ──────────────────────────────
 
 describe("runSession, real mode with mocks", () => {
-  it("runs the seven launches in order and writes a result and an evidence record per step", async () => {
+  it("runs the six launches in order and writes a result and an evidence record per step", async () => {
     const f = fixture(happyScenarios());
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.stopped).toBeNull();
       expect(s.exitCode).toBe(0);
       expect(f.world.launches.map((l) => l.args[0])).toEqual([
-        "-wbProjectPath",
         "-gproj",
         "-gproj",
         "-gproj",
@@ -982,16 +931,11 @@ describe("runSession, real mode with mocks", () => {
         "-gproj",
       ]);
       expect(f.world.launches.every((l) => l.cwd === f.cfg.gamePath)).toBe(true);
-      // S-A-1: the ignored switch opened the decoy; only that tree was ended; the session went on.
-      expect(f.world.kills).toEqual([1001]);
-      const one = record(f, "S-A-1");
-      expect(one.outcome).toBe("flag-ignored");
-      expect(one.failure_result).toBe("flag-ignored");
-      expect(one.opened_project).toBe(DECOY_NAME);
-      expect(one.exit.killed_by_run).toBe(true);
-      expect(one.decoy).toMatchObject({ net_zero: true });
-      expect(one.session_log_match).toBe("matched");
+      // Every step exits by itself: nothing was ended by the run.
+      expect(f.world.kills).toEqual([]);
       const two = record(f, "S-A-2");
+      expect(two.decoy).toMatchObject({ net_zero: true });
+      expect(two.session_log_match).toBe("matched");
       expect(two.outcome).toBe("pass");
       expect(two.assertion).toBe("pass");
       expect(two.opened_project).toBe("EMCP2_sandbox");
@@ -1020,7 +964,7 @@ describe("runSession, real mode with mocks", () => {
       expect(seven.rollback).toMatchObject({ ok: true, net_zero: true });
       // One evidence record per step, each naming the probes it answers.
       const ev = readdirSync(f.cfg.evidenceDir).sort();
-      expect(ev).toHaveLength(7);
+      expect(ev).toHaveLength(6);
       const first = JSON.parse(readFileSync(join(f.cfg.evidenceDir, ev[0]), "utf-8")) as {
         id: string;
         result_summary: string;
@@ -1047,7 +991,6 @@ describe("runSession, real mode with mocks", () => {
 
   it("kills the started pid, stops and drops free text when the new arguments open another project", async () => {
     const f = fixture([
-      { ...DECOY_OPENS },
       {
         opened: "SomeOwnerProject",
         exitAfterMs: null,
@@ -1057,8 +1000,8 @@ describe("runSession, real mode with mocks", () => {
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
-      expect(f.world.launches).toHaveLength(2);
-      expect(f.world.kills).toEqual([1001, 1002]);
+      expect(f.world.launches).toHaveLength(1);
+      expect(f.world.kills).toEqual([1001]);
       const r = record(f, "S-A-2");
       expect(r.outcome).toBe("wrong-project");
       expect(r.failure_result).toBe("wrong-project");
@@ -1075,23 +1018,8 @@ describe("runSession, real mode with mocks", () => {
     }
   });
 
-  it("stops after S-A-1 when the old arguments open a project other than the decoy", async () => {
-    const f = fixture([{ opened: "SomeOwnerProject", exitAfterMs: null }]);
-    try {
-      const s = await runSession(f.cfg, f.deps);
-      expect(s.exitCode).toBe(1);
-      expect(f.world.kills).toEqual([1001]);
-      expect(f.world.launches).toHaveLength(1);
-      const r = record(f, "S-A-1");
-      expect(r.outcome).toBe("wrong-project");
-      expect(r.continue_session).toBe(false);
-    } finally {
-      cleanup(f);
-    }
-  });
-
   it("records the decoy as flag ignored when -gproj falls back to the launcher's preselection", async () => {
-    const f = fixture([{ ...DECOY_OPENS }, { ...DECOY_OPENS }]);
+    const f = fixture([{ ...DECOY_OPENS }]);
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
@@ -1106,22 +1034,22 @@ describe("runSession, real mode with mocks", () => {
   });
 
   it("names the base game when the new arguments fall back to it", async () => {
-    const f = fixture([{ ...SANDBOX_OK }, { opened: "ArmaReforger", exitAfterMs: null }]);
+    const f = fixture([{ opened: "ArmaReforger", exitAfterMs: null }]);
     try {
       await runSession(f.cfg, f.deps);
       expect(record(f, "S-A-2").opened_project).toBe("ArmaReforger");
-      expect(f.world.kills).toEqual([1002]);
+      expect(f.world.kills).toEqual([1001]);
     } finally {
       cleanup(f);
     }
   });
 
   it("treats the Missing Addon Dependencies modal as a held launcher, at once", async () => {
-    const f = fixture([{ ...SANDBOX_OK }, { modalAfterMs: 6_000, exitAfterMs: null }]);
+    const f = fixture([{ modalAfterMs: 6_000, exitAfterMs: null }]);
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
-      expect(f.world.kills).toEqual([1002]);
+      expect(f.world.kills).toEqual([1001]);
       expect(record(f, "S-A-2")).toMatchObject({
         outcome: "launcher-held",
         failure_result: "launcher-held",
@@ -1146,10 +1074,10 @@ describe("runSession, real mode with mocks", () => {
       expect(s.exitCode).toBe(1);
       expect(f.world.launches).toHaveLength(1);
       expect(f.world.kills).toEqual([]);
-      expect(f.world.captures).toEqual(["S-A-1-init-timeout"]);
+      expect(f.world.captures).toEqual(["S-A-2-init-timeout"]);
       expect(f.world.windowLists).toBe(1);
       expect(f.world.launches[0].released).toBe(true);
-      const r = record(f, "S-A-1");
+      const r = record(f, "S-A-2");
       expect(r.outcome).toBe("timeout");
       expect(r.timeout?.phase).toBe("init");
       const windows = r.timeout?.windows.join("\n") ?? "";
@@ -1163,7 +1091,7 @@ describe("runSession, real mode with mocks", () => {
       // The pid stays in the lease for the recorded recovery.
       expect(f.cfg.lane.recordedPid()).toBe(1001);
       // The same step is never run again in this run.
-      const again = await runSession({ ...f.cfg, from: "S-A-1" }, f.deps);
+      const again = await runSession({ ...f.cfg, from: "S-A-2" }, f.deps);
       expect(again.stopped).toContain("never run twice");
       expect(f.world.launches).toHaveLength(1);
     } finally {
@@ -1172,11 +1100,11 @@ describe("runSession, real mode with mocks", () => {
   });
 
   it("on an exit timeout (the sandbox opened, no self-exit) stops without a kill", async () => {
-    const f = fixture([{ ...SANDBOX_OK }, { opened: "EMCP2_sandbox", exitAfterMs: null }]);
+    const f = fixture([{ opened: "EMCP2_sandbox", exitAfterMs: null }]);
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
-      expect(f.world.launches).toHaveLength(2);
+      expect(f.world.launches).toHaveLength(1);
       expect(f.world.kills).toEqual([]);
       const r = record(f, "S-A-2");
       expect(r.outcome).toBe("timeout");
@@ -1189,11 +1117,11 @@ describe("runSession, real mode with mocks", () => {
   });
 
   it("stops when the new arguments exit before naming an opened project", async () => {
-    const f = fixture([{ ...SANDBOX_OK }, { opened: null, exitAfterMs: 4_000, exitCode: 0 }]);
+    const f = fixture([{ opened: null, exitAfterMs: 4_000, exitCode: 0 }]);
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
-      expect(f.world.launches).toHaveLength(2);
+      expect(f.world.launches).toHaveLength(1);
       expect(record(f, "S-A-2")).toMatchObject({ outcome: "exited-early", assertion: "none" });
     } finally {
       cleanup(f);
@@ -1206,7 +1134,7 @@ describe("runSession, real mode with mocks", () => {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
       expect(f.world.kills).toEqual([]);
-      const r = record(f, "S-A-1");
+      const r = record(f, "S-A-2");
       expect(r.outcome).toBe("respawned");
       expect(r.leftover_pids).toEqual([4242]);
       expect(f.cfg.lane.recordedPid()).toBe(1001);
@@ -1221,7 +1149,7 @@ describe("runSession, real mode with mocks", () => {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
       expect(f.world.kills).toEqual([1001]);
-      const r = record(f, "S-A-1");
+      const r = record(f, "S-A-2");
       expect(r.outcome).toBe("launcher-held");
       expect(r.continue_session).toBe(false);
       expect(r.detail).toContain("pid 4343 is still running");
@@ -1233,19 +1161,18 @@ describe("runSession, real mode with mocks", () => {
 
   it("checks for a leftover Workbench when the wrong project was named after the pid exited", async () => {
     const f = fixture([
-      { ...DECOY_OPENS },
       { opened: "SomeOwnerProject", openedAfterMs: 1_000, exitAfterMs: 2_000, respawnPid: 5151 },
     ]);
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
-      expect(f.world.kills).toEqual([1001]);
+      expect(f.world.kills).toEqual([]);
       const r = record(f, "S-A-2");
       expect(r.outcome).toBe("wrong-project");
       expect(r.detail).toContain("already exited");
       expect(r.leftover_pids).toEqual([5151]);
       expect(r.continue_session).toBe(false);
-      expect(f.cfg.lane.recordedPid()).toBe(1002);
+      expect(f.cfg.lane.recordedPid()).toBe(1001);
     } finally {
       cleanup(f);
     }
@@ -1253,7 +1180,6 @@ describe("runSession, real mode with mocks", () => {
 
   it("records a plugin exit code by the plugin's own meaning", async () => {
     const f = fixture([
-      { ...DECOY_OPENS },
       { ...SANDBOX_OK },
       { ...SANDBOX_OK },
       {
@@ -1270,7 +1196,7 @@ describe("runSession, real mode with mocks", () => {
       expect(five.outcome).toBe("flag-ignored");
       expect(five.detail).toContain("-addonPath");
       expect(five.continue_session).toBe(true);
-      expect(s.records).toHaveLength(7);
+      expect(s.records).toHaveLength(6);
     } finally {
       cleanup(f);
     }
@@ -1278,15 +1204,15 @@ describe("runSession, real mode with mocks", () => {
 
   it("does not run S-A-7 when the U14 control is not clean", async () => {
     const happy = happyScenarios();
-    happy[5] = {
+    happy[4] = {
       ...SANDBOX_OK,
       scriptErrors: [`scripts/WorkbenchGame/${U14_FOLDER}/EMCP_WB_Ping.c(1): error`],
     };
-    const f = fixture(happy.slice(0, 6));
+    const f = fixture(happy.slice(0, 5));
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
-      expect(f.world.launches).toHaveLength(6);
+      expect(f.world.launches).toHaveLength(5);
       const six = record(f, "S-A-6");
       expect(six.outcome).toBe("control-dirty");
       expect(six.rollback).toMatchObject({ ok: true });
@@ -1299,7 +1225,10 @@ describe("runSession, real mode with mocks", () => {
   it("stops before the next launch when a CrashReporter is running after a kill", async () => {
     const f = fixture([{ ...DECOY_OPENS, crashAfterKill: true }, { ...SANDBOX_OK }]);
     try {
-      const s = await runSession(f.cfg, f.deps);
+      const first = await runSession({ ...f.cfg, only: "S-A-2" }, f.deps);
+      expect(first.exitCode).toBe(1);
+      expect(f.world.launches).toHaveLength(1);
+      const s = await runSession({ ...f.cfg, only: "S-A-3" }, f.deps);
       expect(s.exitCode).toBe(1);
       expect(f.world.launches).toHaveLength(1);
       expect(s.stopped).toContain("CrashReporter.exe is running (pid 555)");
@@ -1310,7 +1239,7 @@ describe("runSession, real mode with mocks", () => {
   });
 
   it("writes a record when the harness itself fails after the spawn", async () => {
-    const f = fixture([{ ...DECOY_OPENS }, { ...SANDBOX_OK, pidsThrowAfterExit: true }]);
+    const f = fixture([{ ...SANDBOX_OK, pidsThrowAfterExit: true }]);
     try {
       const s = await runSession(f.cfg, f.deps);
       expect(s.exitCode).toBe(1);
@@ -1318,7 +1247,7 @@ describe("runSession, real mode with mocks", () => {
       expect(r.outcome).toBe("harness-error");
       expect(r.detail).toContain("tasklist failed");
       expect(r.continue_session).toBe(false);
-      expect(f.cfg.lane.recordedPid()).toBe(1002);
+      expect(f.cfg.lane.recordedPid()).toBe(1001);
     } finally {
       cleanup(f);
     }
@@ -1516,7 +1445,7 @@ describe("window probe errors", () => {
 
 describe("session log choice", () => {
   it("never takes an earlier step's log for this launch's assertion", async () => {
-    const f = fixture([{ ...DECOY_OPENS }, { ...SANDBOX_OK }, { ...SANDBOX_OK, staleLog: true }]);
+    const f = fixture([{ ...SANDBOX_OK }, { ...SANDBOX_OK, staleLog: true }]);
     try {
       const s = await runSession({ ...f.cfg, from: undefined }, f.deps);
       expect(s.exitCode).toBe(1);
@@ -1580,7 +1509,7 @@ describe("abort paths", () => {
   it("kill refused: kill-failed, the session stops", async () => {
     const f = fixture([{ ...DECOY_OPENS, killThrows: true }]);
     try {
-      const r = await runStep(stepById("S-A-1")!, f.cfg, f.deps, freshState(), []);
+      const r = await runStep(stepById("S-A-2")!, f.cfg, f.deps, freshState(), []);
       expect(r.outcome).toBe("kill-failed");
       expect(r.detail).toContain("kill refused");
       expect(r.continue_session).toBe(false);
@@ -1594,7 +1523,7 @@ describe("abort paths", () => {
     const f = fixture([{ ...DECOY_OPENS, killNoop: true }]);
     try {
       const before = f.world.t;
-      const r = await runStep(stepById("S-A-1")!, f.cfg, f.deps, freshState(), []);
+      const r = await runStep(stepById("S-A-2")!, f.cfg, f.deps, freshState(), []);
       expect(r.outcome).toBe("kill-failed");
       expect(r.detail).toContain(`still running after ${KILL_WAIT_MS} ms`);
       expect(f.world.kills).toEqual([1001]);
@@ -1757,8 +1686,8 @@ describe("step gates", () => {
     const f = fixture([{ ...SANDBOX_OK }]);
     try {
       mkdirSync(f.cfg.runDir, { recursive: true });
-      writeFileSync(join(f.cfg.runDir, "S-A-1.json"), "{}");
-      const s = await runSession({ ...f.cfg, only: "S-A-2" }, f.deps);
+      writeFileSync(join(f.cfg.runDir, "S-A-2.json"), "{}");
+      const s = await runSession({ ...f.cfg, only: "S-A-3" }, f.deps);
       expect(s.stopped).toContain(BASELINE_FILE);
     } finally {
       cleanup(f);
@@ -1772,18 +1701,6 @@ describe("step gates", () => {
       const r = await runStep(STEPS[0], f.cfg, f.deps, freshState(), []);
       expect(r.outcome).toBe("refused");
       expect(r.detail).toContain("never adopted");
-      expect(f.world.launches).toHaveLength(0);
-    } finally {
-      cleanup(f);
-    }
-  });
-
-  it("refuses S-A-1 without the decoy confirmation", async () => {
-    const f = fixture([{ ...DECOY_OPENS }], { launcherLastIsDecoy: false });
-    try {
-      const r = await runStep(STEPS[0], f.cfg, f.deps, freshState(), []);
-      expect(r.outcome).toBe("refused");
-      expect(r.detail).toContain("--launcher-last-is-decoy");
       expect(f.world.launches).toHaveLength(0);
     } finally {
       cleanup(f);
@@ -2114,6 +2031,16 @@ describe("helpers", () => {
       false,
     );
     expect(echoMatches("CLI Params:", [])).toBe(false);
+    const hy = ["-gproj", "C:/a/EMCP2_sandbox.gproj", "-exitAfterInit", "-rpl-timeout-disable"];
+    expect(
+      echoMatches(
+        "CLI Params: -gproj C:/a/EMCP2_sandbox.gproj -exitAfterInit -rpl-timeout-disable ",
+        hy,
+      ),
+    ).toBe(true);
+    expect(
+      echoMatches("CLI Params: -gproj C:/a/EMCP2_sandbox.gproj -exitAfterInit -rpl-timeout", hy),
+    ).toBe(false);
   });
 
   it("counts the sandbox as registered only when EVERY launcher list names it (M-1)", () => {
@@ -2322,13 +2249,6 @@ describe("helpers", () => {
       ]);
       expect(lists[0].entries[0]).toBe("C:/a/EMCP2_decoy/EMCP2_decoy.gproj");
       expect(readProjectLists(join(dir, "missing"))).toEqual([]);
-      // The decoy check refuses on the unreadable list instead of skipping it.
-      expect(
-        decoyPreselectionRefusal(
-          { decoyDir: "C:/a/EMCP2_decoy", gproj: "C:/s/EMCP2_sandbox.gproj" },
-          { projectLists: () => lists, newestSessionLog: () => null, readLog: () => "" },
-        ),
-      ).toContain("app 1874910, 5 could not be read");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -2503,6 +2423,10 @@ describe("recover subcommand (B1)", () => {
     const { f, deps, kills, lines } = recoverFixture();
     try {
       const earlier = join(f.root, "run-earlier");
+      // A sitting counts sibling folders born at or after the lease's start. The lease time comes
+      // from Date.now and the folder's birth time from the file system, whose clock can lag by a
+      // tick, so a folder made in the same tick as the lease can read as older than it.
+      await new Promise((r) => setTimeout(r, 50));
       mkdirSync(earlier);
       for (let i = 1; i <= MAX_RECOVERIES; i++) {
         writeFileSync(join(earlier, `recover-${i}.json`), JSON.stringify({ ended: true }));
@@ -2611,7 +2535,7 @@ describe("recover subcommand (B1)", () => {
   it("knows the pids of the run from its started markers only (a step result alone proves nothing)", () => {
     const { f } = recoverFixture();
     try {
-      writeFileSync(join(f.cfg.runDir, "S-A-1.json"), JSON.stringify({ step: "S-A-1", pid: 1001 }));
+      writeFileSync(join(f.cfg.runDir, "S-A-2.json"), JSON.stringify({ step: "S-A-2", pid: 1001 }));
       writeFileSync(join(f.cfg.runDir, "S-A-2.started"), "not json");
       writeFileSync(
         acknowledgedMarkerPath(f.cfg.runDir, "S-A-4"),
@@ -2886,28 +2810,7 @@ describe("one step per invocation (B2)", () => {
 
 // ── M1: the decoy, checked from files before the old-arguments launch ────────
 
-describe("decoy checks before S-A-1 (M1)", () => {
-  it("refuses S-A-1 unless the decoy is the first entry of EVERY launcher list, naming the app", async () => {
-    const f = fixture([{ ...DECOY_OPENS }]);
-    try {
-      // The owner opened the decoy only through Steam's Tools launcher (app 1874910).
-      const owner = join(f.root, "OwnerProject", "OwnerProject.gproj");
-      f.world.lists = [
-        list("1874880", [owner, decoyGproj(f.cfg.decoyDir), f.cfg.gproj]),
-        list("1874910", [decoyGproj(f.cfg.decoyDir), f.cfg.gproj]),
-      ];
-      const s = await runSession({ ...f.cfg, only: "S-A-1" }, f.deps);
-      expect(s.stopped).toContain(
-        "not the first entry of the launcher's project list of app 1874880 (1 of 2 lists)",
-      );
-      expect(s.stopped).toContain("in both ways");
-      expect(f.world.launches).toHaveLength(0);
-      expect(f.world.lines.join("\n")).not.toContain("OwnerProject");
-    } finally {
-      cleanup(f);
-    }
-  });
-
+describe("launcher list checks and log echo (M1)", () => {
   it("refuses a real run while one list does not name the sandbox (OA-3 done one way only)", async () => {
     const f = fixture([{ ...SANDBOX_OK }]);
     try {
@@ -2924,26 +2827,11 @@ describe("decoy checks before S-A-1 (M1)", () => {
     }
   });
 
-  it("refuses S-A-1 unless the newest retained session log names the decoy", async () => {
-    const f = fixture([{ ...DECOY_OPENS }]);
-    try {
-      f.world.priorOpened = "OwnerProject";
-      const s = await runSession({ ...f.cfg, only: "S-A-1" }, f.deps);
-      expect(s.stopped).toContain("names <other-project>, not EMCP2_decoy");
-      expect(f.world.launches).toHaveLength(0);
-      expect(f.world.lines.join("\n")).not.toContain("OwnerProject");
-      f.world.priorOpened = null;
-      expect(decoyPreselectionRefusal(f.cfg, f.deps)).toContain("names no project");
-    } finally {
-      cleanup(f);
-    }
-  });
-
-  it("prints 'registration unknown' in a real run and refuses S-A-1 on it", async () => {
-    const f = fixture([{ ...DECOY_OPENS }]);
+  it("prints 'registration unknown' in a real run and refuses on it", async () => {
+    const f = fixture([{ ...SANDBOX_OK }]);
     try {
       f.world.lists = [];
-      const s = await runSession({ ...f.cfg, only: "S-A-1" }, f.deps);
+      const s = await runSession({ ...f.cfg, only: "S-A-2" }, f.deps);
       expect(f.world.lines.join("\n")).toContain("could not be read: registration unknown");
       expect(s.stopped).toContain("registration unknown");
       expect(f.world.launches).toHaveLength(0);
@@ -2962,19 +2850,19 @@ describe("decoy checks before S-A-1 (M1)", () => {
       expect(s.exitCode).toBe(1);
       expect(f.world.kills).toEqual([1001]);
       expect(f.world.launches).toHaveLength(1);
-      const r = record(f, "S-A-1");
+      const r = record(f, "S-A-2");
       expect(r).toMatchObject({
         outcome: "wrong-project",
         session_log_match: "echo-mismatch",
         continue_session: false,
       });
-      expect(readFileSync(join(f.cfg.runDir, "S-A-1.json"), "utf-8")).not.toContain("OwnerProject");
+      expect(readFileSync(join(f.cfg.runDir, "S-A-2.json"), "utf-8")).not.toContain("OwnerProject");
     } finally {
       cleanup(f);
     }
   });
 
-  it("goes on after S-A-1 only on a matched log: an unmatched early exit stops the sitting", async () => {
+  it("an unmatched early exit stops the sitting", async () => {
     const f = fixture([
       { opened: DECOY_NAME, echoWithoutBareFlags: true, exitAfterMs: 8_000 },
       { ...SANDBOX_OK },
@@ -2984,47 +2872,10 @@ describe("decoy checks before S-A-1 (M1)", () => {
       expect(s.exitCode).toBe(1);
       expect(f.world.launches).toHaveLength(1);
       expect(f.world.kills).toEqual([]);
-      const r = record(f, "S-A-1");
+      const r = record(f, "S-A-2");
       expect(r.outcome).toBe("exited-early");
       expect(r.continue_session).toBe(false);
-      expect(r.detail).toContain("not matched (echo-mismatch)");
-    } finally {
-      cleanup(f);
-    }
-  });
-
-  it("stops after a launcher hold on S-A-1 (no echo, so no matched log)", async () => {
-    const f = fixture([{ ...LAUNCHER_HOLD }, { ...SANDBOX_OK }]);
-    try {
-      const s = await runSession(f.cfg, f.deps);
-      expect(s.exitCode).toBe(1);
-      expect(f.world.launches).toHaveLength(1);
-      expect(record(f, "S-A-1")).toMatchObject({
-        outcome: "launcher-held",
-        session_log_match: "no-echo",
-        continue_session: false,
-      });
-    } finally {
-      cleanup(f);
-    }
-  });
-
-  it("stops after the Missing Addon Dependencies modal on S-A-1", async () => {
-    const f = fixture([
-      { opened: null, modalAfterMs: 6_000, exitAfterMs: null },
-      { ...SANDBOX_OK },
-    ]);
-    try {
-      const s = await runSession(f.cfg, f.deps);
-      expect(s.exitCode).toBe(1);
-      expect(f.world.launches).toHaveLength(1);
-      const r = record(f, "S-A-1");
-      expect(r).toMatchObject({
-        outcome: "launcher-held",
-        session_log_match: "matched",
-        continue_session: false,
-      });
-      expect(r.detail).toContain("Missing Addon Dependencies modal appeared, and neither");
+      expect(r.session_log_match).toBe("echo-mismatch");
     } finally {
       cleanup(f);
     }
@@ -3063,7 +2914,7 @@ describe("forced kills and placeholders", () => {
   it("records killed_by_run only when the kill ended a live process", async () => {
     const f = fixture([{ ...DECOY_OPENS, killFindsGone: true }]);
     try {
-      const r = await runStep(stepById("S-A-1")!, f.cfg, f.deps, freshState(), []);
+      const r = await runStep(stepById("S-A-2")!, f.cfg, f.deps, freshState(), []);
       expect(r.exit.killed_by_run).toBe(false);
       expect(r.exit.by_itself).toBe(true);
       expect(r.detail).toContain("nothing killed");
@@ -3076,9 +2927,9 @@ describe("forced kills and placeholders", () => {
   it("writes every kill that ended a process to the run folder for post-flight", async () => {
     const f = fixture([{ ...DECOY_OPENS }]);
     try {
-      const r = await runStep(stepById("S-A-1")!, f.cfg, f.deps, freshState(), []);
+      const r = await runStep(stepById("S-A-2")!, f.cfg, f.deps, freshState(), []);
       expect(r.exit.killed_by_run).toBe(true);
-      expect(readForcedKills(f.cfg.runDir)).toMatchObject([{ pid: 1001, by: "S-A-1" }]);
+      expect(readForcedKills(f.cfg.runDir)).toMatchObject([{ pid: 1001, by: "S-A-2" }]);
     } finally {
       cleanup(f);
     }
@@ -3586,7 +3437,6 @@ describe("idle end rule (DEC-033)", () => {
         s.verb({ validateConfig: "PC", runDir: "R", sandboxDir: "S", sandboxShortDir: "S~1" }),
       ),
     ).toEqual([
-      ["-exitAfterInit"],
       ["-exitAfterInit"],
       ["-wbModule=ScriptEditor", "-validate=PC"],
       ["-wbModule=ResourceManager", "-buildData", "PC", join("R", "buildData")],

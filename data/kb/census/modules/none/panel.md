@@ -4,7 +4,7 @@
 
 ## What it is
 
-Module none: ui 2. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module none: ui 2. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
@@ -43,6 +43,8 @@ Surfaces:
 | ui:none/panel/Welcome screen (Resource Manager first tab) | T0/T3 | candidate: file-format |
 | ui:none/panel/WelcomeScreen | T0/T3 | candidate: file-format |
 
-## Dispositions (0)
+## Dispositions (1)
 
-No row of this module carries a disposition.
+| id | kind | why | evidence |
+| --- | --- | --- | --- |
+| ui:none/panel/Welcome screen (Resource Manager first tab) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |

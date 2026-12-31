@@ -14,6 +14,7 @@
 
 import type Database from "better-sqlite3";
 import { resolve, dirname } from "node:path";
+import { SIDECAR_REF_CONTEXT, XOB_BYTES_REF_CONTEXT } from "./resource-scan.js";
 import type {
   ResourceRow,
   ResourceRefRow,
@@ -161,9 +162,19 @@ const SOURCE_PREFERENCE =
  *     e.g. `.edds`, `.xob`): their references often live in files the index
  *     cannot read (a mesh names its materials inside the binary .xob), so a
  *     missing inbound row is no evidence they are unused.
+ * Materials (.emat) are candidates: a mesh's materials are indexed as refs
+ * from the .xob, read from its .meta sidecar and its bytes (audit A087).
  */
 const UNUSED_CANDIDATE_CLAUSE =
   "r.root_type <> 'GameProject' AND r.root_type NOT LIKE '.%'";
+
+/**
+ * Refs read from a .meta sidecar or .xob bytes are not reported as broken:
+ * Workbench writes them, and most name base-game files (materials,
+ * Configs/System/ResourceTypes/*.conf) the index usually does not hold, so an
+ * unresolved one is no evidence of a bug. They still count as references.
+ */
+const BROKEN_REF_EXCLUDED_CONTEXTS = `ref.context NOT IN ('${SIDECAR_REF_CONTEXT}', '${XOB_BYTES_REF_CONTEXT}')`;
 
 export class ProjectIndex {
   constructor(private readonly db: Database.Database) {}
@@ -176,11 +187,22 @@ export class ProjectIndex {
     return resolveOwningProject(this.db, absPath);
   }
 
+  /** Ids of every indexed project, sorted. */
+  listProjectIds(): string[] {
+    return (
+      this.db.prepare("SELECT id FROM projects ORDER BY id").all() as { id: string }[]
+    ).map((r) => r.id);
+  }
+
   /**
    * Every file that references `targetGuid`, joined with its owning project
    * so callers can resolve `source_file` against the RIGHT root and filter
    * by the project's source (user / core / workshop). Schema v3: the same
    * relative path may appear once per project.
+   *
+   * Only refs written in the file's own text: the caller rewrites these
+   * files, and a ref read from a .meta sidecar or .xob bytes is not in the
+   * (possibly binary) resource file itself.
    */
   referencingFiles(targetGuid: string): {
     project_id: string;
@@ -196,7 +218,7 @@ export class ProjectIndex {
                 p.source AS source
            FROM resource_refs ref
            JOIN projects p ON p.id = ref.project_id
-          WHERE ref.target_guid = ?
+          WHERE ref.target_guid = ? AND ${BROKEN_REF_EXCLUDED_CONTEXTS}
           ORDER BY ref.project_id, ref.source_file`,
       )
       .all(targetGuid) as {
@@ -339,14 +361,14 @@ export class ProjectIndex {
     const countRow = this.db
       .prepare(
         `SELECT COUNT(*) AS n ${fromClause}
-         WHERE r.guid IS NULL${sourceClause}`,
+         WHERE r.guid IS NULL AND ${BROKEN_REF_EXCLUDED_CONTEXTS}${sourceClause}`,
       )
       .get(...args) as { n: number };
 
     const rows = this.db
       .prepare(
         `SELECT ref.project_id, ref.source_file, ref.target_guid, ref.ref_kind, ref.context ${fromClause}
-         WHERE r.guid IS NULL${sourceClause}
+         WHERE r.guid IS NULL AND ${BROKEN_REF_EXCLUDED_CONTEXTS}${sourceClause}
          ORDER BY ref.project_id, ref.source_file, ref.target_guid, ref.ref_kind
          LIMIT ? OFFSET ?`,
       )

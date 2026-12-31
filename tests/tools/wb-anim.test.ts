@@ -23,6 +23,7 @@ import {
   formatFloat,
   isFloatText,
   makeLogReader,
+  parseAeEntries,
   parseChannels,
   parseEvents,
   parseProfiles,
@@ -71,11 +72,11 @@ const TXA = "Anim/Fire.txa";
 const APR = "$EMCPAddon:Anim/Rifle.apr";
 
 describe("wb_anim contract", () => {
-  it("loads and names the six handler actions", () => {
+  it("loads and names the seven handler actions", () => {
     expect(ANIM_CONTRACT.tool).toBe("wb_anim");
     expect(HANDLER).toBe("EMCP_WB_Anim");
     expect([...HANDLER_ACTIONS].sort()).toEqual(
-      ["check", "txaChannels", "txaEdit", "txaExport", "txaProfiles", "txaRead"].sort(),
+      ["aeRead", "check", "txaChannels", "txaEdit", "txaExport", "txaProfiles", "txaRead"].sort(),
     );
   });
 
@@ -620,6 +621,181 @@ describe("txaRead and paging", () => {
     expect(parseVars("lonely")).toEqual([{ name: "lonely", value: "" }]);
     expect(parseEvents(["bad"])[0]).toMatchObject({ index: -1, className: "", vars: [] });
     expect(parseProps(["x"])).toEqual([{ name: "x", value: "" }]);
+  });
+});
+
+describe("aeRead (the .ae engine-accept read, criterion 7)", () => {
+  const AE = "Anim/W11_new_EventTable.ae";
+
+  it("is a read: sent with access read, the path unchanged, nothing gated", async () => {
+    const { client, sent } = fakeClient(() =>
+      ok({ path: AE, loader: "Resource.Load", result: true, docClass: "AnimEventTable" }),
+    );
+    const r = await runAnim(client, { action: "aeRead", path: "Anim\\W11_new_EventTable.ae" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].fn).toBe("EMCP_WB_Anim");
+    expect(sent[0].params).toEqual({ action: "aeRead", path: AE });
+    expect(sent[0].options.access).toBe("read");
+    expect(r.ok).toBe(true);
+    const a = ANIM_CONTRACT.actions.find((x) => x.name === "aeRead");
+    expect(a?.mutating).toBe(false);
+    expect(a?.projectOnly).toBe(false);
+  });
+
+  it("keeps a {GUID} prefix so the loaders get the full resource name", async () => {
+    const { client, sent } = fakeClient(() => ok({ result: true }));
+    await runAnim(client, { action: "aeRead", path: `{0123456789ABCDEF}${AE}` });
+    expect(sent[0].params.path).toBe(`{0123456789ABCDEF}${AE}`);
+  });
+
+  it("returns the table's entries: string elements and object items, plus the other variables", async () => {
+    const { client } = fakeClient(() =>
+      ok({
+        path: AE,
+        loader: "Resource.Load",
+        resource: `{0123456789ABCDEF}${AE}`,
+        result: true,
+        docClass: "AnimEventTable",
+        eventCount: 3,
+        events: [
+          "EventNames|0||RFootDown",
+          "EventNames|1||a|b",
+          "Events|0|AnimEvent|Name=Fire;Time=0.5",
+        ],
+        props: ["Comment=x=y"],
+        warnings: [],
+      }),
+    );
+    const r = await runAnim(client, { action: "aeRead", path: AE });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.changed).toBeNull();
+      expect(r.warnings).toEqual([]);
+      expect(r.readback).toEqual({
+        path: AE,
+        loaded: true,
+        loader: "Resource.Load",
+        resource: `{0123456789ABCDEF}${AE}`,
+        docClass: "AnimEventTable",
+        entryCount: 3,
+        entries: [
+          { var: "EventNames", index: 0, className: "", value: "RFootDown" },
+          { var: "EventNames", index: 1, className: "", value: "a|b" },
+          {
+            var: "Events",
+            index: 0,
+            className: "AnimEvent",
+            value: "Name=Fire;Time=0.5",
+            vars: [
+              { name: "Name", value: "Fire" },
+              { name: "Time", value: "0.5" },
+            ],
+          },
+        ],
+        props: [{ name: "Comment", value: "x=y" }],
+      });
+    }
+  });
+
+  it("an empty table loads with no entries; the loader fallback's warning is kept", async () => {
+    const { client } = fakeClient(() =>
+      ok({
+        path: AE,
+        loader: "BaseContainerTools.LoadContainer",
+        result: true,
+        docClass: "AnimEventTable",
+        eventCount: 0,
+        events: [],
+        props: [],
+        warnings: [`Resource.Load found no valid resource at ${AE}`],
+      }),
+    );
+    const r = await runAnim(client, { action: "aeRead", path: AE });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      const rb = r.readback as { loaded: boolean; loader: string; entryCount: number };
+      expect(rb).toMatchObject({
+        loaded: true,
+        loader: "BaseContainerTools.LoadContainer",
+        entryCount: 0,
+      });
+      expect(r.warnings).toEqual([`Resource.Load found no valid resource at ${AE}`]);
+    }
+  });
+
+  it("warns when the handler answers ok but not loaded", async () => {
+    const { client } = fakeClient(() => ok({ path: AE }));
+    const r = await runAnim(client, { action: "aeRead", path: AE });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect((r.readback as { loaded: boolean }).loaded).toBe(false);
+      expect(r.warnings).toContain("the handler did not report the table loaded and read");
+    }
+  });
+
+  it("a load that names no root class is not loaded (nothing was read back)", async () => {
+    const { client } = fakeClient(() =>
+      ok({
+        path: AE,
+        loader: "Resource.Load",
+        result: true,
+        docClass: "",
+        eventCount: 0,
+        events: [],
+      }),
+    );
+    const r = await runAnim(client, { action: "aeRead", path: AE });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect((r.readback as { loaded: boolean }).loaded).toBe(false);
+      expect(r.warnings).toContain("the handler reported the table loaded but named no root class");
+    }
+  });
+
+  it("maps the engine's refusal to ENGINE_FALSE with the handler's message and next", async () => {
+    const { client } = fakeClient(() => ({
+      status: "error",
+      code: "ENGINE_FALSE",
+      message: `neither Resource.Load nor BaseContainerTools.LoadContainer loaded ${AE}`,
+      next: "compare the file with a vanilla .ae",
+      warnings: [`Resource.Load found no valid resource at ${AE}`],
+    }));
+    const r = await runAnim(client, { action: "aeRead", path: AE });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.code).toBe("ENGINE_FALSE");
+      expect(r.message).toMatch(/Resource\.Load/);
+      expect(r.next).toBe("compare the file with a vanilla .ae");
+    }
+  });
+
+  it("refuses a path that is not a .ae, absolute or with '..', before sending", async () => {
+    for (const [path, code] of [
+      ["Anim/Fire.txa", "INVALID_ARGUMENT"],
+      ["C:\\a\\t.ae", "ABSOLUTE_PATH"],
+      ["a/../t.ae", "ABSOLUTE_PATH"],
+    ] as const) {
+      const { client, sent } = fakeClient(() => ok());
+      const r = await runAnim(client, { action: "aeRead", path });
+      expect(sent, path).toHaveLength(0);
+      expect(r.ok, path).toBe(false);
+      if (!r.ok) expect(r.code, path).toBe(code);
+    }
+    const { client, sent } = fakeClient(() => ok());
+    const r = await runAnim(client, { action: "aeRead" });
+    expect(sent).toHaveLength(0);
+    expect(r.ok).toBe(false);
+  });
+
+  it("parseAeEntries edge cases", () => {
+    expect(parseAeEntries(["bad"])[0]).toEqual({ var: "bad", index: -1, className: "", value: "" });
+    expect(parseAeEntries(["V|2|C|"])[0]).toEqual({
+      var: "V",
+      index: 2,
+      className: "C",
+      value: "",
+      vars: [],
+    });
   });
 });
 

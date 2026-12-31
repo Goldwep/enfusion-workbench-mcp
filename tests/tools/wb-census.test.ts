@@ -8,6 +8,7 @@ import { toJsonl } from "../../src/census/canon.js";
 import { loadLedger, type LoadedLedger } from "../../src/census/ledger-io.js";
 import { ROW_FIELD_ORDER, type Row } from "../../src/census/schemas.js";
 import { NO_REACH, type ReachContext } from "../../src/census/query-engine.js";
+import { DIAG_CATALOG_VERSION } from "../../src/census/diag-catalog.js";
 import {
   HOWTO_MAX_CHARS,
   howto,
@@ -455,8 +456,14 @@ const HOWTO_ROWS: Row[] = [
   ),
 ];
 
-function howtoCensus(rows: Row[] = HOWTO_ROWS): { c: Captured; ledger: LoadedLedger } {
+function howtoCensus(
+  rows: Row[] = HOWTO_ROWS,
+  catalog?: unknown,
+): { c: Captured; ledger: LoadedLedger } {
   const fx = makeCensus(BUILD);
+  if (catalog !== undefined) {
+    writeFileSync(join(fx.root, "diag-catalog.json"), JSON.stringify(catalog) + "\n");
+  }
   const sorted = [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
   writeFileSync(join(fx.root, "ledger.jsonl"), toJsonl(sorted, ROW_FIELD_ORDER));
   writeFileSync(
@@ -638,6 +645,21 @@ describe("wb_census howto", () => {
     expect(bad.text).toContain(
       'Warning: api_search has no registered action "nope" (registered: run)',
     );
+    // The bare name keeps the reverse answer as it was (no row id on line 1).
+    expect(r.text.split("\n")[0]).toBe("api_search: no row links to it");
+    // An exact row id opens with the id and a Use: line, then the reverse answer.
+    const byId = howto(lg, [], "mcp:tool/api_search", { registered: new Map() });
+    const idLines = byId.text.split("\n");
+    expect(idLines[0]).toBe("mcp:tool/api_search");
+    expect(idLines[1]).toMatch(/^Use: api_search\b/);
+    expect(idLines[2]).toBe("api_search: no row links to it");
+    expect(byId.text).toContain("Row: mcp:tool/api_search");
+    expect(byId.id).toBe("mcp:tool/api_search");
+    const act = howto(lg, [], "mcp:action/api_search.run", { registered: new Map() });
+    const actLines = act.text.split("\n");
+    expect(actLines[0]).toBe("mcp:action/api_search.run");
+    expect(actLines[1]).toMatch(/^Use: api_search action run\b/);
+    expect(actLines[2]).toBe("api_search.run: no row links to it");
   });
 
   it("says plainly when no tool reaches the row", async () => {
@@ -725,5 +747,145 @@ describe("wb_census howto", () => {
       const t = (await call(big.c, { action: "howto", query: q })).text;
       expect(t.length, q).toBeLessThanOrEqual(HOWTO_MAX_CHARS);
     }
+  });
+});
+
+describe("wb_census howto: diag and setting rows (DEC-098 defects)", () => {
+  const rows = [
+    howtoRow("diag:Render/Sky", { dim: "diag", kind: "diag-menu", module: "Shared", label: "Sky" }),
+    howtoRow("setting:String Editor/legacyOptionsLoaded", {
+      dim: "setting",
+      kind: "setting-key",
+      module: "Shared",
+      label: undefined,
+    } as Partial<Row>),
+  ];
+  const { c } = howtoCensus(rows);
+  const ask = async (q: string) => (await call(c, { action: "howto", query: q })).text;
+
+  it("names wb_diag select with its call for a diag path", async () => {
+    for (const q of ["diag:Render/Sky", "Render/Sky", "Render > Sky"]) {
+      const text = await ask(q);
+      expect(text, q).toContain("Use: wb_diag action select");
+      expect(text, q).toContain('Call: wb_diag {"action":"select","menu":"Sky"}');
+      expect(text.length).toBeLessThanOrEqual(HOWTO_MAX_CHARS);
+    }
+  });
+
+  it("names wb_settings get with section and key for a settings path", async () => {
+    for (const q of [
+      "setting:String Editor/legacyOptionsLoaded",
+      "String Editor/legacyOptionsLoaded",
+    ]) {
+      const text = await ask(q);
+      expect(text, q).toContain("Use: wb_settings action get");
+      expect(text, q).toContain(
+        'Call: wb_settings {"action":"get","section":"String Editor","key":"legacyOptionsLoaded"}',
+      );
+    }
+  });
+
+  it("describe names the tool and the call for a path, as the CLI describe does", async () => {
+    const d = async (q: string) => (await call(c, { action: "describe", query: q })).text;
+    const diag = await d("Render > Sky");
+    expect(diag).toContain("## diag:Render/Sky");
+    expect(diag).toContain("use: wb_diag select");
+    expect(diag).toContain('Call: wb_diag {"action":"select","menu":"Sky"}');
+    const setting = await d("String Editor/legacyOptionsLoaded");
+    expect(setting).toContain("use: wb_settings get");
+    expect(setting).toContain(
+      'Call: wb_settings {"action":"get","section":"String Editor","key":"legacyOptionsLoaded"}',
+    );
+  });
+});
+
+describe("wb_census describe: a blocked diag or setting row", () => {
+  it("prints the tool, action and blocker, and no Call line", async () => {
+    const rows = [
+      howtoRow("diag:Render/Rain", { dim: "diag", kind: "diag-option", module: "Shared" }),
+      howtoRow("setting:Options", { dim: "setting", kind: "option" }),
+    ];
+    const { c } = howtoCensus(rows, {
+      $diag_catalog: DIAG_CATALOG_VERSION,
+      build: BUILD,
+      generator: "test",
+      sources: { index_inputs_sha256: "", scripts_scanned: 0, register_calls: 0, register_calls_other: 0 },
+      counts: { script: 1, script_guarded: 0, engine: 0, registered: 1, unknown: 0 },
+      entries: [
+        {
+          enumName: "DEBUGUI_RAIN",
+          enum: "SCR_DebugMenuID",
+          id: 50,
+          kind: "range",
+          path: "Render/Rain",
+          label: "Rain",
+          values: "",
+          shortcut: "",
+          guard: "",
+          declared: "x.c:1",
+          registered: "x.c:2",
+          registrations: 1,
+        },
+      ],
+    });
+    const d = async (q: string) => (await call(c, { action: "describe", query: q })).text;
+    const setting = await d("setting:Options");
+    expect(setting).toContain(
+      "use: wb_settings options (not drivable yet: wb_settings options is GATED",
+    );
+    expect(setting).not.toContain("Call:");
+    const diag = await d("diag:Render/Rain");
+    expect(diag).toContain("use: wb_diag get (not drivable yet: wb_diag refuses range ids");
+    expect(diag).not.toContain("Call:");
+  });
+});
+
+describe("wb_census howto: diag rows with a catalog", () => {
+  const entry = (over: Record<string, unknown>) => ({
+    enumName: "DEBUGUI_X",
+    enum: "SCR_DebugMenuID",
+    id: 43,
+    kind: "menu",
+    path: "Render/Sky",
+    label: "Sky",
+    values: "",
+    shortcut: "",
+    guard: "",
+    declared: "x.c:1",
+    registered: "x.c:2",
+    registrations: 1,
+    ...over,
+  });
+  const catalog = {
+    $diag_catalog: DIAG_CATALOG_VERSION,
+    build: BUILD,
+    generator: "test",
+    sources: { index_inputs_sha256: "", scripts_scanned: 0, register_calls: 0, register_calls_other: 0 },
+    counts: { script: 2, script_guarded: 0, engine: 0, registered: 2, unknown: 0 },
+    entries: [
+      entry({}),
+      entry({ enumName: "DEBUGUI_DRAW_SKY", id: 44, kind: "bool", path: "Render/Draw sky", label: "Draw sky" }),
+    ],
+  };
+  const rows = [
+    howtoRow("diag:Render/Sky", { dim: "diag", kind: "diag-menu", module: "Shared", label: "Sky" }),
+    howtoRow("diag:Render/Draw sky", {
+      dim: "diag",
+      kind: "diag-option",
+      module: "Shared",
+      label: "Draw sky",
+    }),
+  ];
+  const { c } = howtoCensus(rows, catalog);
+  const ask = async (q: string) => (await call(c, { action: "howto", query: q })).text;
+
+  it("reads diag-catalog.json: menuId for a catalogued menu", async () => {
+    expect(await ask("diag:Render/Sky")).toContain('Call: wb_diag {"action":"select","menuId":43}');
+  });
+
+  it("reads diag-catalog.json: the script name for an option", async () => {
+    expect(await ask("diag:Render/Draw sky")).toContain(
+      'Call: wb_diag {"action":"get","names":["DEBUGUI_DRAW_SKY"]}',
+    );
   });
 });

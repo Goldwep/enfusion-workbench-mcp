@@ -259,4 +259,22 @@ export async function scrape(options: ScrapeOptions): Promise<void> {
   }
 
   writeOutput(options.dataDir, output, { sourceIndex });
+
+  // A scraped file the size cap held back is written without its pak layer:
+  // the index then lacks what the source declares. Fail the run so a
+  // re-baseline stops here instead of committing the incomplete file.
+  const carried = output.meta?.sourceBackfill?.files;
+  if (carried) {
+    const scraped = [
+      ["enfusion-classes.json", enfusion.classes.length],
+      ["arma-classes.json", arma.classes.length],
+    ] as const;
+    const heldBack = scraped.filter(([file, n]) => n > 0 && !carried.includes(file));
+    if (heldBack.length > 0) {
+      logger.error(
+        `Scrape incomplete: ${heldBack.map(([f]) => f).join(", ")} written without the pak layer (size cap, plan risk R20). The index lacks methods the source declares; resolve the cap before committing.`,
+      );
+      process.exitCode = 1;
+    }
+  }
 }

@@ -3,7 +3,7 @@ import { parseScript } from "../../src/script-parser/parser.js";
 
 describe("parseScript", () => {
   it("extracts a basic class", () => {
-    const ast = parseScript(`class Foo {}`);
+    const ast = parseScript("class Foo {}");
     expect(ast.classes).toHaveLength(1);
     expect(ast.classes[0].name).toBe("Foo");
     expect(ast.classes[0].kind).toBe("class");
@@ -11,17 +11,17 @@ describe("parseScript", () => {
   });
 
   it("extracts class with inheritance via colon", () => {
-    const ast = parseScript(`class Child : Parent {}`);
+    const ast = parseScript("class Child : Parent {}");
     expect(ast.classes[0].baseClass).toBe("Parent");
   });
 
   it("extracts class with inheritance via extends keyword", () => {
-    const ast = parseScript(`class Child extends Parent {}`);
+    const ast = parseScript("class Child extends Parent {}");
     expect(ast.classes[0].baseClass).toBe("Parent");
   });
 
   it("recognizes modded class", () => {
-    const ast = parseScript(`modded class SCR_PlayerController {}`);
+    const ast = parseScript("modded class SCR_PlayerController {}");
     expect(ast.classes).toHaveLength(1);
     expect(ast.classes[0].kind).toBe("modded_class");
     expect(ast.classes[0].name).toBe("SCR_PlayerController");

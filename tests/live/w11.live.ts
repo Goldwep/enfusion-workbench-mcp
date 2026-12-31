@@ -16,7 +16,9 @@
  *     `wb_layers list` and `wb_entity list` per layer;
  *   - script: `wb_script_editor open` and `getLines`, compared with the bytes on disk (opened, not
  *     compiled: a compile check needs the file under a module's Scripts folder, outside the
- *     throwaway folder, so it is excluded; see EXCLUDED).
+ *     throwaway folder, so it is excluded; see EXCLUDED);
+ *   - anim: `wb_anim aeRead` (an event table .ae loaded by the engine, Resource.Load else
+ *     LoadContainer, and its entries read back), beside the container read that refuses every .ae.
  * The step records PASS with the engine's read, or FAIL with the engine's error. A writer that
  * fails offline is a FAIL of the writer, recorded apart from the engine. A missing fixture or a
  * refactor plan that would touch a file outside _throwaway/W11/ is NOT-RUN, and nothing is
@@ -69,6 +71,7 @@ import { runWorld } from "../../src/tools/wb-world.js";
 import { runLayers } from "../../src/tools/wb-layers.js";
 import { runEntity } from "../../src/tools/wb-entity.js";
 import { runScriptEditor } from "../../src/tools/wb-script-editor.js";
+import { runAnim } from "../../src/tools/wb-anim.js";
 import { runConfigEdit, type ConfigEditArgs } from "../../src/tools/config-edit.js";
 import { runProcAnim, type ProcAnimRequest } from "../../src/tools/procanim.js";
 import {
@@ -374,7 +377,8 @@ export type W11Tool =
   | "wb_world"
   | "wb_layers"
   | "wb_entity"
-  | "wb_script_editor";
+  | "wb_script_editor"
+  | "wb_anim";
 
 /** The offline writers, run in process with the tool's own code. */
 export type OfflineTool =
@@ -422,7 +426,7 @@ export interface ToolResponse {
 /** One file's engine read. */
 export interface FileAccept {
   rel: string;
-  via: "container" | "gproj" | "world" | "script";
+  via: "container" | "gproj" | "world" | "script" | "anim";
   result: AcceptResult;
   /** The engine's error when REJECTED; what was not read back when PARTIAL. */
   error?: string;
@@ -652,6 +656,7 @@ export const ROUTE_OF: Readonly<Record<W11Tool, string>> = {
   wb_layers: "EMCP_WB_Layers",
   wb_entity: "EMCP_WB_Entity",
   wb_script_editor: "EMCP_WB_ScriptEditor",
+  wb_anim: "EMCP_WB_Anim",
 };
 
 export function tc(tool: W11Tool, action: string, params: Raw = {}, note?: string): PlanAction {
@@ -678,6 +683,7 @@ export const ACTIONS_ALLOWED: Readonly<Record<W11Tool, ReadonlySet<string>>> = {
   wb_layers: new Set(["list"]),
   wb_entity: new Set(["list"]),
   wb_script_editor: new Set(["open", "getLines", "state"]),
+  wb_anim: new Set(["aeRead"]),
 };
 
 /** Offline params that name a file or folder the writer writes: each must lie under _throwaway/W11/. */
@@ -1444,19 +1450,78 @@ export function aeDiff(ctx: StepContext, ours: string, controls: readonly FileAc
   };
 }
 
+/**
+ * `rel` read through `wb_anim aeRead`: the event table loaded by the engine (Resource.Load, else
+ * LoadContainer) and its entries read back. ACCEPTED: loaded and its root class named (on its own
+ * this is not proof: the step also needs a control of the same class, see aeStep). REJECTED: the
+ * engine refused it (ENGINE_FALSE). NOT-JUDGED: any other answer (an unreachable handler, a handler
+ * build without aeRead, an ok that does not say loaded or names no root class), so the describe
+ * judgement stands. `guid` (16 hex, from the .meta) sends `{GUID}rel`: Resource.Load may answer from
+ * its cache, and a rewritten file gets a new GUID, so a GUID load reads the new bytes.
+ */
+export async function aeEngineRead(ctx: StepContext, rel: string, guid = ""): Promise<FileAccept> {
+  const path = guid ? `{${guid}}${rel}` : rel;
+  const r = await ctx.tool("wb_anim", { action: "aeRead", path }, { tolerate: true });
+  const b = rb(r);
+  const evidence: Raw = r.ok
+    ? {
+        loaded: b.loaded ?? null,
+        loader: b.loader ?? null,
+        resource: b.resource ?? null,
+        docClass: b.docClass ?? null,
+        entryCount: b.entryCount ?? null,
+        entries: Array.isArray(b.entries) ? b.entries.slice(0, 20) : [],
+        props: Array.isArray(b.props) ? b.props.slice(0, 20) : [],
+        warnings: r.warnings ?? [],
+      }
+    : (brief(r) ?? {});
+  if (r.ok && b.loaded === true && S(b.docClass) !== "") return { rel, via: "anim", result: "ACCEPTED", evidence };
+  if (!r.ok && S(r.code) === "ENGINE_FALSE")
+    return { rel, via: "anim", result: "REJECTED", error: `${S(r.code)} ${S(r.message)}`.trim(), evidence };
+  return {
+    rel,
+    via: "anim",
+    result: "NOT-JUDGED",
+    error: r.ok
+      ? b.loaded === true
+        ? "aeRead loaded it but named no root class (nothing read back)"
+        : "aeRead answered ok without loaded"
+      : `${S(r.code)} ${S(r.message)}`.trim() || "aeRead failed",
+    evidence,
+  };
+}
+
+/**
+ * aeRead's ACCEPTED of ours stands only against a vanilla control aeRead also loaded with the same
+ * root class: a route that loads anything, or loads ours as something else, proves nothing. Returns
+ * ours unchanged when it holds, else ours as NOT-JUDGED with the reason.
+ */
+export function aeAgainstControls(ours: FileAccept, controls: readonly FileAccept[]): FileAccept {
+  if (ours.result !== "ACCEPTED") return ours;
+  const cls = S(ours.evidence.docClass);
+  const loaded = controls.filter((c) => c.result === "ACCEPTED");
+  if (loaded.some((c) => S(c.evidence.docClass) === cls)) return ours;
+  const why = loaded.length
+    ? `aeRead loaded ours as ${cls} but no vanilla control as that class (${loaded
+        .map((c) => `${c.rel.split("/").pop()}: ${S(c.evidence.docClass)}`)
+        .join("; ")})`
+    : `aeRead loaded ours as ${cls} but ${controls.length ? "no vanilla control" : "no control was planted"}, so the route is not shown to tell a good .ae from a bad one`;
+  return { ...ours, result: "NOT-JUDGED", error: why };
+}
+
 function aeStep(): StepDef {
   const id = "w11-30-ae-create";
   const rows = ["mcp:action/animation_workspace.create"];
   return {
     id,
     block: "W11.3",
-    title: "animation_workspace create (a workspace and its empty event table .ae), then describe the .ae and the .aw on path:",
+    title: "animation_workspace create (a workspace and its empty event table .ae), then describe the .ae and the .aw on path: and read the .ae with wb_anim aeRead",
     risk: "mutating",
     timeout_ms: TIMEOUTS.writer,
     expected:
-      "create writes and registers the .aw and the .ae; the two vanilla .ae controls are described first; the engine loads both new files; the .aw names the .ae's GUID when its text holds it",
+      "create writes and registers the .aw and the .ae; the two vanilla .ae controls are described and read with aeRead first; the engine loads both new files (the .ae through aeRead, its root read back as the class a vanilla control loads as); the .aw names the .ae's GUID when its text holds it",
     kill_criterion:
-      "the engine refuses the .ae while a vanilla control loads: FAIL with its error and a diff against the smallest control; every control refused too: the .ae is NOT-JUDGED (not a FAIL); the writer fails: FAIL",
+      "the engine refuses the .ae (aeRead ENGINE_FALSE, or describe when aeRead cannot judge) while a vanilla control loads: FAIL with its error and a diff against the smallest control; every control refused too: the .ae is NOT-JUDGED (not a FAIL); the writer fails: FAIL",
     side_effects: [`${AW_CREATE}, ${AE_CREATED} (+ .meta)`, `a .meta beside each planted control under ${ANIM_DIR}/control/`],
     rollback: "`w11.live.ts rollback` removes _throwaway/W11/",
     writes: [AW_CREATE, AE_CREATED],
@@ -1469,6 +1534,13 @@ function aeStep(): StepDef {
       ...AE_CONTROLS.flatMap((c) => engineReadPlan(c.rel)),
       ...engineReadPlan(AE_CREATED),
       ...engineReadPlan(AW_CREATE),
+      ...AE_CONTROLS.map((c) => tc("wb_anim", "aeRead", { path: c.rel }, "sent for each planted control")),
+      tc(
+        "wb_anim",
+        "aeRead",
+        { path: AE_CREATED },
+        "the event table loaded by the engine, entries read back; sent as {GUID}path when its .meta holds one (Resource.Load caches)",
+      ),
     ],
     offlineCalls: () => [
       oc("animation_workspace", { action: "create", target: AW_CREATE }),
@@ -1521,8 +1593,40 @@ function aeStep(): StepDef {
           }`;
         } else evidence.diff = aeDiff(ctx, AE_CREATED, controls);
       }
+      // The event table read by the engine itself (criterion 7): wb_anim aeRead, the controls first.
+      // It decides when it can judge (loaded as the class a control loads as, or ENGINE_FALSE while
+      // a control loads); otherwise the describe judgement above stands. Ours goes by its {GUID}path
+      // when the .meta holds one, so a cached earlier table cannot answer for it.
+      const aeCtl: FileAccept[] = [];
+      for (const c of controls) aeCtl.push(await aeEngineRead(ctx, c.rel));
+      const aeRd = aeAgainstControls(await aeEngineRead(ctx, AE_CREATED, aeGuid), aeCtl);
+      evidence.aeRead = {
+        controls: aeCtl.map((c) => ({ rel: c.rel, result: c.result, error: c.error ?? null, evidence: c.evidence })),
+        ours: { result: aeRd.result, error: aeRd.error ?? null, evidence: aeRd.evidence },
+      };
+      let aeJudged = ae;
+      if (aeRd.result === "ACCEPTED") {
+        aeJudged = aeRd;
+        // aeRead decides: a describe diff is kept apart, and a describe refusal is named, not hidden.
+        if (evidence.diff !== undefined) {
+          evidence.describeDiff = evidence.diff;
+          delete evidence.diff;
+        }
+        if (ae.result === "REJECTED")
+          evidence.oraclesDisagree = `describe refused ours (${ae.error}) while a vanilla control loaded; aeRead loaded it as ${S(
+            aeRd.evidence.docClass,
+          )}, as it loads a control`;
+      } else if (aeRd.result === "NOT-JUDGED" && ae.result === "NOT-JUDGED" && aeRd.error)
+        ae.error = `${ae.error}; ${aeRd.error}`;
+      else if (aeRd.result === "REJECTED") {
+        if (aeCtl.some((c) => c.result === "ACCEPTED")) {
+          aeJudged = aeRd;
+          evidence.diff = aeDiff(ctx, AE_CREATED, aeCtl);
+        } else if (ae.result === "NOT-JUDGED")
+          ae.error = `${ae.error}; aeRead refused ours too (${aeRd.error}) and ${aeCtl.length ? "every planted control" : "no control was planted"}`;
+      }
       const note = awNamesAe ? "" : `; the .aw names no event table (no ${aeGuid || "GUID"} in its text)`;
-      return writerOutcome(ctx, id, rows, [], [ae, aw], evidence, `workspace and event table created${note}`);
+      return writerOutcome(ctx, id, rows, [], [aeJudged, aw], evidence, `workspace and event table created${note}`);
     },
   };
 }
@@ -2436,7 +2540,7 @@ function renameIdStep(): StepDef {
   return {
     id,
     block: "W11.7",
-    title: `refactor_rename_project_id on a COPY of the test bed's .gproj (the real file is never written), then the copy described on path:`,
+    title: "refactor_rename_project_id on a COPY of the test bed's .gproj (the real file is never written), then the copy described on path:",
     risk: "mutating",
     timeout_ms: TIMEOUTS.writer,
     expected: `the copy's ID becomes ${RENAMED_ID}; the engine loads the copy and reads it`,
@@ -3236,6 +3340,8 @@ export function realDeps(input: { port: number; lane: Lane; sandboxDir: string }
             return asResp(await runEntity(client, args));
           case "wb_script_editor":
             return asResp(await runScriptEditor(client, args));
+          case "wb_anim":
+            return asResp(await runAnim(client, args));
         }
       }),
     offline: (name, args) =>

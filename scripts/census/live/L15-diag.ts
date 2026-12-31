@@ -26,6 +26,9 @@
  *   npx --no tsx scripts/census/live/L15-diag.ts [--out plan.json] [--outline file] [--emit-queue q.json]
  *   npx --no tsx scripts/census/live/L15-diag.ts --really --id <lane> --sandbox <dir> --run-dir <dir>
  *       --module WorldEditor [--state mode=play] --from|--only <step>
+ *   ... --net-inflight [--state mode=play]   the C25 block alone: `p4-l15-<mode>-net-inflight`, one
+ *       ValidateScripts call sent first and passive walks back to back while it is in flight
+ *       (P-E01-gui-census-feasibility-L699)
  */
 
 import { spawn } from "node:child_process";
@@ -168,7 +171,22 @@ export interface WalkNode {
 }
 
 export interface WalkResult {
-  doc: { tree: WalkNode; completed?: boolean | null; partial?: boolean | null };
+  doc: {
+    tree: WalkNode;
+    completed?: boolean | null;
+    partial?: boolean | null;
+    /** walker.py's own clock: attach plus walk (tools/uia/walk.ts WalkSummary). */
+    elapsed_ms?: number | null;
+    attach_ms?: number | null;
+    /**
+     * walker.py's wall clock (epoch ms, the clock of Date.now()) just before attach and just after
+     * the walk: the span of its UIA work. Absent from walks taken before 2026-12-19.
+     */
+    uia_started_epoch_ms?: number | null;
+    uia_ended_epoch_ms?: number | null;
+    uia_calls?: { count?: number; max_ms?: number; timeouts?: number; errors?: number } | null;
+    hung?: { samples?: number; true?: number } | null;
+  };
   path: string;
   sha256: string;
 }
@@ -426,7 +444,7 @@ export function diagOptionLine(
 
 // ── Plan actions ─────────────────────────────────────────────────────────────
 
-function walkAction(step: string): PlanAction {
+function walkAction(step: string, note = "tools/uia/walk.ts; passive"): PlanAction {
   return {
     kind: "uia-read",
     step,
@@ -437,7 +455,7 @@ function walkAction(step: string): PlanAction {
     readOnly: true,
     view: "raw",
     bounds: { ...WALK_DEFAULT_BOUNDS },
-    note: "tools/uia/walk.ts; passive",
+    note,
   };
 }
 
@@ -602,6 +620,384 @@ export function makeDef(kernel: L15Kernel): WalkerDef {
   };
 }
 
+// ── NET-in-flight UIA read (C25, runbook G-8) ────────────────────────────────
+//
+// P-E01-gui-census-feasibility-L699 asks: "While a NET API call is in flight, or in play mode, does
+// the UI still answer UIA queries?" The play half was answered on 1.9.0.37 (EV-P4-5-046); the
+// NET half never was, because S-C and S-F allow one call at a time (DEC-029). This step is the
+// planned exception, in its own block (`--net-inflight`, never in the default queue): one
+// ValidateScripts call (S-C U3: read-only, Ok for WORKBENCH in 2,166 ms, EV-S-C-052) is sent first,
+// and passive World Editor walks are spawned back to back right after it is sent until it answers.
+// Each walk records its own wall-clock span of UIA work (walker.py `uia_started_epoch_ms` /
+// `uia_ended_epoch_ms`, the clock of Date.now()), so its overlap with the call is read on one clock.
+// `--state mode=play` gives the same step in play mode, which re-proves the play half on the build.
+//
+// F4 2026-12-19: the first design spawned one walk, waited INFLIGHT_LEAD_MS (1,500 ms) and sent the
+// call. walk.ts took 1,450 ms end to end with elapsed_ms 668 (about 780 ms of interpreter start-up
+// first), the call went out 1,513 ms after the spawn and took 2,247 ms: the walk had finished
+// before the call was sent, and the proven overlap came out negative. Inconclusive by construction.
+
+/** The long read-only NET call the walks overlap (Bohemia's native handler, S-C sc-14). */
+export const INFLIGHT_API = "ValidateScripts";
+export const INFLIGHT_PARAMS: Readonly<Record<string, string>> = { Configuration: "WORKBENCH" };
+/** S-C measured about 2 s; a call without an answer in 60 s stops the step (no retry). */
+export const INFLIGHT_TIMEOUT_MS = 60_000;
+/** The most walks spawned while the call is out (a walk takes about 1.5 s with start-up). */
+export const INFLIGHT_MAX_WALKS = 40;
+/** The least proven overlap between walking and the call for any verdict. */
+export const MIN_OVERLAP_MS = 500;
+export const INFLIGHT_PROBE = "P-E01-gui-census-feasibility-L699";
+
+export interface InflightKernel extends Pick<L15Kernel, "walk" | "writeArtifact"> {
+  /** One raw handler call on `port`. */
+  net: (
+    apiFunc: string,
+    params: Record<string, string>,
+    timeoutMs: number,
+    port: number,
+  ) => Promise<ProbeAnswer>;
+  /** The harness clock: epoch ms, the clock walker.py's `*_epoch_ms` fields use. */
+  now: () => number;
+}
+
+export function realInflightKernel(): InflightKernel {
+  const k = realKernel();
+  return {
+    walk: k.walk,
+    writeArtifact: k.writeArtifact,
+    net: async (apiFunc, params, timeoutMs, port) => {
+      const r = await netCall(apiFunc, params, { timeoutMs, port });
+      return { ok: r.ok, response: r.response, error: r.error, timedOut: r.timedOut };
+    },
+    now: () => Date.now(),
+  };
+}
+
+/** The call's window on the harness clock. */
+export interface InflightCall {
+  /** Just before the NET call was sent. */
+  sendAt: number;
+  /** When its answer resolved. */
+  answerAt: number;
+}
+
+/** One walk: the harness's bracket around walk.ts and walker.py's own document. */
+export interface InflightWalk {
+  /** Before walk.ts was spawned. */
+  spawnAt: number;
+  /** When walk.ts had exited. */
+  walkEndAt: number;
+  doc: WalkResult["doc"];
+}
+
+/** The single-walk times of the first design (kept for `inflightVerdict`). */
+export interface InflightTimes extends InflightCall {
+  spawnAt: number;
+  walkEndAt: number;
+}
+
+export interface WalkOverlap {
+  /** 1-based, in spawn order. */
+  walk: number;
+  /**
+   * Where the walk's span of UIA work came from: walker.py's own clock (`walker-clock`), else the
+   * harness bracket with elapsed_ms (`harness-bracket`: surely walking during [walkEndAt - elapsed,
+   * spawnAt + elapsed]), else none.
+   */
+  source: "walker-clock" | "harness-bracket" | "none";
+  /** The part of the call window the walk was surely walking in (ms; 0 when none). */
+  overlapMs: number;
+  /** The slowest UIA call of the walk, attach included (ms), or null. */
+  slowestMs: number | null;
+  judged: "answered" | "blocked" | "unclear" | "outside";
+}
+
+export interface InflightVerdict {
+  verdict: "answered" | "blocked" | "inconclusive";
+  /** The time walkers were surely walking while the call was surely in flight, summed (ms). */
+  overlapMs: number | null;
+  reason: string;
+  /** Per walk, in spawn order. */
+  walks?: WalkOverlap[];
+}
+
+/** The span a walk was surely doing UIA work, by the best clock its document allows. */
+function walkSpan(
+  w: InflightWalk,
+): { from: number; to: number; source: WalkOverlap["source"] } | null {
+  const s = w.doc.uia_started_epoch_ms;
+  const e = w.doc.uia_ended_epoch_ms;
+  if (typeof s === "number" && typeof e === "number" && e >= s)
+    return { from: s, to: e, source: "walker-clock" };
+  const elapsed = w.doc.elapsed_ms;
+  if (typeof elapsed === "number" && elapsed > 0)
+    return { from: w.walkEndAt - elapsed, to: w.spawnAt + elapsed, source: "harness-bracket" };
+  return null;
+}
+
+/**
+ * The verdict from the call's window and the walks' figures. Pure.
+ *
+ * Each walk's span of UIA work (walkSpan) intersected with [sendAt, answerAt] is its proven
+ * overlap; walks whose overlap is empty are `outside` and judge nothing. The walk sends UIA calls
+ * back to back, so if the call holds the UI thread, a UIA call sent inside the overlap waits for
+ * the rest of it (or times out at walker.py's 2 s call timeout). Per walk:
+ *   - blocked: a UIA timeout or a hung sample, or (overlap at least MIN_OVERLAP_MS) a slowest
+ *     call (attach included) of 80 % of the overlap or more;
+ *   - answered: no timeout, no hung sample, a slowest call under half the overlap, the walk
+ *     completed whole;
+ *   - unclear: anything else.
+ * The verdict: `inconclusive` when the overlaps sum to under MIN_OVERLAP_MS; `blocked` when any
+ * walk is; `answered` when the answered walks' overlaps sum to MIN_OVERLAP_MS or more (a single
+ * short walk inside the call proves nothing alone; repeated walks may cover it together);
+ * otherwise `inconclusive`.
+ */
+export function inflightVerdictOf(
+  call: InflightCall,
+  walks: readonly InflightWalk[],
+): InflightVerdict {
+  const per: WalkOverlap[] = walks.map((w, i) => {
+    const span = walkSpan(w);
+    const overlapMs = span
+      ? Math.max(0, Math.min(call.answerAt, span.to) - Math.max(call.sendAt, span.from))
+      : 0;
+    const maxMs = w.doc.uia_calls?.max_ms;
+    const attach = w.doc.attach_ms;
+    const slowestMs =
+      typeof maxMs === "number" ? Math.max(maxMs, typeof attach === "number" ? attach : 0) : null;
+    const timeouts = w.doc.uia_calls?.timeouts ?? 0;
+    const hung = w.doc.hung?.true ?? 0;
+    let judged: WalkOverlap["judged"];
+    if (overlapMs <= 0) judged = "outside";
+    else if (
+      timeouts > 0 ||
+      hung > 0 ||
+      (overlapMs >= MIN_OVERLAP_MS && slowestMs !== null && slowestMs >= 0.8 * overlapMs)
+    )
+      judged = "blocked";
+    else if (
+      slowestMs !== null &&
+      slowestMs < 0.5 * overlapMs &&
+      w.doc.completed === true &&
+      w.doc.partial !== true
+    )
+      judged = "answered";
+    else judged = "unclear";
+    return { walk: i + 1, source: span?.source ?? "none", overlapMs, slowestMs, judged };
+  });
+  const callMs = call.answerAt - call.sendAt;
+  const covered = per.reduce((n, p) => n + p.overlapMs, 0);
+  const shape = `call ${callMs} ms, ${walks.length} walk(s)`;
+  if (walks.length > 0 && per.every((p) => p.source === "none"))
+    return {
+      verdict: "inconclusive",
+      overlapMs: null,
+      reason: "the walk files have no elapsed_ms and no walker clock",
+      walks: per,
+    };
+  if (covered < MIN_OVERLAP_MS)
+    return {
+      verdict: "inconclusive",
+      overlapMs: covered,
+      reason: `proven overlap ${covered} ms is under ${MIN_OVERLAP_MS} ms (${shape})`,
+      walks: per,
+    };
+  const blocked = per.filter((p) => p.judged === "blocked");
+  if (blocked.length > 0) {
+    const b = walks[blocked[0].walk - 1].doc;
+    return {
+      verdict: "blocked",
+      overlapMs: covered,
+      reason: `UIA held while the call was in flight: walk ${blocked[0].walk} had ${b.uia_calls?.timeouts ?? 0} UIA timeout(s), ${b.hung?.true ?? 0} hung sample(s), slowest UIA call ${blocked[0].slowestMs ?? "?"} ms against ${blocked[0].overlapMs} ms overlap (${shape})`,
+      walks: per,
+    };
+  }
+  const answered = per.filter((p) => p.judged === "answered");
+  const answeredMs = answered.reduce((n, p) => n + p.overlapMs, 0);
+  if (answeredMs >= MIN_OVERLAP_MS)
+    return {
+      verdict: "answered",
+      overlapMs: covered,
+      reason: `UIA answered throughout ${answeredMs} ms of the call in flight over ${answered.length} walk(s): slowest UIA call ${Math.max(...answered.map((p) => p.slowestMs ?? 0))} ms, no timeout, walks complete (${shape})`,
+      walks: per,
+    };
+  return {
+    verdict: "inconclusive",
+    overlapMs: covered,
+    reason: `answered walks cover ${answeredMs} ms of the call, under ${MIN_OVERLAP_MS} ms; per walk: ${per
+      .filter((p) => p.judged !== "outside")
+      .map(
+        (p) =>
+          `${p.walk} ${p.judged} (slowest ${p.slowestMs ?? "?"} ms, overlap ${p.overlapMs} ms)`,
+      )
+      .join("; ")} (${shape})`,
+    walks: per,
+  };
+}
+
+/** The verdict for one walk bracketed by the four harness times (the first design's shape). */
+export function inflightVerdict(t: InflightTimes, doc: WalkResult["doc"]): InflightVerdict {
+  return inflightVerdictOf(t, [{ spawnAt: t.spawnAt, walkEndAt: t.walkEndAt, doc }]);
+}
+
+export function buildInflightSteps(
+  sel: Pick<WalkerOptions, "module" | "state" | "allowOwned">,
+  kernel: InflightKernel,
+): WalkerStep[] {
+  const mode = modeOf(sel.state);
+  const id = `p4-l15-${mode}-net-inflight`;
+  const step: WalkerStep = {
+    id,
+    title: `passive UIA reads of the World Editor window with one ${INFLIGHT_API} call in flight (${mode} mode)`,
+    risk: "read-only",
+    timeout_ms: INFLIGHT_TIMEOUT_MS + WALK_DEFAULT_BOUNDS.budgetMs + 30_000,
+    expected: `walk files and a timing file; verdict answered or blocked for ${INFLIGHT_PROBE}${
+      mode === "play" ? "; play mode entered by the sitting's own step before this block" : ""
+    }`,
+    kill_criterion:
+      "the call unanswered within its timeout: stop, no retry; a message box or disabled window after the call: handoff; any new window: stop; walk.ts non-zero: stop" +
+      (mode === "play"
+        ? `; the ${INFLIGHT_API} call itself (its play-mode side effects are unmeasured) returning an error, leaving play mode or writing any file: stop`
+        : ""),
+    // S-C U3 measured ValidateScripts in edit mode only; it is no evidence for play mode.
+    side_effects: [
+      mode === "play"
+        ? `Workbench compiles the ${INFLIGHT_PARAMS.Configuration} script configuration during play mode (unmeasured: S-C U3 covers edit mode only)`
+        : `Workbench compiles the ${INFLIGHT_PARAMS.Configuration} script configuration in memory (S-C U3: nothing written)`,
+    ],
+    rollback: "none needed",
+    plan: () => [
+      {
+        kind: "net-call",
+        target: INFLIGHT_API,
+        params: { ...INFLIGHT_PARAMS },
+        step: id,
+        probes: [INFLIGHT_PROBE],
+        timeout_ms: INFLIGHT_TIMEOUT_MS,
+        note: "sent first; the walks run while it is out (the one planned second call in flight)",
+      },
+      walkAction(
+        id,
+        `tools/uia/walk.ts; passive; spawned right after the call is sent and again back to back until it answers (at most ${INFLIGHT_MAX_WALKS})`,
+      ),
+    ],
+    run: async (ctx) => {
+      const before = await ctx.windows();
+      const sendAt = kernel.now();
+      let answerAt: number | null = null;
+      // The answer time is taken when the answer resolves, not when the walk in progress ends.
+      const callP = ctx.call(`net:${INFLIGHT_API}`, () =>
+        kernel.net(INFLIGHT_API, { ...INFLIGHT_PARAMS }, INFLIGHT_TIMEOUT_MS, ctx.port).then(
+          (a) => ((answerAt = kernel.now()), a),
+          (e: unknown) => {
+            answerAt = kernel.now();
+            throw e;
+          },
+        ),
+      );
+      // Read below; this only keeps a call that fails during a walk from being unhandled.
+      callP.catch(() => undefined);
+      const walks: Array<InflightWalk & { path: string; sha256: string }> = [];
+      while (answerAt === null && walks.length < INFLIGHT_MAX_WALKS) {
+        const spawnAt = kernel.now();
+        const w = await ctx.call("uia-read", () =>
+          kernel.walk(ctx, artifactPath(ctx, `net-inflight-walk-${walks.length + 1}`)),
+        );
+        walks.push({
+          spawnAt,
+          walkEndAt: kernel.now(),
+          doc: w.doc,
+          path: w.path,
+          sha256: w.sha256,
+        });
+      }
+      const a = await callP;
+      const answered = answerAt ?? kernel.now();
+      if (a.timedOut)
+        throw new StopBattery(
+          "stopped",
+          `${INFLIGHT_API} unanswered in ${INFLIGHT_TIMEOUT_MS} ms; no retry (D13 rule 5)`,
+        );
+      const box = modalAfter(before, await ctx.windows(), ctx.pid);
+      if (box)
+        throw new StopBattery(
+          "handoff",
+          `${box.className} "${box.title}" (enabled ${box.enabled}) is up after ${INFLIGHT_API}: owner hand`,
+        );
+      const v = inflightVerdictOf({ sendAt, answerAt: answered }, walks);
+      const rel = (x: number | null | undefined): number | null =>
+        typeof x === "number" ? Math.round((x - sendAt) * 1000) / 1000 : null;
+      const record = {
+        probe: INFLIGHT_PROBE,
+        mode,
+        call: {
+          api: INFLIGHT_API,
+          params: INFLIGHT_PARAMS,
+          ok: a.ok,
+          status: statusOf(a.response),
+          ...(a.error ? { error: a.error } : {}),
+          durationMs: answered - sendAt,
+        },
+        // Every time is ms after the call was sent, on the harness clock (walker.py's epoch clock).
+        walks: walks.map((w, i) => ({
+          sha256: w.sha256,
+          spawnAfterSendMs: rel(w.spawnAt),
+          uiaStartAfterSendMs: rel(w.doc.uia_started_epoch_ms),
+          uiaEndAfterSendMs: rel(w.doc.uia_ended_epoch_ms),
+          exitAfterSendMs: rel(w.walkEndAt),
+          elapsed_ms: w.doc.elapsed_ms ?? null,
+          attach_ms: w.doc.attach_ms ?? null,
+          uia_calls: w.doc.uia_calls ?? null,
+          hung: w.doc.hung ?? null,
+          completed: w.doc.completed ?? null,
+          partial: w.doc.partial ?? null,
+          overlap: v.walks?.[i] ?? null,
+        })),
+        verdict: { verdict: v.verdict, overlapMs: v.overlapMs, reason: v.reason },
+      };
+      const recPath = artifactPath(ctx, "net-inflight");
+      const recSha = kernel.writeArtifact(recPath, JSON.stringify(record, null, 2) + "\n");
+      return {
+        // An unproven overlap answers nothing: the step fails and a rerun takes a new run folder.
+        status: v.verdict === "inconclusive" ? "fail" : "observed",
+        summary: `${v.verdict}: ${v.reason}; ${INFLIGHT_API} ${a.ok ? "answered" : "errored"} in ${answered - sendAt} ms`,
+        artifacts: [
+          ...walks.map((w) => ({ path: w.path, sha256: w.sha256 })),
+          { path: recPath, sha256: recSha },
+        ],
+      };
+    },
+  };
+  return [step];
+}
+
+/** The `--net-inflight` block: only the in-flight step, never the default P4-1 queue. */
+export function makeInflightDef(kernel: InflightKernel): WalkerDef {
+  return {
+    enumerator: ENUMERATOR,
+    script: SCRIPT,
+    session: "F4-L1",
+    defaultModule: "WorldEditor",
+    steps: (sel) => buildInflightSteps(sel, kernel),
+  };
+}
+
+/** `--net-inflight` picks the in-flight block; the flag is not passed on to runWalker. */
+export function selectDef(
+  argv: readonly string[],
+  make: { plain: () => WalkerDef; inflight: () => WalkerDef },
+): { def: WalkerDef; argv: string[] } {
+  const inflight = argv.includes("--net-inflight");
+  return {
+    def: inflight ? make.inflight() : make.plain(),
+    argv: argv.filter((a) => a !== "--net-inflight"),
+  };
+}
+
 if (isMainModule(import.meta.url)) {
-  runWalker(makeDef(realKernel()), process.argv.slice(2)).then((c) => process.exit(c));
+  const { def, argv } = selectDef(process.argv.slice(2), {
+    plain: () => makeDef(realKernel()),
+    inflight: () => makeInflightDef(realInflightKernel()),
+  });
+  runWalker(def, argv).then((c) => process.exit(c));
 }

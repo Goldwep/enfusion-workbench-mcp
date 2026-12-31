@@ -297,7 +297,7 @@ export function formatDepFindings(check: WbDepsCheck): string[] {
     }
     lines.push("");
     lines.push(
-      `Workbench does not search the game's workshop download folder. Copy each folder above into ` +
+      "Workbench does not search the game's workshop download folder. Copy each folder above into " +
         `"${check.wbAddonsDir}" as-is (addon.gproj + data.pak + resourceDatabase.rdb work packed — no unpacking needed), then re-run.`,
     );
   }
@@ -312,15 +312,15 @@ export function formatDepFindings(check: WbDepsCheck): string[] {
       check.workshopDir
         ? `Not found in the Workbench addons dir, next to the project, the base install, or the game's workshop downloads (${check.workshopDir}). ` +
             `Subscribe/download the addon in the game's Workshop first, then copy its folder into "${check.wbAddonsDir}".`
-        : `Not found in the Workbench addons dir, next to the project, or the base install (no game workshop dir configured to cross-check). ` +
+        : "Not found in the Workbench addons dir, next to the project, or the base install (no game workshop dir configured to cross-check). " +
             `Obtain the addon and place its folder in "${check.wbAddonsDir}".`,
     );
   }
   lines.push("");
   lines.push(
     `Scanned: ${check.scannedRoots.map((r) => `${r.root} (${r.addons} addons)`).join("; ")} — ` +
-      `including launcher-registered projects from the profile's .projectList conf. ` +
-      `The scan is advisory: treat "not visible" as a warning, not proof Workbench will fail.`,
+      "including launcher-registered projects from the profile's .projectList conf. " +
+      "The scan is advisory: treat \"not visible\" as a warning, not proof Workbench will fail.",
   );
   return lines;
 }

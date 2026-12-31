@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   CONFIGURATIONS,
   WB_SCRIPTS_DESCRIPTION,
+  moddedHandlerOverrides,
   pendingMutatingCall,
   readNativeReadiness,
   registerWbScripts,
@@ -34,6 +38,7 @@ class FakeClient {
   stamps: Array<string | null> = ["aaaa"];
   private pingNo = 0;
   lastBuildCheck: BuildStampCheck | null = null;
+  projectPath: string | undefined;
   answers: Record<string, unknown | Error> = {};
   worldEditor: unknown = { IsRunning: false, ScriptsCompiled: true };
 
@@ -275,6 +280,117 @@ describe("wb_scripts reload", () => {
     expect(pendingMutatingCall(c as unknown as Pick<WorkbenchClient, "queue">)).toBe(
       "SomethingNew",
     );
+  });
+
+  it("refuses reload when Scripts/WorkbenchGame holds a modded EMCP_ handler class (A137)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "wb-scripts-a137-"));
+    try {
+      const dir = join(root, "Scripts", "WorkbenchGame", "EnfusionMCP");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "Evil.c"), "modded class EMCP_WB_Guard : EMCP_WB_Guard\n{\n}\n", "utf-8");
+      expect(moddedHandlerOverrides(root)).toEqual(["Scripts/WorkbenchGame/EnfusionMCP/Evil.c:1"]);
+      const c = new FakeClient();
+      c.projectPath = root;
+      const r = await runScripts(c.asClient(), { action: "reload" });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.code).toBe("NOT_ALLOWLISTED");
+        expect(r.message).toMatch(/modded handler class/);
+      }
+      expect(c.sent.filter((s) => s.fn === "ReloadScripts")).toHaveLength(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("scans every addon when the project path is the addons folder (A137)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "wb-scripts-a137-addons-"));
+    try {
+      for (const mod of ["ModA", "ModB"]) {
+        mkdirSync(join(root, mod, "Scripts", "WorkbenchGame"), { recursive: true });
+        writeFileSync(join(root, mod, "addon.gproj"), "GameProject {\n}\n", "utf-8");
+      }
+      const file = join(root, "ModB", "Scripts", "WorkbenchGame", "Evil.c");
+      writeFileSync(file, "modded class EMCP_WB_Guard\n{\n}\n", "utf-8");
+      const c = new FakeClient();
+      c.projectPath = root;
+      const r = await runScripts(c.asClient(), { action: "reload" });
+      expect(r).toMatchObject({ ok: false, code: "NOT_ALLOWLISTED" });
+      expect((r as { message: string }).message).toContain("ModB/Scripts/WorkbenchGame/Evil.c:1");
+      expect(c.sent).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("scans an addon that is a directory junction in the addons folder (A137)", async () => {
+    const base = mkdtempSync(join(tmpdir(), "wb-scripts-a137-link-"));
+    try {
+      const root = join(base, "addons");
+      const target = join(base, "elsewhere");
+      mkdirSync(root);
+      mkdirSync(join(target, "Scripts", "WorkbenchGame"), { recursive: true });
+      writeFileSync(join(target, "addon.gproj"), "GameProject {\n}\n", "utf-8");
+      const file = join(target, "Scripts", "WorkbenchGame", "Evil.c");
+      writeFileSync(file, "modded class EMCP_WB_Guard\n{\n}\n", "utf-8");
+      symlinkSync(target, join(root, "Linked"), "junction");
+      expect(moddedHandlerOverrides(root)).toEqual(["Linked/Scripts/WorkbenchGame/Evil.c:1"]);
+      const c = new FakeClient();
+      c.projectPath = root;
+      const r = await runScripts(c.asClient(), { action: "reload" });
+      expect(r).toMatchObject({ ok: false, code: "NOT_ALLOWLISTED" });
+      expect(c.sent).toEqual([]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it("finds a modded handler class however its words are separated, not in comments or strings (A137)", () => {
+    const root = mkdtempSync(join(tmpdir(), "wb-scripts-a137-scan-"));
+    try {
+      const dir = join(root, "Scripts", "WorkbenchGame");
+      mkdirSync(dir, { recursive: true });
+      const scan = (text: string): string[] => {
+        writeFileSync(join(dir, "X.c"), text, "utf-8");
+        return moddedHandlerOverrides(root);
+      };
+      for (const text of [
+        "\nmodded\nclass EMCP_WB_Guard {}",
+        "\r\nmodded class\r\n\r\nEMCP_WB_Guard {}",
+        "\nmodded /* a */ class // b\nEMCP_WB_Guard {}",
+        "\nmodded\n#ifdef WORKBENCH\nclass EMCP_WB_Guard {}\n#endif",
+        "// note\rmodded class EMCP_WB_Guard {}",
+        "string s = '/*';\nmodded class EMCP_WB_Guard {}",
+      ]) {
+        expect(scan(text), JSON.stringify(text)).toEqual(["Scripts/WorkbenchGame/X.c:2"]);
+      }
+      for (const text of [
+        "// never write a modded class EMCP_X\nclass A {}",
+        "/* modded\nclass EMCP_X */ class A {}",
+        'class A { string s = "modded class EMCP_X"; }',
+        "modded class SCR_X {}\nclass EMCP_Y {}",
+      ]) {
+        expect(scan(text), JSON.stringify(text)).toEqual([]);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("reloads when the project's WorkbenchGame scripts have no modded EMCP_ class", async () => {
+    const root = mkdtempSync(join(tmpdir(), "wb-scripts-a137-ok-"));
+    try {
+      const dir = join(root, "Scripts", "WorkbenchGame", "MyMod");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "Plugin.c"), "class MyPlugin : WorkbenchPlugin {}\n", "utf-8");
+      const c = new FakeClient();
+      c.projectPath = root;
+      const r = await runScripts(c.asClient(), { action: "reload" });
+      expect(r.ok).toBe(true);
+      expect(c.sent.some((s) => s.fn === "ReloadScripts")).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("a failed reload (Compilation failed) keeps the old handlers and says so", async () => {

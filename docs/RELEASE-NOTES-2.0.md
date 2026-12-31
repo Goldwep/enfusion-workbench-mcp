@@ -1,34 +1,74 @@
-# Release notes: 2.0 (2.0.0-rc.2)
+# Release notes: 2.0 (2.0.0)
 
-## Release candidate
+## 2.0.0 (2026-12-31)
 
-2.0.0-rc.2 (2026-11-26) is a release candidate. The code and the tools are the 2.0 set, but these
-items are not finished:
+2.0.0 is the final 2.0 release. The handler set is frozen at build stamp
+`bca78d950ec59bd76f4fe81a8e790a15dbd52683`.
 
-- **Deny lists are the unsigned seed.** The `ExecuteAction` deny lists in `data/census/policy.json`
-  are still the first draft. They have not been regenerated from verified labels or signed off, and 11
-  of their 19 labels have been seen in a live run.
-- **The rc.2 fixes are not proven live.** The 11 minor findings from the 2.0 code audit are fixed offline
-  in rc.2 (see [CHANGELOG.md](../CHANGELOG.md)), and the handler set changed with them. The live
-  batteries have not been rerun against them (two `wb_entity_duplicate` fixes wait for check w11-54), and
-  nothing was run against a live Workbench 1.9.0.42.
-- **Terrain writes stay closed.** Every `wb_terrain_edit` write refuses with `GATED`; only the reads
-  are proven.
+- **What was run live.** Arma Reforger Tools 1.9.0.42 was run live in December 2026, against earlier builds
+  of the handler scripts. The final handler scripts got one short check on 2026-12-31: Workbench compiled
+  them with no script errors, reported the matching build stamp, and answered seven read calls. The live
+  test sets were not repeated on them. See
+  "What was run live, and on which build" below.
+- **`-scriptAuthorizeAll` is passed on every launch by default.** Set
+  `ENFUSION_NO_SCRIPT_AUTHORIZE_ALL=1` to stop that.
+- **Some features ship switched off.** They refuse with `GATED` (or are not offered) until a live run proves
+  them. They are listed under "Gates that ship closed" below.
+- **`scenario_clone_area` has a suspected defect that is not fixed.** It may write duplicate component GUIDs.
+  Read the "Known issue that is not fixed" section below before you use it.
+- **The optional pre-launch checks were not run.** What that leaves unproven is listed under
+  "Checks not run before release" below.
 - **Workbench can crash on exit** after some Resource Manager sub-editor tabs were read with
   `wb_gui tree`. It is intermittent and no data was lost when it happened (details below).
 - **The first start after the upgrade re-crawls the project index.** On a large addons folder that
   takes more than a minute, and the index tools see no resources until it ends.
 
-2.0.0 final follows when the remaining plan items are done.
-
 ## About 2.0
 
 2.0 turns the server from a set of 1.x tools into a toolbox that covers the Workbench module by module,
 with a census of what each module exposes and a live safety layer around every call that changes
-something. It was built and checked against Arma Reforger Tools 1.9.0.37. The rc.2 fixes are tested
-offline only: the live proof is on 1.9.0.37, and Tools 1.9.0.42 was compared offline only.
+something. It was built and checked against Arma Reforger Tools 1.9.0.42. The handler set of 2.0.0 is
+frozen at stamp `bca78d950ec59bd76f4fe81a8e790a15dbd52683`.
 
 The short list of changes is in [CHANGELOG.md](../CHANGELOG.md). This page says what it means for you.
+
+## What was run live, and on which build
+
+"Live" means a running Workbench answered. Everything else was checked offline only.
+
+**Run live on 1.9.0.42**, with handler scripts older than the final ones:
+
+- The live test sets for each area of the server, in December 2026. Not every step passed: some were skipped,
+  blocked or failed.
+- The last handler build to be run, `6eece175`, went through five of those sets twice with the same result:
+  audio, particle and navmesh; menu toggles; plugin runs; files written by the offline editors and loaded by
+  the engine; and read-only checks. Every step that ran passed. One step in the plugin set and one in the
+  read-only set were not run.
+- Eight Workbench modules were opened and read back. The Dialogue Editor did not open, and the server refuses
+  to read the Particle Editor.
+- The data build command line, started directly and not through the tool:
+  `-wbModule=ResourceManager -builddata PC <existing output folder> <addon ID>` exited 0 and wrote 51 files.
+  The path, include-type and tag filters took effect. `-metaFiles` added `.meta` files. `-excludeTypes` was
+  accepted but still built the type it named, and `-loadBuiltData` ran with no effect of its own seen.
+- The navmesh command line, also started directly: `-wbModule=NavmeshGeneratorMain -run -autogenerate <world>`
+  loaded the world and exited -1 because that world has no NavmeshWorld entity. No completed bake has been seen.
+
+**Not proven live on any build:**
+
+- The final handler set, including the last batch of handler fixes. Those fixes are covered by offline tests
+  that read the script source; they do not prove what the engine does.
+- `wb_build_data` and `mod build` themselves with the corrected command line.
+- `wb_cli_run navmeshBake`: neither the tool nor a bake that finishes and writes files. It ships switched off.
+- The last server-side fixes: the longer mode check in `wb_play` and `wb_stop`, `wb_launch` leaving an open
+  prefab alone, and the wider `wb_scripts reload` check for scripts that replace the server's handlers.
+
+## Known issue that is not fixed: `scenario_clone_area`
+
+`scenario_clone_area` may write duplicate component GUIDs. The tool gives every component of a cloned entity a
+new GUID, also when the component overrides one that comes from the prefab. Workbench may then no longer match
+the override to the prefab's component and may treat it as a second one. This was found by reading the code and
+has not been checked in the engine, so the tool was left as it is. Preview with `dry_run: true`, and check the
+components of the cloned entities in Workbench before you keep the result.
 
 ## What you get
 
@@ -88,6 +128,23 @@ The short list of changes is in [CHANGELOG.md](../CHANGELOG.md). This page says 
 8. **Backups are numbered** (`.bak`, `.bak2`, ...) and an existing backup is never overwritten.
 9. **Every launch passes `-scriptAuthorizeAll`.** Set `ENFUSION_NO_SCRIPT_AUTHORIZE_ALL=1` to stop that.
 
+## Gates that ship closed
+
+These are built and stay closed in 2.0.0. Opening one needs a live run that proves it first:
+
+- **Handler constants (29):** terrain writes, generator, shape, anim, anim-debug, audio, diag, module
+  save and document read, container, entity ref. Every action behind them refuses with `GATED`.
+- **Plugin runs:** `plugin_run_allow_list` holds three classes (`CameraOrientationTool`,
+  `SCR_LocLengthPlugin`, `SCR_CheckRuinModelsAndUsagePlugin`); every other class refuses.
+- **Menu actions:** `execute_action.allow_list` holds 58 paths (48 candidates stay not compiled);
+  anything else refuses with `NOT_ALLOWLISTED`.
+- **Command-line runs:** `wb_cli_run` runs `openProject`, `buildScripts` and the `AddonBuildInfoTool` plugin.
+  `navmeshBake` refuses until a completed bake has been seen on a world with a NavmeshWorld entity, and
+  `forceSaveAll` refuses too.
+- **Diag options:** `diag.set_allow_list` is empty, so `wb_diag` sets nothing.
+- **GUI press and set:** `gui.actions_enabled` and `gui.rows_enabled` are empty; `wb_gui` can read
+  and screenshot, not invoke, expand or set a value.
+
 ## What is gated or not proven
 
 These are built and refuse with `GATED` (or are not offered) until a live run proves them:
@@ -95,7 +152,7 @@ These are built and refuse with `GATED` (or are not offered) until a live run pr
 - **Terrain writes.** `wb_terrain_edit` reads are proven on a vanilla world. No terrain write has been
   proven, so every write action refuses.
 - **Plugin runs.** `wb_plugin` lists plugins and reads their settings. Three classes are on the run
-  allow-list (DEC-103) and were run live with no dialog and the sandbox unchanged:
+  allow-list and were run live with no dialog and the sandbox unchanged:
   `CameraOrientationTool` (World Editor), `SCR_LocLengthPlugin` (Localization Editor, with a string table
   open) and `SCR_CheckRuinModelsAndUsagePlugin` (Resource Manager). `run` refuses every other class.
 - **Driving the GUI.** `wb_gui tree`, `find`, `screenshot` and `modals` read the window through UI
@@ -124,9 +181,45 @@ These are built and refuse with `GATED` (or are not offered) until a live run pr
   with Close or Cancel.
 - **Handler build stamp.** On connect the server compares the build stamp the loaded handler scripts
   report with the bundle it ships. A mismatch (handlers from another version still loaded in the
-  project) is logged as a warning in the server log; calls are not refused. After an update, close
-  Workbench and start it again through `wb_launch`, which reinstalls the handlers, before you rely on new
-  actions. `wb_launch` does not reinstall into a Workbench that is already running.
+  project) is logged as a warning, and every call that changes something is refused with
+  `STAMP_MISMATCH` before anything is sent; read-only calls still answer. The refusal names both stamps.
+  After an update, close Workbench and start it again through `wb_launch`, which reinstalls the handlers.
+  `wb_launch` does not reinstall into a Workbench that is already running; if the project's handler
+  folder already holds the current set, `wb_scripts reload` recompiles it in place. When the stamp cannot be
+  read (handlers too old to report one, or Ping not answering), calls go on with the warning only.
+
+## Checks not run before release
+
+These checks were optional and were not run for 2.0.0. Treat what they cover as not proven.
+
+**Offline**
+- The full test suite, lint, type check, safety audits and tool-list check had not been run together on the
+  final release tree when these notes were written, and neither had the test suite of the published copy.
+- An independent check of the census answers by someone who had not seen the data.
+- Contract and negative tests, and a confirmed risk class, for every census row.
+
+**With a running Workbench**
+- A start of the released server build against Workbench, and any live test set on the final handler set.
+- A data build through `wb_build_data`, a completed navmesh bake, the engine check for `scenario_clone_area`,
+  and the last batch of handler fixes.
+- Loading a `server.json` written by `server_config` in a dedicated server.
+- Loading a scratch `.ini` written by `wb_settings`, and restoring terrain files after a terrain write.
+- The command-line options that build imagesets and resave data.
+- A second clean pass of every live test set, and a trial on a real project.
+
+**With someone at the screen**
+- The parts of the live test sets that need a person at the mouse, on the final handler set.
+- Context menus, and proof that each menu, toolbar, dialog and control row in the census can be driven.
+- Opening an `.acp` file in the Audio Editor, the Behavior Editor screen, the Localization Editor "Columns"
+  menu, the Styles menus, and the palette and channel-curve panels.
+
+The census still has 6,975 rows without the proof they were meant to have: 5,598 are waiting for a live proof
+and 1,377 have no way to be proven. No GUI control has been proven to work when pressed through the server.
+(Counted before the last round of fixes.)
+
+One census check, gate G9, fails with one row: leaving the Workbench command-line switch `-plugin` out of full
+coverage is a default that the project owner has not signed off. `wb_cli_run` runs only the allow-listed plugin
+through it.
 
 ## How to update
 

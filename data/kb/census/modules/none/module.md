@@ -70,6 +70,18 @@ Surfaces:
 | ui:none/module/Module: String Editor (LocalizationEditor) | T1/T5 | candidate: cli, execute-action, net-api-handler |
 | ui:none/module/Module: World Editor | T1/T5 | candidate: cli, execute-action, net-api-handler |
 
-## Dispositions (0)
+## Dispositions (11)
 
-No row of this module carries a disposition.
+| id | kind | why | evidence |
+| --- | --- | --- | --- |
+| ui:none/module/Module: Animation Editor (AnimEditor) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:none/module/Module: Audio Editor | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:none/module/Module: Behavior Editor | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:none/module/Module: Dialogue Editor | blocked | duplicate of withheld (D4): 39 chars, sha256 8f4c4bd2e91c2313, now blocked:P-E01-gui-census-feasibility-L665 (DEC-120 item 3, module not open on 1.9.0.42) | EV-F4-L2-036 |
+| ui:none/module/Module: Navmesh Generator (NavmeshGeneratorMain) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:none/module/Module: Particle Editor | blocked | duplicate of ui:ParticleEditor/module/ParticleEditor, now blocked:P-F4-R6-particleeditor (DEC-120 item 2, R6 default) | EV-F4-L2-038 |
+| ui:none/module/Module: Procedural Animation Editor (ProcAnimEditor) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:none/module/Module: Resource Manager | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:none/module/Module: Script Editor | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:none/module/Module: String Editor (LocalizationEditor) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:none/module/Module: World Editor | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |

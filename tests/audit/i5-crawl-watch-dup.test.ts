@@ -34,8 +34,8 @@ function addon(src: string, name: string, guid: string): string {
 /** A torn in_progress journal under <root>/.emcp/journals for Prefabs/Foo.et. */
 function tornJournal(root: string): { target: string; original: string; torn: string } {
   const target = join(root, "Prefabs", "Foo.et");
-  const original = `GenericEntity {\n ID "AAAA000000000001"\n}\n`;
-  const torn = `GenericEntity {\n ID "BBBB000000000001"\n}\n`;
+  const original = "GenericEntity {\n ID \"AAAA000000000001\"\n}\n";
+  const torn = "GenericEntity {\n ID \"BBBB000000000001\"\n}\n";
   writeFileSync(target, torn);
   writeFileSync(`${target}.bak`, original);
   writeFileSync(`${target}.tmp.deadbeef`, torn);

@@ -45,13 +45,17 @@
  * Usage:
  *   npx --no tsx tests/live/w8.live.ts [--out <plan.json>] [--outline <file>] [--emit-queue <file>]
  *   npx --no tsx tests/live/w8.live.ts plant --sandbox <dir> --sitting-dir <dir> [--id <lane> --really]
- *   npx --no tsx tests/live/w8.live.ts prep --sitting-dir <dir> --profile <name> [--id <lane> --really]
- *   npx --no tsx tests/live/w8.live.ts --really --id <lane> --sandbox <dir> --sitting-dir <dir>
+ *   npx --no tsx tests/live/w8.live.ts prep --sitting-dir <dir> --profile <name> [--id <lane> --really --build <tag>]
+ *   npx --no tsx tests/live/w8.live.ts --really --id <lane> --sandbox <dir> --sitting-dir <dir> --build <tag>
  *       [--from <step>] [--until <step>] [--only <step>] [--skip-hand] [--owner-present]
  *       [--update-baseline]  (the regression guard, tests/live/baseline.ts: rewrite <wave>-baseline.json from this sitting)
  *       [--sweep-only <module>[,<module>]] [--sweep-limit <n>] [--sweep-no-tree]  (w8-30 bisect aid)
- *       [--run-dir <dir in the sitting>] [--port 5775] [--evidence-dir <dir>] [--build <tag>]
- *   npx --no tsx tests/live/w8.live.ts postcheck --sandbox <dir> --sitting-dir <dir> [--id <lane> --really]
+ *       [--run-dir <dir in the sitting>] [--port 5775] [--evidence-dir <dir>]
+ *   npx --no tsx tests/live/w8.live.ts postcheck --sandbox <dir> --sitting-dir <dir> [--id <lane> --really --build <tag>]
+ *   --build (A277): the Tools build pre-flight step 2 read; a --really run that writes evidence
+ *   refuses without it, and refuses one other than data/census/current-build.json's tag. The
+ *   evidence, the results and w8-30's p-w8-02-results.jsonl carry it; the drive steps read
+ *   data/census/locators/<build>.jsonl alone, w8-30 reads older builds' files as lookup hints.
  *   npx --no tsx tests/live/w8.live.ts rollback --sandbox <dir> --sitting-dir <dir> [--id <lane> --really]
  *
  * Exit: 0 done (or dry run passed, or the relaunch boundary reached), 1 refused / plan check failed
@@ -129,6 +133,7 @@ import { defaultExec as regExec, exportRegistry } from "../../src/settings/reg-e
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { UPDATE_BASELINE_FLAG, applyBaselineGuard } from "./baseline.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
 import { DEFAULT_PORT } from "../../scripts/live/netcall.js";
@@ -453,6 +458,104 @@ export function sweepSelectionBound(
   return (spec.itemPath?.length ?? 0) > 0 && (spec.automationId ?? "").endsWith(".entityPropGrid");
 }
 
+/**
+ * The tool panel an automation id sits under: the segment after `currentToolPanel` (the World
+ * Editor's current-tool dock holds only the current tool's panel, e.g. EntityMoveToolPanel by
+ * default). Null: not under a tool panel.
+ */
+export const TOOL_PANEL_ID = /(?:^|\.)currentToolPanel\.([^.]+)/;
+
+export function sweepToolPanel(automationId: string | undefined): string | null {
+  return TOOL_PANEL_ID.exec(automationId ?? "")?.[1] ?? null;
+}
+
+/** The tool panels shown in a live tree: every panel some node's automation id sits under. */
+export function shownToolPanels(root: UiaNode): Set<string> {
+  const out = new Set<string>();
+  const stack: UiaNode[] = [root];
+  while (stack.length) {
+    const n = stack.pop()!;
+    const p = sweepToolPanel(n.automationId);
+    if (p) out.add(p);
+    for (const c of n.children ?? []) stack.push(c);
+  }
+  return out;
+}
+
+/** The census enumerator that walks the main window in its default state (plan 4.3). */
+const DEFAULT_WALK = "L01";
+
+/** The state a tree read of the sweep stands in, on the state matrix's axes (plan 4.3). */
+export type SweepState = Record<string, string>;
+
+/**
+ * w8-30's state per tree read: the World Editor in edit mode, nothing selected (selectNone), or
+ * the w8-07 fixture entity selected for the selection-bound rows. Other modules: no axis known.
+ * An axis the sweep does not know is never taken as unmet. `selectionReached` false (no fixture,
+ * or its select or second tree read failed): the selection axis is not claimed, so a failed
+ * select never turns a row seen with a selection into an exclusion.
+ */
+export function sweepState(
+  module: string,
+  selected: boolean,
+  selectionReached = true,
+): SweepState {
+  if (module !== "WorldEditor") return {};
+  return selectionReached ? { mode: "edit", selection: selected ? "entity" : "none" } : { mode: "edit" };
+}
+
+/** Why a main-window locator cannot be judged in the sweep's state (null: it can). */
+export type StateDependence =
+  | { by: "tool-panel"; panel: string }
+  | { by: "observed-state"; states: Record<string, string>[] };
+
+/**
+ * A swept locator is state-dependent when its element exists only in a state the sweep's tree
+ * read is not in: (1) its automation id sits under `currentToolPanel.<panel>` for a panel the
+ * tree does not show (the tool is not the current one); (2) every ledger source of the row for
+ * the locator's build carries a non-empty observed_state and none of them is met by `state`.
+ * A row with no source for the build, or one source seen in the default state, is not. Window
+ * state (sweepVolatile) is a different thing and is not classified here.
+ * Rule (1) needs a panel shown: a tree with none (the dock missing, or cut off by the read's
+ * depth) excuses nothing. A row the default-state walk (L01, no observed state) saw at the build
+ * is never a tool-panel exclusion: its panel is the default one, so a rename still counts.
+ */
+export function sweepStateDependence(
+  row: Pick<CensusRowLite, "sources">,
+  loc: { build: string; spec: { automationId?: string } },
+  shown: ReadonlySet<string>,
+  state: SweepState,
+): StateDependence | null {
+  const srcs = (row.sources ?? []).filter((s) => s.build === loc.build);
+  const panel = sweepToolPanel(loc.spec.automationId);
+  const defaultWalk = srcs.some(
+    (s) => s.enumerator === DEFAULT_WALK && !Object.keys(s.observed_state ?? {}).length,
+  );
+  if (panel && shown.size > 0 && !shown.has(panel) && !defaultWalk)
+    return { by: "tool-panel", panel };
+  if (!srcs.length) return null;
+  const states: Record<string, string>[] = [];
+  for (const s of srcs) {
+    const o = s.observed_state ?? {};
+    if (!Object.keys(o).length) return null;
+    states.push(o);
+  }
+  const met = (o: Record<string, string>): boolean =>
+    Object.entries(o).every(([axis, v]) => !(axis in state) || state[axis] === v);
+  return states.some(met) ? null : { by: "observed-state", states };
+}
+
+/** The key a state-dependent locator is reported under: its panel, or its observed states. */
+export function stateDependenceKey(d: StateDependence): string {
+  if (d.by === "tool-panel") return d.panel;
+  const one = (o: Record<string, string>): string =>
+    Object.keys(o)
+      .sort()
+      .map((k) => `${k}=${o[k]}`)
+      .join(",");
+  return `state ${[...new Set(d.states.map(one))].sort().join(" | ")}`;
+}
+
 /** The locator w8-30 resolves for one row, and the build it was captured on. */
 export interface SweepLocator {
   build: string;
@@ -463,9 +566,11 @@ export interface SweepLocator {
 
 /**
  * The newest locator of a row (fix-up 2): the build file's record (locators-carry.ts output,
- * `data/census/locators/1.9.0.37.jsonl`) or the ledger's (whose build-ledger already keeps the
- * newest observation's), whichever build is newer; a tie goes to the build file (P-W8-02 proved
- * it). So a 1.9.0.37 locator is swept in place of a 1.8.0.13 one for the same row. Null: neither.
+ * `data/census/locators/<build>.jsonl`, from `sweepHintRecords`) or the ledger's (whose
+ * build-ledger already keeps the newest observation's), whichever build is newer; a tie goes to
+ * the build file (P-W8-02 proved it). So a 1.9.0.37 locator is swept in place of a 1.8.0.13 one
+ * for the same row. It is a lookup hint: the result is stamped with the battery's build and
+ * judged on that build's live tree read. Null: neither.
  */
 export function sweepLocator(row: CensusRowLite, rec?: LocatorRecord | null): SweepLocator | null {
   const ls = ledgerSpec(row);
@@ -502,6 +607,37 @@ export function sweepLocator(row: CensusRowLite, rec?: LocatorRecord | null): Sw
     }
   };
   return newer(ledger.build, file.build) > 0 ? ledger : file;
+}
+
+/** The builds that have a locator file: the `<build>.jsonl` names in `<census>/locators/`. */
+export function locatorBuilds(censusRoot: string): string[] {
+  const dir = join(censusRoot, "locators");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".jsonl"))
+    .map((f) => f.slice(0, -".jsonl".length));
+}
+
+/**
+ * w8-30's lookup hints: every locator file up to `build` (an unparsable or newer tag is left
+ * out), merged oldest first so each row keeps its newest record. A record keeps its own build
+ * (`locatorBuild` in the result), so a hint from an older build is never proof: the sweep records
+ * the row against `build`'s live read and the carry re-checks it. The drive steps never read this
+ * (W8Deps.locators is `build`'s file alone).
+ */
+export function sweepHintRecords(
+  available: string[],
+  build: string,
+  load: (b: string) => Map<string, LocatorRecord>,
+): Map<string, LocatorRecord> {
+  const tag = /^\d+(\.\d+)+$/;
+  if (!tag.test(build)) return new Map();
+  const upTo = available
+    .filter((b) => tag.test(b) && compareBuilds(b, build) <= 0)
+    .sort(compareBuilds);
+  const out = new Map<string, LocatorRecord>();
+  for (const b of upTo) for (const [id, rec] of load(b)) out.set(id, rec);
+  return out;
 }
 
 /** One build's main-window tally of P-W8-02. */
@@ -604,7 +740,7 @@ export const DOMAIN_CODES: ReadonlySet<string> = new Set([
 
 /** Where the switch behind each gate lives, named in the records and in the report. */
 export const SWITCHES: Readonly<Record<string, string>> = {
-  gui: "data/census/policy.json gui.rows_enabled (and data/census/locators/1.9.0.37.jsonl from scripts/census/locators-carry.ts)",
+  gui: "data/census/policy.json gui.rows_enabled (and data/census/locators/<the --build>.jsonl from scripts/census/locators-carry.ts)",
   diag: "data/census/policy.json diag.set_allow_list (seeded empty, OD-6)",
   shortcuts: "src/tools/wb-settings.ts SETTINGS_GATES.shortcuts (P-W8-06)",
   options: "src/tools/wb-settings.ts SETTINGS_GATES.options (P-W8-05)",
@@ -907,8 +1043,13 @@ export interface W8Deps {
   backlog: () => Promise<BacklogResult>;
   /** The ledger's ui rows (core shard). */
   censusRows: () => Map<string, CensusRowLite>;
-  /** data/census/locators/<build>.jsonl: the 1.9 locators the carry wrote. */
+  /**
+   * data/census/locators/<the battery's build>.jsonl alone: the locators the carry wrote on this
+   * build, the drive steps' and w8-31's. Never an older build's file (empty until the carry).
+   */
   locators: () => Map<string, LocatorRecord>;
+  /** w8-30's lookup hints (`sweepHintRecords`); `locators` when absent. */
+  sweepLocators?: () => Map<string, LocatorRecord>;
   menuItems: () => MenuItem[];
   menuAllowList: () => AllowListPack;
   /** The diag catalog's names: SCR_DebugMenuID, EDiagMenu, and menu paths; null when absent. */
@@ -3308,7 +3449,7 @@ function liveSteps(): StepDef[] {
         "P-W8-02: every module opened in turn, its window's UIA tree read, each census locator resolved against it",
       risk: "reversible",
       timeout_ms: 1_800_000,
-      expected: `at least ${P02_PASS_SHARE * 100} percent of the main-window locators (each row's newest: a 1.9.0.37 locator before a 1.8.0.13 one; DEC-078) resolve to one element with the census name and type; menu, context-menu and dialog rows are recorded elsewhere and the Maximize/Minimize-Restore rows volatile, both outside the share; the Object Properties grid items resolve against a second World Editor tree read with the w8-07 fixture selected (the other rows against the selection-none read); the Resource Manager sub-editors in LAUNCH1_SUB_EDITORS (${LAUNCH1_SUB_EDITORS.length} of ${Object.keys(VIEWER_EXTENSIONS).length}: the exit-crash cap, w8-exit-crash.md) are read with one vanilla file each open and tallied apart (subEditors), outside the share, the others recorded in notSwept with the cap's reason; <sitting>/${P02_RESULTS_FILE} holds every result for scripts/census/locators-carry.ts`,
+      expected: `at least ${P02_PASS_SHARE * 100} percent of the main-window locators (each row's newest, up to the battery's --build: a newer build's locator before an older one, a lookup hint only, every result recorded against this build's live read; DEC-078) resolve to one element with the census name and type; menu, context-menu and dialog rows are recorded elsewhere and the Maximize/Minimize-Restore rows volatile, both outside the share; the Object Properties grid items resolve against a second World Editor tree read with the w8-07 fixture selected (the other rows against the selection-none read); the Resource Manager sub-editors in LAUNCH1_SUB_EDITORS (${LAUNCH1_SUB_EDITORS.length} of ${Object.keys(VIEWER_EXTENSIONS).length}: the exit-crash cap, w8-exit-crash.md) are read with one vanilla file each open and tallied apart (subEditors), outside the share, the others recorded in notSwept with the cap's reason; <sitting>/${P02_RESULTS_FILE} holds every result for scripts/census/locators-carry.ts`,
       kill_criterion:
         "under the pass share: KILLED (OD-13: re-walk the affected modules with L01 before W8.4)",
       side_effects: [
@@ -3377,7 +3518,7 @@ function liveSteps(): StepDef[] {
         // the ledger's); the share is reported per build and on the newest build's alone.
         let fileRecords: Map<string, LocatorRecord> = new Map();
         try {
-          fileRecords = ctx.deps.locators();
+          fileRecords = (ctx.deps.sweepLocators ?? ctx.deps.locators)();
         } catch (e) {
           fails.push(
             `the locator file does not read: ${e instanceof Error ? e.message : String(e)}`,
@@ -3402,6 +3543,15 @@ function liveSteps(): StepDef[] {
         const volatile: string[] = [];
         const elsewhere: Record<string, number> = {};
         const failures: Record<string, number> = {};
+        // Cold run 4 on 1.9.0.42: tool-panel and selection rows the census gained exist only while
+        // their tool is current or their state holds. Unresolved, they are reported here (count, by
+        // panel or state), outside the share; resolved (even with a name or type mismatch), they
+        // count in it (sweepStateDependence).
+        const stateDep = {
+          unresolved: 0,
+          resolved: 0,
+          byPanel: {} as Record<string, number>,
+        };
         let notRead18 = 0;
         // Followups item 2: the eight Resource Manager sub-editors are swept too, each in the RM
         // window with one vanilla file of its kind open (the P4-9 route), after every main
@@ -3550,12 +3700,15 @@ function liveSteps(): StepDef[] {
           }
           if (isSub) (evidence[module] as Raw).resource = resource;
           let ok = 0;
+          const shownMain = shownToolPanels(root);
+          const shownSel = selRoot ? shownToolPanels(selRoot) : shownMain;
           for (const row of list) {
             const loc = sweepLocator(row, fileRecords.get(row.id));
             if (!loc) continue;
             const spec = loc.spec;
             const needsSel = sweepSelectionBound(row.id, spec);
-            const res = resolveLocator(needsSel && selRoot ? selRoot : root, spec);
+            const onSel = needsSel && selRoot !== null;
+            const res = resolveLocator(onSel ? selRoot! : root, spec);
             const node = res.hit?.node ?? null;
             const mismatch = node
               ? censusMismatch(node, { name: censusName(row), controlType: loc.controlType })
@@ -3567,6 +3720,15 @@ function liveSteps(): StepDef[] {
               bound.rows++;
               if (passed) bound.ok++;
             }
+            const dep =
+              !isSub && surface === "window" && !sweepVolatile(spec)
+                ? sweepStateDependence(
+                    row,
+                    loc,
+                    onSel ? shownSel : shownMain,
+                    sweepState(module, onSel, selRoot !== null),
+                  )
+                : null;
             if (isSub) {
               const t = (subTally[module] ??= { rows: 0, ok: 0, elsewhere: 0, resource });
               if (surface !== "window") t.elsewhere++;
@@ -3576,7 +3738,12 @@ function liveSteps(): StepDef[] {
               }
             } else if (surface !== "window") elsewhere[surface] = (elsewhere[surface] ?? 0) + 1;
             else if (sweepVolatile(spec)) volatile.push(row.id);
-            else {
+            else if (dep && !res.ok) {
+              stateDep.unresolved++;
+              const k = stateDependenceKey(dep);
+              stateDep.byPanel[k] = (stateDep.byPanel[k] ?? 0) + 1;
+            } else {
+              if (dep) stateDep.resolved++;
               const t = (byBuild[loc.build] ??= { rows: 0, ok: 0 });
               t.rows++;
               if (passed) t.ok++;
@@ -3602,6 +3769,9 @@ function liveSteps(): StepDef[] {
               // Fix-up 3: the carry skips an unresolved off-window row by this, quietly.
               surface,
               ...(row.label && /(\.\.\.|…)$/.test(row.label) ? { opensDialog: true } : {}),
+              // Cold run 4: why the row cannot be judged in the sweep's state; excluded from the
+              // share when it did not resolve.
+              ...(dep ? { stateDependent: { ...dep, excluded: !res.ok } } : {}),
             };
             results.push(line);
           }
@@ -3625,6 +3795,7 @@ function liveSteps(): StepDef[] {
           failures,
           elsewhere,
           volatile,
+          stateDependent: stateDep,
           notRead18,
           results: results.length,
           notSwept,
@@ -3635,6 +3806,12 @@ function liveSteps(): StepDef[] {
             ? { subEditorCap: { cap: SUB_EDITOR_CAP, notSwept: picked.capped } }
             : {}),
         };
+        const depText = stateDep.unresolved
+          ? `; ${stateDep.unresolved} state-dependent left out (${Object.entries(stateDep.byPanel)
+              .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+              .map(([k, n]) => `${k} ${n}`)
+              .join(", ")})`
+          : "";
         // A filtered sweep is a bisect run, never P-W8-02's verdict: PARTIAL, so nothing is KILLED.
         const probe = filter
           ? partial(
@@ -3648,12 +3825,12 @@ function liveSteps(): StepDef[] {
               ? settled(
                   "P-W8-02",
                   observed,
-                  `${carriedOk}/${carried} main-window locators resolve (${(share * 100).toFixed(1)} percent; ${sweepByBuildText(byBuild)})`,
+                  `${carriedOk}/${carried} main-window locators resolve (${(share * 100).toFixed(1)} percent; ${sweepByBuildText(byBuild)}${depText})`,
                 )
               : killed(
                   "P-W8-02",
                   observed,
-                  `${carriedOk}/${carried} main-window locators resolve (${sweepByBuildText(byBuild)}): under ${P02_PASS_SHARE * 100} percent; OD-13 re-walk with L01`,
+                  `${carriedOk}/${carried} main-window locators resolve (${sweepByBuildText(byBuild)}${depText}): under ${P02_PASS_SHARE * 100} percent; OD-13 re-walk with L01`,
                 );
         return {
           ...verdictOf(fails, [probe], "P-W8-02 swept"),
@@ -4033,7 +4210,9 @@ function liveSteps(): StepDef[] {
         per[MENU_RISK_ITEM.path] = answerOf(risk);
         // DEC-107: the dialog opener left the compiled allow-list, so either refusal is the proof.
         if (S(dlg.code) !== "MODAL_HAZARD" && S(dlg.code) !== "NOT_ALLOWLISTED")
-          fails.push(`File,Options... answered ${answerOf(dlg)}, not MODAL_HAZARD or NOT_ALLOWLISTED`);
+          fails.push(
+            `File,Options... answered ${answerOf(dlg)}, not MODAL_HAZARD or NOT_ALLOWLISTED`,
+          );
         if (S(risk.code) !== "NOT_ALLOWLISTED")
           fails.push(`File,Exit answered ${answerOf(risk)}, not NOT_ALLOWLISTED`);
         evidence.runs = per;
@@ -5059,7 +5238,7 @@ function liveSteps(): StepDef[] {
     }),
     handStep({
       id: SELECT_SHOT_STEP,
-      title: `wb_diag select's effect (followups item 5): the hand judges w8-82's screenshot after the select, in the render-viewport region; no key is sent (Win+Alt is not automatable, P-W8-09 killed)`,
+      title: "wb_diag select's effect (followups item 5): the hand judges w8-82's screenshot after the select, in the render-viewport region; no key is sent (Win+Alt is not automatable, P-W8-09 killed)",
       expected:
         "the judgement names whether the selected diag menu drew in the render viewport; recorded as evidence for the select row, which stays below target until it is read",
       kill: "none: a judgement only (a missing screenshot or answer is PARTIAL)",
@@ -5256,7 +5435,7 @@ function liveSteps(): StepDef[] {
         `the hand block's ${FIXTURE_ENTITY.name} deleted (memory only)`,
         "the World Editor opens another world; nothing is saved",
       ],
-      rollback: `the fixture entity: wb_entity delete (its plant-w8.json record marked deleted); nothing else is edited`,
+      rollback: "the fixture entity: wb_entity delete (its plant-w8.json record marked deleted); nothing else is edited",
       probes: [],
       writes: [],
       plan: () => [
@@ -5427,8 +5606,8 @@ export const RELOAD_NO_KEY = "w8-97-reload-no";
 export const RELOAD_NO_INSTRUCTION =
   `In the World Editor, reopen the open world ${WORLD} (File menu: open it again, or pick it from the recent worlds). ` +
   `The engine raises its save prompt: window "${SAVE_PROMPT_TITLE}", text "${SAVE_PROMPT_TEXT}", buttons Yes / No / Cancel. ` +
-  `Press No (never Yes, never Cancel, never Save): No discards the hand block's unsaved edits and writes no file. ` +
-  `Wait until the world has loaded. Answer {"prompt": true | false, "pressed": "No", "reloaded": true} or {"reloaded": false, "why": "..."}`;
+  "Press No (never Yes, never Cancel, never Save): No discards the hand block's unsaved edits and writes no file. " +
+  "Wait until the world has loaded. Answer {\"prompt\": true | false, \"pressed\": \"No\", \"reloaded\": true} or {\"reloaded\": false, \"why\": \"...\"}";
 
 /**
  * RELOAD_NO_STEP: the hand reopens the throwaway world and answers the save prompt No, so the
@@ -6524,7 +6703,13 @@ const COMMAND_LINE_SCRIPT = [
   "if ($p) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$p.CommandLine)) }",
 ].join("\n");
 
-export function realDeps(input: { port: number; lane: Lane; sandboxDir: string }): W8Deps {
+export function realDeps(input: {
+  port: number;
+  lane: Lane;
+  sandboxDir: string;
+  /** The battery's --build: the locator file and the E02 source index it reads. */
+  build: string;
+}): W8Deps {
   process.env[WB_GUI_ENV] = "1";
   const client = new WorkbenchClient("127.0.0.1", input.port);
   const root = artifactsDir();
@@ -6710,7 +6895,9 @@ export function realDeps(input: { port: number; lane: Lane; sandboxDir: string }
       };
     },
     censusRows: () => loadCensusRows(census),
-    locators: () => loadLocatorRecords(census, "1.9.0.37"),
+    locators: () => loadLocatorRecords(census, input.build),
+    sweepLocators: () =>
+      sweepHintRecords(locatorBuilds(census), input.build, (b) => loadLocatorRecords(census, b)),
     menuItems: () => loadMenuItems(),
     menuAllowList: () => loadAllowListFile(),
     diagNames: () => {
@@ -6743,7 +6930,7 @@ export function realDeps(input: { port: number; lane: Lane; sandboxDir: string }
       return Array.isArray(p.gui?.rows_enabled) ? p.gui!.rows_enabled.map(String) : [];
     },
     sourceIndexPath: () => {
-      const f = join(root, "census", "1.9.0.37", "E02", "source-index.jsonl");
+      const f = join(root, "census", input.build, "E02", "source-index.jsonl");
       return existsSync(f) ? f : null;
     },
     profileListing: () => {
@@ -6829,6 +7016,8 @@ export interface MainOverrides {
   leaseHeld?: boolean;
   offlineIo?: OfflineIo;
 }
+
+export { batteryBuild };
 
 /** The dry-run gate: the plan against the policy, the W8 plan check and the queue. */
 export function dryRunCheck(policy: CensusPolicy): { ok: boolean; lines: string[] } {
@@ -6941,6 +7130,12 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       say(g.refusal);
       return g.code;
     }
+    const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
+    const b = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+    if ("refusal" in b) {
+      say(b.refusal);
+      return EXIT.usage;
+    }
     const sittingDir = resolve(o["sitting-dir"]);
     const runDir = join(
       sittingDir,
@@ -6948,14 +7143,15 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
     );
     mkdirSync(runDir, { recursive: true });
     const sandboxDir = o.sandbox ? resolve(o.sandbox) : "";
-    const deps = over.deps ?? realDeps({ port: DEFAULT_PORT, lane: g.lane!, sandboxDir });
+    const deps =
+      over.deps ?? realDeps({ port: DEFAULT_PORT, lane: g.lane!, sandboxDir, build: b.build });
     const r = await runBattery(mine, deps, {
       runDir,
       sittingDir,
       sandboxDir,
-      evidenceDir: o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR,
+      evidenceDir,
       ph: { ...ph, ...(sandboxDir ? { sandbox: sandboxDir } : {}) },
-      build: o.build ?? readCurrentBuild(DEFAULT_CENSUS_ROOT) ?? "unrecorded",
+      build: b.build,
       profile: o.profile,
     });
     for (const l of resultTable(r.records)) say(l);
@@ -7001,6 +7197,12 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
     say(g.refusal);
     return g.code;
   }
+  const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
+  const b = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in b) {
+    say(b.refusal);
+    return EXIT.usage;
+  }
   const sittingDir = resolve(o["sitting-dir"]);
   if (!existsSync(join(sittingDir, PREP_FILE))) {
     say(
@@ -7022,7 +7224,7 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
   const port = o.port ? Number(o.port) : DEFAULT_PORT;
   let deps = over.deps;
   if (!deps) {
-    deps = realDeps({ port, lane: g.lane!, sandboxDir: resolve(o.sandbox) });
+    deps = realDeps({ port, lane: g.lane!, sandboxDir: resolve(o.sandbox), build: b.build });
     g.lane!.startHeartbeat();
   }
   try {
@@ -7030,9 +7232,9 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       runDir,
       sittingDir,
       sandboxDir: resolve(o.sandbox),
-      evidenceDir: o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR,
+      evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? readCurrentBuild(DEFAULT_CENSUS_ROOT) ?? "unrecorded",
+      build: b.build,
       skipHand: args.flags.has("skip-hand"),
       ownerPresent: args.flags.has("owner-present"),
       ...(sweep ? { sweep } : {}),

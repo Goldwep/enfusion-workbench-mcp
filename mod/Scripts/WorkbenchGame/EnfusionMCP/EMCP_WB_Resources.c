@@ -39,7 +39,7 @@
  * message "CODE: text | next: step" (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Resources.json.
  */
 
-class EMCP_WB_ResourcesRequest : JsonApiStruct
+class EMCP_WB_ResourcesRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	// search: "$Addon:Folder/" or a relative folder; extensions without the dot; all words; tags
@@ -117,7 +117,7 @@ class EMCP_WB_ResourcesRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ResourcesResponse : JsonApiStruct
+class EMCP_WB_ResourcesResponse : EMCP_WB_TracedResponse
 {
 	// ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -218,7 +218,6 @@ class EMCP_WB_ResourcesUtil
 	static const string UNDO_PREFIX = "EMCP wb_resources ";
 	//! The characters a class name may start with (IsIdentifier).
 	static const string IDENT_START = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_";
-	static const string NEXT_PROJECT = "install the handlers in the project you have open";
 	static const string NEXT_WORLD_EDITOR = "open the World Editor with a world (wb_module setResource)";
 
 	//------------------------------------------------------------------------------------------------
@@ -250,7 +249,7 @@ class EMCP_WB_ResourcesUtil
 		string why = "";
 		if (EMCP_WB_Guard.Project(addonId, projectDir, why))
 			return false;
-		Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why, NEXT_PROJECT);
+		Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why, EMCP_WB_Guard.ProjectNextStep(why));
 		return true;
 	}
 
@@ -393,12 +392,15 @@ class EMCP_WB_ResourcesUtil
 		string rel = named.GetPath();
 		if (rel == "")
 			return false;
+		EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.ResourceExists#2c7fc7cb|else");
 		string abs = "";
 		if (Workbench.GetAbsolutePath(rel, abs, true))
 			return true;
+		EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.ResourceExists#bc7a417d|else");
 		string guid = GuidOf(value);
 		if (guid == "")
 			return false;
+		EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.ResourceExists#b7bbfe4e|else");
 		string braced = "{" + guid + "}";
 		ResourceName known = Workbench.GetResourceName(braced);
 		string knownText = known;
@@ -421,6 +423,7 @@ class EMCP_WB_ResourcesUtil
 		MetaFile meta = resourceManager.GetMetaFile(absolute);
 		if (!meta)
 			return "";
+		EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.MetaIdOf#824cf89f|else");
 		string id = meta.GetResourceID();
 		meta.Release(false);
 		return id;
@@ -503,10 +506,12 @@ class EMCP_WB_ResourcesUtil
 		string why = "";
 		if (!EMCP_WB_Guard.CleanRelative(rel, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.NewTarget#69dbca30|then");
 			clean = "";
 			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "CleanRelative: " + why, "pass a project-relative path");
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.NewTarget#69dbca30|else");
 		string lower = clean;
 		lower.ToLower();
 		array<string> exts = {};
@@ -519,17 +524,21 @@ class EMCP_WB_ResourcesUtil
 		}
 		if (!known)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.NewTarget#af8c8478|then");
 			clean = "";
 			Refuse(resp, "UNSUPPORTED_TYPE", "the new file must end in one of " + allowedExts + ": " + rel, "pass a path with one of those extensions");
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.NewTarget#af8c8478|else");
 		if (!EMCP_WB_Guard.NewTargetInProject(clean, absolute, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.NewTarget#e73386e4|then");
 			absolute = "";
 			clean = "";
 			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "NewTargetInProject: " + why, "pass a path inside the project whose folder exists");
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ResourcesUtil.NewTarget#e73386e4|else");
 		string existing = "";
 		if (Workbench.GetAbsolutePath("$" + EMCP_WB_Guard.ProjectId() + ":" + clean, existing, true))
 		{
@@ -820,6 +829,7 @@ class EMCP_WB_Resources : NetApiHandler
 		ResourceManager resourceManager = EMCP_WB_ResourcesUtil.Rm(resp);
 		if (!resourceManager)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.Selection#7fc95492|else");
 
 		array<ResourceName> picked = {};
 		bool expand = req.recursive;
@@ -851,12 +861,15 @@ class EMCP_WB_Resources : NetApiHandler
 		string input = req.path;
 		if (input == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#8756fa35|then");
 			EMCP_WB_ResourcesUtil.Refuse(resp, "INVALID_ARGUMENT", "path is required", "pass a relative path, {GUID} or {GUID}path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#8756fa35|else");
 		string pathPart = input;
 		if (input.StartsWith("{"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#c744372c|then");
 			if (EMCP_WB_ResourcesUtil.GuidOf(input) == "")
 			{
 				EMCP_WB_ResourcesUtil.Refuse(resp, "INVALID_ARGUMENT", "a GUID is 16 characters in braces, got '" + input + "'", "pass {GUID} or {GUID}path");
@@ -864,8 +877,13 @@ class EMCP_WB_Resources : NetApiHandler
 			}
 			pathPart = input.Substring(18, input.Length() - 18);
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#c744372c|else");
+		}
 		if (pathPart != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#1b33a6af|then");
 			string clean = "";
 			string why = "";
 			if (!EMCP_WB_Guard.CleanRelative(pathPart, clean, why))
@@ -873,6 +891,10 @@ class EMCP_WB_Resources : NetApiHandler
 				EMCP_WB_ResourcesUtil.Refuse(resp, "ABSOLUTE_PATH", why, "pass a relative path, {GUID} or {GUID}path");
 				return;
 			}
+		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#1b33a6af|else");
 		}
 
 		ResourceName named = Workbench.GetResourceName(input);
@@ -885,6 +907,7 @@ class EMCP_WB_Resources : NetApiHandler
 		ResourceManager resourceManager = EMCP_WB_ResourcesUtil.Rm(resp);
 		if (!resourceManager)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#7fc95492|else");
 
 		// A source file whose resource is another file (a .png registers as .edds, W2 run 1):
 		// GetResourceName of the source path answers "", but its .meta names the resource.
@@ -904,9 +927,11 @@ class EMCP_WB_Resources : NetApiHandler
 		}
 		if (namedGuid == "" || rel == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#d640ffaf|then");
 			EMCP_WB_ResourcesUtil.Refuse(resp, "RESOURCE_NOT_FOUND", "Workbench.GetResourceName gave no {GUID}path for '" + input + "' (got '" + namedText + "') and no .meta names one", "check the GUID or path with wb_resources search");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#d640ffaf|else");
 		resp.resourceName = namedText;
 		resp.guid = namedGuid;
 		resp.relPath = rel;
@@ -915,19 +940,23 @@ class EMCP_WB_Resources : NetApiHandler
 		bool onDisk = false;
 		if (viaSource)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#b2195ede|then");
 			abs = sourceAbs;
 			onDisk = true;
 		}
 		else
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#b2195ede|else");
 			onDisk = Workbench.GetAbsolutePath(rel, abs, true);
 		}
 		if (onDisk)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#0d17d3e2|then");
 			resp.absPath = EMCP_WB_Guard.ScrubHome(abs);
 			MetaFile meta = resourceManager.GetMetaFile(abs);
 			if (meta)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#5c77b337|then");
 				resp.hasMeta = true;
 				resp.sourcePath = EMCP_WB_Guard.ScrubHome(meta.GetSourceFilePath());
 				meta.Release(false);
@@ -937,6 +966,10 @@ class EMCP_WB_Resources : NetApiHandler
 		resp.message = "resolved " + namedText;
 		if (viaSource)
 			resp.message = resp.message + " through the .meta of the source file " + input;
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Resolve#b2195ede|else");
+		}
 		if (!resp.hasMeta)
 			resp.message = resp.message + "; no .meta on disk (a packed resource, or not registered)";
 	}
@@ -1386,24 +1419,31 @@ class EMCP_WB_Resources : NetApiHandler
 	{
 		if (EMCP_WB_ResourcesUtil.ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.Create#ebd1aba0|else");
 		string absolute = "";
 		string clean = "";
 		if (!EMCP_WB_ResourcesUtil.NewTarget(req.path, ".conf,.emat,.layout", resp, absolute, clean))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.Create#4cd61416|else");
 		string rootClass = req.className;
 		if (!EMCP_WB_ResourcesUtil.IsIdentifier(rootClass))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Create#be795265|then");
 			EMCP_WB_ResourcesUtil.Refuse(resp, "INVALID_ARGUMENT", "className must be a class name, got '" + rootClass + "'", "pass the root class, e.g. MatPBRBasic");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.Create#be795265|else");
 		string ancestor = req.inherit;
 		if (ancestor != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Create#a8383f14|then");
 			if (EMCP_WB_ResourcesUtil.GuidOf(ancestor) == "")
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Resources.Create#4a6d9fd1|then");
 				EMCP_WB_ResourcesUtil.Refuse(resp, "INVALID_ARGUMENT", "inherit must be a resource name {GUID}path, got '" + ancestor + "'", "pass the ancestor's resource name (wb_resources resolve)");
 				return;
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Create#4a6d9fd1|else");
 			if (!EMCP_WB_ResourcesUtil.ResourceExists(ancestor))
 			{
 				EMCP_WB_ResourcesUtil.Refuse(resp, "PATH_NOT_FOUND", "the ancestor does not resolve (no loose file, and the resource database does not know its GUID with that path): " + ancestor, "pass the ancestor's resource name (wb_resources resolve)");
@@ -1439,6 +1479,7 @@ class EMCP_WB_Resources : NetApiHandler
 		}
 		if (ancestor != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.Create#a8383f14|then");
 			ResourceName ancestorName = ancestor;
 			cont.SetAncestor(ancestorName);
 		}
@@ -1478,20 +1519,26 @@ class EMCP_WB_Resources : NetApiHandler
 	{
 		if (EMCP_WB_ResourcesUtil.ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#ebd1aba0|else");
 		string model = req.xobPath;
 		if (!EMCP_WB_ResourcesUtil.IsResourceNameOf(model, EMCP_WB_ResourcesUtil.MODEL_EXT))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#3a9bc1e3|then");
 			EMCP_WB_ResourcesUtil.Refuse(resp, "INVALID_ARGUMENT", "xobPath must be a resource name {GUID}path.xob, got '" + model + "'", "pass the model's resource name (wb_resources search extensions=[xob])");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#3a9bc1e3|else");
 		if (!EMCP_WB_ResourcesUtil.ResourceExists(model))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#574492ab|then");
 			EMCP_WB_ResourcesUtil.Refuse(resp, "PATH_NOT_FOUND", "the model's file does not resolve: " + model, "pass the model's resource name (wb_resources resolve)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#574492ab|else");
 		string parentPrefab = req.inherit;
 		if (parentPrefab != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#a79aa59e|then");
 			if (!EMCP_WB_ResourcesUtil.IsResourceNameOf(parentPrefab, EMCP_WB_ResourcesUtil.PREFAB_EXT))
 			{
 				EMCP_WB_ResourcesUtil.Refuse(resp, "INVALID_ARGUMENT", "inherit must be a prefab resource name {GUID}path.et, got '" + parentPrefab + "'", "pass the parent prefab's resource name");
@@ -1503,10 +1550,15 @@ class EMCP_WB_Resources : NetApiHandler
 				return;
 			}
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#a79aa59e|else");
+		}
 		string absolute = "";
 		string clean = "";
 		if (!EMCP_WB_ResourcesUtil.NewTarget(req.path, EMCP_WB_ResourcesUtil.PREFAB_EXT, resp, absolute, clean))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#20c7ef9f|else");
 		resp.savedPath = clean;
 
 		WorldEditorAPI api = EMCP_WB_ResourcesUtil.Api(resp);
@@ -1527,6 +1579,10 @@ class EMCP_WB_Resources : NetApiHandler
 		string entityClass = EMCP_WB_ResourcesUtil.ROOT_ENTITY_CLASS;
 		if (parentPrefab != "")
 			entityClass = parentPrefab;
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Resources.PrefabFromModel#a79aa59e|else");
+		}
 		string undo = EMCP_WB_ResourcesUtil.UNDO_PREFIX + "prefabFromModel";
 		if (!EMCP_WB_ResourcesUtil.BeginEdit(api, undo, resp))
 			return;

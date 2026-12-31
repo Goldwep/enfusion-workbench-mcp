@@ -55,18 +55,33 @@ function isDir(p: string): boolean {
   }
 }
 
-/** The child folders of `dir` that hold a .gproj, sorted by folder name. */
-export function childAddons(dir: string): string[] {
+function listAddons(dir: string, followLinks: boolean): string[] {
   let names: string[];
   try {
     names = readdirSync(dir, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
+      .filter((e) => e.isDirectory() || (followLinks && e.isSymbolicLink() && isDir(join(dir, e.name))))
       .map((e) => e.name)
       .sort();
   } catch {
     return [];
   }
   return names.map((n) => join(dir, n)).filter((d) => findGproj(d) !== null);
+}
+
+/**
+ * The child folders of `dir` that hold a .gproj, sorted by folder name. A directory junction or
+ * symlink counts, so a scan for reading does not miss an addon that is linked in (audit A137).
+ */
+export function childAddons(dir: string): string[] {
+  return listAddons(dir, true);
+}
+
+/**
+ * The addons a write target may be picked from: real folders only. A link may point outside the
+ * project, and counting it would turn a working single-addon setup into a "several addons" refusal.
+ */
+function writableAddons(dir: string): string[] {
+  return listAddons(dir, false);
 }
 
 /** The `ID "<id>"` an addon's .gproj declares, or null. */
@@ -98,14 +113,14 @@ export function resolveAddonRoot(cfg: AddonRootConfig, hint: AddonRootHint = {})
     if (!isPlainName(name)) return refuse(`'${name}' is not an addon folder name`);
     const dir = resolve(base, name);
     if (dir.startsWith(resolve(base) + sep) && findGproj(dir)) return { ok: true, root: dir };
-    const byId = childAddons(base).filter((d) => gprojId(d) === name);
+    const byId = writableAddons(base).filter((d) => gprojId(d) === name);
     if (byId.length === 1) return { ok: true, root: resolve(byId[0]!) };
     return refuse(
       `no addon '${name}' (a folder holding a .gproj, or a .gproj with ID "${name}") under the project folder (ENFUSION_PROJECT_PATH)`,
     );
   }
 
-  const addons = childAddons(base);
+  const addons = writableAddons(base);
   if (addons.length === 1 || (addons.length > 1 && hint.firstIfSeveral)) {
     return { ok: true, root: resolve(addons[0]!) };
   }

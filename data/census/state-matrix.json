@@ -91,11 +91,29 @@
       "kind": "property-group",
       "module": "WorldEditor",
       "axes": ["mode", "selection"],
-      "why": "Design D8 (P4 L06 hand-off): grid rows differ by mode (edit/play) and selection (none/entity); without the axes the none and entity walks collapse into {}; prefab-edit and the stretch selections shape, terrain, folder, multi deferred to W1 (DEC-054 ruling 3, DEC-056 ruling 11)",
+      "why": "Design D8 (P4 L06 hand-off): grid rows differ by mode (edit/play) and selection (none/entity); without the axes the none and entity walks collapse into {}; prefab-edit and the stretch selections shape, terrain, folder, multi deferred to W1 (DEC-054 ruling 3, DEC-056 ruling 11) | except (F4 R3, main ruling recorded by package R3-worldeditor, DEC entry pending): a tool panel's property grid belongs to the active tool, not to the selection or the play mode, so the 16 groups the L04 tool-panel walk filed under ui:WorldEditor/region/#currentToolPanel (EV-F4-L1-015 to -023) are state-independent; the Object Properties groups under #entityPropGrid keep the mode x selection pairs",
       "values": {
         "mode": ["edit", "play"],
         "selection": ["none", "entity", "prefab-instance", "layer"]
-      }
+      },
+      "except": [
+        "ui:WorldEditor/property-group/Coords Tool/Coordinates",
+        "ui:WorldEditor/property-group/Coords Tool/Data",
+        "ui:WorldEditor/property-group/Object Brush/Object Brush",
+        "ui:WorldEditor/property-group/Object Brush/Obstacles",
+        "ui:WorldEditor/property-group/Parallel Shape Tool/Debug",
+        "ui:WorldEditor/property-group/Parallel Shape Tool/Margins",
+        "ui:WorldEditor/property-group/Parallel Shape Tool/Shape Creation",
+        "ui:WorldEditor/property-group/Prefab Management Tool/Children",
+        "ui:WorldEditor/property-group/Prefab Management Tool/Clone",
+        "ui:WorldEditor/property-group/Prefab Management Tool/General",
+        "ui:WorldEditor/property-group/Prefab Management Tool/Suffixes",
+        "ui:WorldEditor/property-group/Shape Area Tool/Circle",
+        "ui:WorldEditor/property-group/Shape Area Tool/Global",
+        "ui:WorldEditor/property-group/Shape Area Tool/Points",
+        "ui:WorldEditor/property-group/Shape Area Tool/Rectangle",
+        "ui:WorldEditor/property-group/Shape Area Tool/Star"
+      ]
     },
     {
       "kind": "diag-option",

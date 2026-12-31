@@ -26,4 +26,4 @@ Ledger rows whose `mcp` links name `mcp:action/list_resources.<action>`. A row t
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 9 | T2 9 | `file:.conf`, `file:.emat`, `file:.ent` |
+| `run` | 9 | T2 1, T3 8 | `file:.conf`, `file:.emat`, `file:.ent` |

@@ -4,13 +4,13 @@
 
 ## What it is
 
-Module none: setting 19. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module none: setting 19. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 ## By dimension and tier
 
 | dim | T0 | T1 | T2 | T3 | T4 | T5 | total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| setting | 19 | 0 | 0 | 0 | 0 | 0 | 19 |
+| setting | 18 | 0 | 1 | 0 | 0 | 0 | 19 |
 
 ## By kind
 
@@ -26,7 +26,7 @@ Module none: setting 19. Seen in builds 1.8.0.13 to 1.9.0.37.
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| setting:Arma Reforger Workbench/QtVersion | T0/T3 | candidate: file-format | none |
+| setting:Arma Reforger Workbench/QtVersion | T2/T3 | candidate: file-format | none |
 | setting:setting-key/Per-editor recent files and layouts | T0/T3 | candidate: file-format | none |
 | setting:setting-key/Persisted state: <Module>%2FPerspectives%2F<layout>%2FState | T0/T3 | candidate: file-format | none |
 | setting:setting-key/Persisted state: <Module>%2FScriptTools%2F<PluginClass> | T0/T3 | candidate: file-format | none |
@@ -48,11 +48,12 @@ Module none: setting 19. Seen in builds 1.8.0.13 to 1.9.0.37.
 
 ## Below target (19)
 
-- T0 to T3: 19
+- T0 to T3: 18
+- T2 to T3: 1
 
 | id | tier | path |
 | --- | --- | --- |
-| setting:Arma Reforger Workbench/QtVersion | T0/T3 | candidate: file-format |
+| setting:Arma Reforger Workbench/QtVersion | T2/T3 | candidate: file-format |
 | setting:setting-key/Per-editor recent files and layouts | T0/T3 | candidate: file-format |
 | setting:setting-key/Persisted state: <Module>%2FPerspectives%2F<layout>%2FState | T0/T3 | candidate: file-format |
 | setting:setting-key/Persisted state: <Module>%2FScriptTools%2F<PluginClass> | T0/T3 | candidate: file-format |

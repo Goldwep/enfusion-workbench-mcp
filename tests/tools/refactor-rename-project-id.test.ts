@@ -25,7 +25,7 @@ describe("refactor_rename_project_id containment (H7)", () => {
 
   it("refuses a gproj_path outside every configured root and writes nothing", async () => {
     const gproj = join(outside, "Evil.gproj");
-    const original = `GameProject {\n ID "Old"\n}\n`;
+    const original = "GameProject {\n ID \"Old\"\n}\n";
     writeFileSync(gproj, original, "utf-8");
     const r = await tool()({ gproj_path: gproj, old_id: "Old", new_id: "New", commit: true, force: true });
     expect(r.isError).toBe(true);
@@ -35,7 +35,7 @@ describe("refactor_rename_project_id containment (H7)", () => {
 
   it("refuses a non-.gproj path", async () => {
     const p = join(root, "x.conf");
-    writeFileSync(p, `ID "Old"\n`, "utf-8");
+    writeFileSync(p, "ID \"Old\"\n", "utf-8");
     const r = await tool()({ gproj_path: p, old_id: "Old", new_id: "New", commit: true, force: true });
     expect(r.isError).toBe(true);
     expect(textOf(r)).toMatch(/must end in \.gproj/);
@@ -43,7 +43,7 @@ describe("refactor_rename_project_id containment (H7)", () => {
 
   it("a commit whose old_id matches nothing answers isError and writes nothing (refactor-index-09)", async () => {
     const gproj = join(root, "Mod.gproj");
-    const original = `GameProject {\n ID "Old"\n}\n`;
+    const original = "GameProject {\n ID \"Old\"\n}\n";
     writeFileSync(gproj, original, "utf-8");
     const r = await tool()({ gproj_path: gproj, old_id: "Wrong", new_id: "New", commit: true, force: true });
     expect(r.isError).toBe(true);
@@ -55,9 +55,9 @@ describe("refactor_rename_project_id containment (H7)", () => {
 
   it("renames the ID inside the root", async () => {
     const gproj = join(root, "Mod.gproj");
-    writeFileSync(gproj, `GameProject {\n ID "Old"\n TITLE "t"\n}\n`, "utf-8");
+    writeFileSync(gproj, "GameProject {\n ID \"Old\"\n TITLE \"t\"\n}\n", "utf-8");
     const r = await tool()({ gproj_path: gproj, old_id: "Old", new_id: "New", commit: true, force: true });
     expect(r.isError).toBeUndefined();
-    expect(readFileSync(gproj, "utf-8")).toBe(`GameProject {\n ID "New"\n TITLE "t"\n}\n`);
+    expect(readFileSync(gproj, "utf-8")).toBe("GameProject {\n ID \"New\"\n TITLE \"t\"\n}\n");
   });
 });

@@ -27,6 +27,6 @@ Ledger rows whose `mcp` links name `mcp:action/wb_projects.<action>`. A row that
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `list` | 2 | T2 1, T3 1 | `mcp:action/wb_projects.list`, `net:handler/GetLoadedProjects` |
-| `locate` | 2 | T2 1, T3 1 | `mcp:action/wb_projects.locate`, `net:handler/LocateProject` |
-| `open` | 2 | T2 1, T3 1 | `mcp:action/wb_projects.open`, `mcp:handler-action/EMCP_WB_EditorControl.openResource` |
+| `list` | 2 | T3 2 | `mcp:action/wb_projects.list`, `net:handler/GetLoadedProjects` |
+| `locate` | 2 | T3 2 | `mcp:action/wb_projects.locate`, `net:handler/LocateProject` |
+| `open` | 2 | T3 2 | `mcp:action/wb_projects.open`, `mcp:handler-action/EMCP_WB_EditorControl.openResource` |

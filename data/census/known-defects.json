@@ -13,21 +13,5 @@
     "files": "CLI-flag entries only: every repository file whose code holds the defective occurrence of the switch (a literal passed to Workbench, or for the dedicated server's switches to ArmaReforgerServer.exe); the flag test fails when a file is added or removed",
     "defect_kind": "CLI-flag entries only: unknown-switch (no measured source knows it) or misused-switch (a measured source knows the name but documents another meaning)"
   },
-  "defects": [
-    {
-      "id": "KD-001",
-      "title": "The S-A headless script passes -wbProjectPath on purpose, which is not a Workbench parameter",
-      "where": "scripts/live/s-a-headless.ts (S-A-1, the U1 measurement of the old arguments, never run); the three headless tools were fixed by DEC-048 package B and pass -gproj",
-      "found_by": "PLAN 2.1 finding 1; docs/v2/recon/plugins-netapi-cli.md; Appendix D",
-      "evidence": "The switch has no cli-switch row in E05 (the Workbench executable's switch table) or in E08 (Bohemia's Page_CLI). The recon found it absent from the executable in ASCII and UTF-16 and from all 274 cached documentation pages; wb_launch passes the real flag, -gproj. Verdicts from these tools may describe the project the launcher preselected, not the requested one. The S-A session script passes it on purpose in step S-A-1, the U1 measurement of the old arguments, only with the EMCP2_decoy precondition (DEC-029).",
-      "asserted_by": {
-        "file": "tests/census/cli-flags.test.ts",
-        "test": "passes only switches a measured source knows, apart from the listed defects"
-      },
-      "fixed_by": "U1",
-      "switch": "-wbProjectPath",
-      "files": ["scripts/live/s-a-headless.ts"],
-      "defect_kind": "unknown-switch"
-    }
-  ]
+  "defects": []
 }

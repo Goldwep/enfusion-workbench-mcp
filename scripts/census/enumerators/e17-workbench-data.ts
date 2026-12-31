@@ -1154,6 +1154,79 @@ export function scanUiDefinitions(sources: Sources): UiScan {
   return { scannedFiles: scanned, uiExtFiles, matches, nameCandidates };
 }
 
+/** Workbench-side script folders whose link literals give link-format rows. */
+const LINK_SCRIPT_PATH = /^scripts\/Workbench(?:Game|Common)\//i;
+/** The website redirect prefix, kept whole (the `to=` value is the link itself). */
+export const REDIRECT_PREFIX = "https://enfusionengine.com/api/redirect?to=";
+
+/**
+ * The string literals of comment-stripped script lines with their 1-based line numbers. A
+ * `//` outside a string ends the line, so a link named only in a comment gives nothing
+ * (2.10: a comment is not evidence that the format is built or read).
+ */
+export function stringLiterals(lines: readonly string[]): { line: number; text: string }[] {
+  const out: { line: number; text: string }[] = [];
+  lines.forEach((l, idx) => {
+    let i = 0;
+    while (i < l.length) {
+      if (l[i] === "/" && l[i + 1] === "/") break;
+      if (l[i] !== '"') {
+        i++;
+        continue;
+      }
+      let j = i + 1;
+      while (j < l.length && l[j] !== '"') j += l[j] === "\\" ? 2 : 1;
+      out.push({ line: idx + 1, text: l.slice(i + 1, Math.min(j, l.length)) });
+      i = j + 1;
+    }
+  });
+  return out;
+}
+
+/**
+ * link-format rows of one Workbench-side script, from its code literals (never a comment).
+ * Normalisation rule: a literal holding `enfusion://<Module>` (any text after the module is a
+ * template tail) gives the row `enfusion://<Module>` for a module in the module list; a literal
+ * holding the redirect prefix gives the prefix whole. The bare `enfusion://` root is never
+ * emitted from a pak script: no code literal stands for it alone.
+ */
+export function linkTemplateRows(
+  path: string,
+  active: readonly string[],
+  original: readonly string[],
+): Observation[] {
+  const rows: Observation[] = [];
+  const seen = new Set<string>();
+  for (const lit of stringLiterals(active)) {
+    const names: { name: string; module: (typeof MODULES)[number] | "none"; high: boolean }[] = [];
+    if (lit.text.includes(REDIRECT_PREFIX))
+      names.push({ name: REDIRECT_PREFIX, module: "none", high: true });
+    for (const m of lit.text.matchAll(/enfusion:\/\/([A-Za-z]\w*)/g))
+      if ((MODULES as readonly string[]).includes(m[1]))
+        names.push({
+          name: `enfusion://${m[1]}`,
+          module: m[1] as (typeof MODULES)[number],
+          high: false,
+        });
+    for (const n of names) {
+      if (seen.has(n.name)) continue;
+      seen.add(n.name);
+      rows.push({
+        dim: "link",
+        kind: "link-format",
+        module: n.module,
+        key: { name: n.name },
+        parent_key: null,
+        origin: "vanilla",
+        ref: `pak:${path}#L${lit.line}`,
+        quote: quoteOf(original[lit.line - 1] ?? ""),
+        confidence: n.high ? "high" : "medium",
+      });
+    }
+  }
+  return rows;
+}
+
 /** Distinct `enfusion://` templates in plugin-side scripts (counted, not emitted). */
 export function enfusionTemplates(scriptLines: ReadonlyMap<string, string[]>): {
   files: number;
@@ -1260,11 +1333,20 @@ export function enumerate(sources: Sources, options: EnumerateOptions = {}): Enu
   const classes: ScriptClass[] = [];
   /** Original lines (for quotes) and comment-stripped lines (for every scan). */
   const scriptLines = new Map<string, string[]>();
+  const linkSeen = new Set<string>();
   const activeLines = new Map<string, string[]>();
   for (const p of gamePaths) {
     if (!/^scripts\/.+\.c$/i.test(p)) continue;
     const text = game.readTextFile(p);
     const active = stripBlockComments(text);
+    if (LINK_SCRIPT_PATH.test(p)) {
+      for (const row of linkTemplateRows(p, active.split(/\r?\n/), text.split(/\r?\n/)))
+        if (!linkSeen.has(row.key.name as string)) {
+          linkSeen.add(row.key.name as string);
+          planned.push(row);
+          inputs.set(inputPath(p), sha256(game.readFile(p)));
+        }
+    }
     if (!/Workbench(Plugin|Tool)Attribute|Configs\/Workbench|enfusion:\/\//.test(active)) continue;
     scriptLines.set(p, text.split(/\r?\n/));
     activeLines.set(p, active.split(/\r?\n/));
@@ -1402,9 +1484,9 @@ export function enumerate(sources: Sources, options: EnumerateOptions = {}): Enu
     });
   if (templates.literals)
     leftOut.push({
-      what: "enfusion:// link templates in Workbench-side scripts",
+      what: "enfusion:// link templates in scripts",
       count: templates.literals,
-      why: "they live in scripts, outside E17's folders; E02, E05 and E07 own them",
+      why: "counted only; the code literals of scripts/WorkbenchGame and scripts/WorkbenchCommon are emitted as link-format rows, cut to enfusion://<Module>",
     });
 
   return {

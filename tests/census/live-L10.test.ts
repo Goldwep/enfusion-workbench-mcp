@@ -164,8 +164,13 @@ describe("L10 plan", () => {
     ]);
     expect(steps.map((s) => s.risk)).toEqual(["read-only", ...MODULE_MATRIX.map(() => "mutating")]);
     // NavmeshGeneratorMain left MODULE_IDS with 1.9.0.37 (W5 OD-5); the P4-1 matrix keeps its row.
+    // DialogueEditor joined MODULE_IDS for the U8 OpenModule re-check (G-3, wb_module open); the
+    // L10 matrix GetModule walk does not include it.
     expect(MODULE_MATRIX.map((m) => m.id).sort()).toEqual(
-      [...MODULE_IDS.filter((m) => m !== "ParticleEditor"), "NavmeshGeneratorMain"].sort(),
+      [
+        ...MODULE_IDS.filter((m) => m !== "ParticleEditor" && m !== "DialogueEditor"),
+        "NavmeshGeneratorMain",
+      ].sort(),
     );
   });
   it("passes checkPlan and holds only net-call entries", () => {

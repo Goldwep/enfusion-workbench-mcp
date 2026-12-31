@@ -52,33 +52,33 @@ Offline Audio Editor files: .acp sound projects, .sig signals, .afm mixers, audi
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/audio.<action>`. A row that links several actions is counted under each (53 links in all).
+Ledger rows whose `mcp` links name `mcp:action/audio.<action>`. A row that links several actions is counted under each (55 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `addNode` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.addNode` |
-| `addSample` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.addSample` |
-| `addVariable` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.addVariable` |
-| `catalog` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.catalog` |
-| `connect` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.connect` |
-| `create` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.create` |
-| `disconnect` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.disconnect` |
-| `events` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.events` |
-| `graph` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.graph` |
-| `group` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.group` |
-| `inspect` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.inspect` |
-| `mixer` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.mixer` |
-| `node` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.node` |
-| `nodes` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.nodes` |
-| `refs` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.refs` |
-| `removeNode` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.removeNode` |
-| `removeSample` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.removeSample` |
-| `removeVariable` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.removeVariable` |
-| `renameEvent` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.renameEvent` |
-| `samples` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.samples` |
-| `set` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.set` |
-| `setSample` | 2 | T2 1, T3 1 | `file:.acp`, `mcp:action/audio.setSample` |
-| `setSimValue` | 2 | T2 1, T3 1 | `file:.sig`, `mcp:action/audio.setSimValue` |
-| `signal` | 2 | T2 1, T5 1 | `file:.sig`, `mcp:action/audio.signal` |
-| `validate` | 3 | T2 2, T5 1 | `file:.acp`, `file:.sig`, `mcp:action/audio.validate` |
-| `variables` | 2 | T2 1, T5 1 | `file:.acp`, `mcp:action/audio.variables` |
+| `addNode` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.addNode` |
+| `addSample` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.addSample` |
+| `addVariable` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.addVariable` |
+| `catalog` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.catalog` |
+| `connect` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.connect` |
+| `create` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.create` |
+| `disconnect` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.disconnect` |
+| `events` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.events` |
+| `graph` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.graph` |
+| `group` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.group` |
+| `inspect` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.inspect` |
+| `mixer` | 3 | T3 2, T5 1 | `file:.acp`, `file:.afm`, `mcp:action/audio.mixer` |
+| `node` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.node` |
+| `nodes` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.nodes` |
+| `refs` | 3 | T3 2, T5 1 | `file:.acp`, `file:.snd`, `mcp:action/audio.refs` |
+| `removeNode` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.removeNode` |
+| `removeSample` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.removeSample` |
+| `removeVariable` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.removeVariable` |
+| `renameEvent` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.renameEvent` |
+| `samples` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.samples` |
+| `set` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.set` |
+| `setSample` | 2 | T3 2 | `file:.acp`, `mcp:action/audio.setSample` |
+| `setSimValue` | 2 | T3 2 | `file:.sig`, `mcp:action/audio.setSimValue` |
+| `signal` | 2 | T3 1, T5 1 | `file:.sig`, `mcp:action/audio.signal` |
+| `validate` | 3 | T3 2, T5 1 | `file:.acp`, `file:.sig`, `mcp:action/audio.validate` |
+| `variables` | 2 | T3 1, T5 1 | `file:.acp`, `mcp:action/audio.variables` |

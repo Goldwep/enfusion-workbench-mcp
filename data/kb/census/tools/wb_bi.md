@@ -2,7 +2,7 @@
 
 Bohemia's own Workbench NET handlers.
 
-Row: mcp:tool/wb_bi. Tier T0/T2.
+Row: mcp:tool/wb_bi. Tier T2/T2.
 
 ## Actions (4)
 

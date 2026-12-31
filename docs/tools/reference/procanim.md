@@ -32,12 +32,12 @@ Read, check and edit procedural animation files (.pap, .siga) offline. Actions: 
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/procanim.<action>`. A row that links several actions is counted under each (10 links in all).
+Ledger rows whose `mcp` links name `mcp:action/procanim.<action>`. A row that links several actions is counted under each (11 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `create` | 2 | T2 1, T5 1 | `file:.pap`, `mcp:action/procanim.create` |
-| `edit` | 2 | T2 1, T3 1 | `file:.pap`, `mcp:action/procanim.edit` |
-| `inspect` | 2 | T2 1, T5 1 | `file:.pap`, `mcp:action/procanim.inspect` |
-| `nodes` | 2 | T2 1, T5 1 | `file:.pap`, `mcp:action/procanim.nodes` |
-| `validate` | 2 | T2 1, T5 1 | `file:.pap`, `mcp:action/procanim.validate` |
+| `create` | 2 | T3 1, T5 1 | `file:.pap`, `mcp:action/procanim.create` |
+| `edit` | 2 | T3 2 | `file:.pap`, `mcp:action/procanim.edit` |
+| `inspect` | 3 | T3 2, T5 1 | `file:.pap`, `file:.siga`, `mcp:action/procanim.inspect` |
+| `nodes` | 2 | T3 1, T5 1 | `file:.pap`, `mcp:action/procanim.nodes` |
+| `validate` | 2 | T3 1, T5 1 | `file:.pap`, `mcp:action/procanim.validate` |

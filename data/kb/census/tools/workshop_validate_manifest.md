@@ -1,6 +1,6 @@
 # Tool: workshop_validate_manifest
 
-Pre-flight a `.gproj` against Workshop publish constraints — required fields, length limits, preview/screenshot size caps, dependency well-formedness, and dev-handler leak guard.
+Pre-flight a `.gproj` (at most 8 MiB) against Workshop publish constraints — required ID/GUID, TITLE length, dependency well-formedness, screenshot size caps, dev-handler leak guard, and length/format limits on any VERSION/SUMMARY/DESCRIPTION/CHANGE_NOTES/PREVIEW the file carries (a Workbench-written .gproj has none: author, version and description are set in the publish dialog).
 
 Row: mcp:tool/workshop_validate_manifest. Tier T2/T5.
 
@@ -8,7 +8,7 @@ Row: mcp:tool/workshop_validate_manifest. Tier T2/T5.
 
 | action | risk | what |
 | --- | --- | --- |
-| run | mutating | Pre-flight a `.gproj` against Workshop publish constraints — required fields, length limits, preview/screenshot size caps, dependency well-formedness, and dev-handler leak guard. |
+| run | mutating | Pre-flight a `.gproj` (at most 8 MiB) against Workshop publish constraints — required ID/GUID, TITLE length, dependency well-formedness, screenshot size caps, dev-handler leak guard, and length/format limits on any VERSION/SUMMARY/DESCRIPTION/CHANGE_NOTES/PREVIEW the file carries (a Workbench-written .gproj has none: author, version and description are set in the publish dialog). |
 
 ## Rows linked to this tool (1)
 

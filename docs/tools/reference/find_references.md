@@ -1,7 +1,7 @@
 # find_references
 
 ```text
-Find every file that references a resource by its GUID. Returns paginated results — each ref shows the source file, ref kind (inheritance/asset_path/dep/value), and context (property name or parent type). Use this for refactor impact analysis, finding broken refs, or tracing inheritance chains. Paginate via the `cursor` field when total > limit.
+Find every file that references a resource by its GUID. Returns paginated results — each ref shows the source file, ref kind (inheritance/asset_path/dep/value), and context (property name or parent type). Use this for refactor impact analysis, finding broken refs, or tracing inheritance chains. Only indexed references are returned: .layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, a mesh (.xob) names its materials through its .meta sidecar or its bytes (context .meta / .xob); bare paths are not read, so an empty result does not prove the resource is unused. Paginate via the `cursor` field when total > limit.
 ```
 
 | Field | Value |
@@ -25,4 +25,4 @@ Ledger rows whose `mcp` links name `mcp:action/find_references.<action>`. A row 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 9 | T2 9 | `file:.conf`, `file:.emat`, `file:.ent` |
+| `run` | 9 | T2 1, T3 8 | `file:.conf`, `file:.emat`, `file:.ent` |

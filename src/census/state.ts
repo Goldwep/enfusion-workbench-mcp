@@ -226,6 +226,7 @@ export function checkPatchFields(
 
 function applyPatch(o: StateOverlay, p: StatePatch): void {
   const rec = o as unknown as Record<string, unknown>;
+  const before = o.disposition;
   for (const [name, value] of Object.entries(p.fields)) {
     const f = name as StateField;
     if (p.op === "clear") {
@@ -243,6 +244,15 @@ function applyPatch(o: StateOverlay, p: StatePatch): void {
     if (p.op === "append") rec[f] = [...((rec[f] as unknown[]) ?? []), ...(v as unknown[])];
     else rec[f] = v;
   }
+  // A sign-off belongs to the disposition it signed: a change of kind,
+  // reference or reason, or a clear, drops it unless this patch signs the new one.
+  const after = o.disposition;
+  if (
+    "disposition" in p.fields &&
+    !("owner_signoff" in p.fields) &&
+    (before?.kind !== after?.kind || before?.ref !== after?.ref || before?.why !== after?.why)
+  )
+    delete o.owner_signoff;
   o.seqs.push(p.seq);
 }
 
@@ -321,6 +331,12 @@ export interface ProbeState {
   outcome?: string;
   evidence?: string;
   deferral_accepted_by_owner: boolean;
+  /**
+   * The latest outcome line set status `deferred`. A later schedule line may
+   * change `status` but not this: the deferral stands until a new outcome
+   * replaces it or the owner accepts it (G6, plan 4.6; R4-probes F10).
+   */
+  deferred_outcome?: boolean;
 }
 
 export interface FoldedProbes {
@@ -403,7 +419,10 @@ export function foldProbes(paths: CensusPaths): FoldedProbes {
       existing.outcome = p.outcome;
       existing.evidence = p.evidence;
       existing.status = p.status ?? "resolved";
-      if (p.deferral_accepted_by_owner) existing.deferral_accepted_by_owner = true;
+      existing.deferred_outcome = existing.status === "deferred";
+      // The owner accepts one outcome, not the probe: a later outcome carries
+      // its own acceptance or none (R4 gates-fold review).
+      existing.deferral_accepted_by_owner = p.deferral_accepted_by_owner === true;
     } else {
       if (p.scheduled_session) existing.scheduled_session = p.scheduled_session;
       if (p.status) existing.status = p.status;

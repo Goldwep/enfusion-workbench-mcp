@@ -4,29 +4,29 @@ Generated from the ledger by scripts/census/gen-kb.ts. Do not edit.
 
 ## Modules
 
-- [AnimEditor](modules/AnimEditor.md): 1096 rows
-- [AudioEditor](modules/AudioEditor.md): 975 rows
-- [BehaviorEditor](modules/BehaviorEditor.md): 1977 rows
+- [AnimEditor](modules/AnimEditor.md): 1229 rows
+- [AudioEditor](modules/AudioEditor.md): 1348 rows
+- [BehaviorEditor](modules/BehaviorEditor.md): 3032 rows
 - [BlenderTools](modules/BlenderTools.md): 57 rows
-- [DialogueEditor](modules/DialogueEditor.md): 19 rows
+- [DialogueEditor](modules/DialogueEditor.md): 37 rows
 - [Launcher](modules/Launcher.md): 28 rows
-- [LocalizationEditor](modules/LocalizationEditor.md): 428 rows
+- [LocalizationEditor](modules/LocalizationEditor.md): 427 rows
 - [NavmeshGeneratorMain](modules/NavmeshGeneratorMain.md): 69 rows
-- [ParticleEditor](modules/ParticleEditor.md): 242 rows
-- [ProcAnimEditor](modules/ProcAnimEditor.md): 279 rows
-- [ResourceManager](modules/ResourceManager.md): 3492 rows
-- [ResourceManager.Config](modules/ResourceManager.Config.md): 4531 rows
-- [ResourceManager.Font](modules/ResourceManager.Font.md): 31 rows
-- [ResourceManager.Imageset](modules/ResourceManager.Imageset.md): 88 rows
-- [ResourceManager.Layout](modules/ResourceManager.Layout.md): 2338 rows
-- [ResourceManager.Material](modules/ResourceManager.Material.md): 65 rows
-- [ResourceManager.Model](modules/ResourceManager.Model.md): 97 rows
+- [ParticleEditor](modules/ParticleEditor.md): 260 rows
+- [ProcAnimEditor](modules/ProcAnimEditor.md): 340 rows
+- [ResourceManager](modules/ResourceManager.md): 6742 rows
+- [ResourceManager.Config](modules/ResourceManager.Config.md): 7364 rows
+- [ResourceManager.Font](modules/ResourceManager.Font.md): 96 rows
+- [ResourceManager.Imageset](modules/ResourceManager.Imageset.md): 91 rows
+- [ResourceManager.Layout](modules/ResourceManager.Layout.md): 5197 rows
+- [ResourceManager.Material](modules/ResourceManager.Material.md): 77 rows
+- [ResourceManager.Model](modules/ResourceManager.Model.md): 80 rows
 - [ResourceManager.Styles](modules/ResourceManager.Styles.md): 83 rows
-- [ResourceManager.Texture](modules/ResourceManager.Texture.md): 76 rows
-- [ScriptEditor](modules/ScriptEditor.md): 1134 rows
-- [Shared](modules/Shared.md): 5347 rows
-- [WorldEditor](modules/WorldEditor.md): 5208 rows
-- none (rows no module claims): 10510 rows, one page per kind: [attribute](modules/none/attribute.md) 9086, [class](modules/none/class.md) 3, [cli-switch](modules/none/cli-switch.md) 181, [context-menu](modules/none/context-menu.md) 5, [control](modules/none/control.md) 4, [diag-option](modules/none/diag-option.md) 1, [dialog](modules/none/dialog.md) 90, [dock](modules/none/dock.md) 75, [file-type](modules/none/file-type.md) 35, [handler-action](modules/none/handler-action.md) 64, [hazard-dialog](modules/none/hazard-dialog.md) 1, [link-format](modules/none/link-format.md) 14, [mcp-action](modules/none/mcp-action.md) 370, [mcp-tool](modules/none/mcp-tool.md) 129, [menu](modules/none/menu.md) 32, [menu-item](modules/none/menu-item.md) 280, [method](modules/none/method.md) 1, [module](modules/none/module.md) 11, [net-field](modules/none/net-field.md) 57, [net-function](modules/none/net-function.md) 14, [net-handler](modules/none/net-handler.md) 22, [option](modules/none/option.md) 22, [panel](modules/none/panel.md) 2, [plugin](modules/none/plugin.md) 132, [plugin-cli-arg](modules/none/plugin-cli-arg.md) 1, [schema-class](modules/none/schema-class.md) 3, [schema-key](modules/none/schema-key.md) 5, [setting-key](modules/none/setting-key.md) 20, [tab](modules/none/tab.md) 7, [toolbar](modules/none/toolbar.md) 3, [toolbar-button](modules/none/toolbar-button.md) 1, [window](modules/none/window.md) 6
+- [ResourceManager.Texture](modules/ResourceManager.Texture.md): 92 rows
+- [ScriptEditor](modules/ScriptEditor.md): 1133 rows
+- [Shared](modules/Shared.md): 7394 rows
+- [WorldEditor](modules/WorldEditor.md): 30032 rows
+- none (rows no module claims): 10569 rows, one page per kind: [attribute](modules/none/attribute.md) 9100, [class](modules/none/class.md) 3, [cli-switch](modules/none/cli-switch.md) 223, [context-menu](modules/none/context-menu.md) 5, [control](modules/none/control.md) 4, [diag-option](modules/none/diag-option.md) 1, [dialog](modules/none/dialog.md) 90, [dock](modules/none/dock.md) 75, [file-type](modules/none/file-type.md) 36, [handler-action](modules/none/handler-action.md) 64, [hazard-dialog](modules/none/hazard-dialog.md) 1, [link-format](modules/none/link-format.md) 14, [mcp-action](modules/none/mcp-action.md) 371, [mcp-tool](modules/none/mcp-tool.md) 130, [menu](modules/none/menu.md) 32, [menu-item](modules/none/menu-item.md) 280, [method](modules/none/method.md) 1, [module](modules/none/module.md) 11, [net-field](modules/none/net-field.md) 57, [net-function](modules/none/net-function.md) 14, [net-handler](modules/none/net-handler.md) 22, [option](modules/none/option.md) 22, [panel](modules/none/panel.md) 2, [plugin](modules/none/plugin.md) 132, [plugin-cli-arg](modules/none/plugin-cli-arg.md) 1, [schema-class](modules/none/schema-class.md) 3, [schema-key](modules/none/schema-key.md) 5, [setting-key](modules/none/setting-key.md) 20, [tab](modules/none/tab.md) 7, [toolbar](modules/none/toolbar.md) 3, [toolbar-button](modules/none/toolbar-button.md) 1, [window](modules/none/window.md) 6
 
 ## Hand pages
 
@@ -121,14 +121,14 @@ Generated from the ledger by scripts/census/gen-kb.ts. Do not edit.
 - [ui_layout_validate](tools/ui_layout_validate.md): 1 actions
 - [ui_localization_audit](tools/ui_localization_audit.md): 1 actions
 - [ui_styles_inspect](tools/ui_styles_inspect.md): 1 actions
-- [wb_anim](tools/wb_anim.md): 6 actions
+- [wb_anim](tools/wb_anim.md): 7 actions
 - [wb_anim_debug](tools/wb_anim_debug.md): 6 actions
 - [wb_audio](tools/wb_audio.md): 17 actions
 - [wb_bi](tools/wb_bi.md): 4 actions
 - [wb_build_data](tools/wb_build_data.md): 3 actions
 - [wb_census](tools/wb_census.md): 5 actions
 - [wb_cleanup](tools/wb_cleanup.md): 1 actions
-- [wb_cli_run](tools/wb_cli_run.md): 8 actions
+- [wb_cli_run](tools/wb_cli_run.md): 7 actions
 - [wb_clipboard](tools/wb_clipboard.md): 6 actions
 - [wb_component](tools/wb_component.md): 3 actions
 - [wb_connect](tools/wb_connect.md): 1 actions

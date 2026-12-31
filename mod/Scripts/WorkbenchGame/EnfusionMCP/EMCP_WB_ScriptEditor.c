@@ -29,7 +29,7 @@
  * answers STALE_CURSOR; limit default 100, max 200. Keys: contracts/EMCP_WB_ScriptEditor.json.
  */
 
-class EMCP_WB_ScriptEditorRequest : JsonApiStruct
+class EMCP_WB_ScriptEditorRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! open: a clean relative .c path
@@ -80,7 +80,7 @@ class EMCP_WB_ScriptEditorRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ScriptEditorResponse : JsonApiStruct
+class EMCP_WB_ScriptEditorResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -305,9 +305,11 @@ class EMCP_WB_ScriptEditorUtil
 		GameProject.GetLoadedAddons(addons);
 		for (int i = 0; i < addons.Count(); i++)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditorUtil.ResolvesInAnyAddon#956e4d54|then");
 			string id = GameProject.GetAddonID(addons.Get(i));
 			if (id == "")
 				continue;
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditorUtil.ResolvesInAnyAddon#4e1a0175|else");
 			string abs = "";
 			if (Workbench.GetAbsolutePath("$" + id + ":" + clean, abs, true))
 				return true;
@@ -538,7 +540,8 @@ class EMCP_WB_ScriptEditor : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "line edits and save need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "line edits and save need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		ScriptEditor se = OpenDoc(resp, doc);
@@ -630,34 +633,47 @@ class EMCP_WB_ScriptEditor : NetApiHandler
 		string why = "";
 		if (!EMCP_WB_Guard.CleanRelative(req.path, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#f39d954e|then");
 			Refuse(resp, INVALID_ARGUMENT, why, "pass a relative script path, no drive, prefix, '.' or '..'");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#f39d954e|else");
 		string lower = clean;
 		lower.ToLower();
 		if (!lower.EndsWith(".c"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#c949fb64|then");
 			Refuse(resp, INVALID_ARGUMENT, "path is not a .c script: " + clean, "open other resources with wb_module setResource");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#c949fb64|else");
 		if (!EMCP_WB_ScriptEditorUtil.ResolvesInAnyAddon(clean))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#74c8313a|then");
 			Refuse(resp, PATH_NOT_FOUND, "no loaded addon holds " + clean + "; nothing was opened", "check the path (wb_resources or script_analyze)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#74c8313a|else");
 
 		resp.mayHaveOpened = true;
 		ScriptEditor se = Workbench.GetModule(ScriptEditor);
 		if (!se)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#3fe25df1|then");
 			Workbench.OpenModule(ScriptEditor);
 			se = Workbench.GetModule(ScriptEditor);
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#3fe25df1|else");
+		}
 		if (!se)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#3fe25df1|then");
 			Refuse(resp, MODULE_NOT_OPEN, "the Script Editor did not open: OpenModule and GetModule answered no module", "wb_module open ScriptEditor");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.OpenScript#3fe25df1|else");
 
 		bool opened = se.SetOpenedResource(clean);
 		resp.result = opened;
@@ -686,15 +702,19 @@ class EMCP_WB_ScriptEditor : NetApiHandler
 		string why = "";
 		if (!EMCP_WB_ScriptEditorUtil.ValidSymbol(req.symbol, className, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.JumpTo#bad8abb1|then");
 			Refuse(resp, INVALID_ARGUMENT, why, "pass Class or Class.Member");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.JumpTo#bad8abb1|else");
 		typename symbolType = className.ToType();
 		if (!symbolType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.JumpTo#1e5741ad|then");
 			Refuse(resp, ITEM_NOT_FOUND, "no script class " + className + " is loaded; nothing was sent", "check the class name (api_search)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.JumpTo#1e5741ad|else");
 
 		// JumpToScriptSymbol itself opens or focuses the Script Editor (review S1).
 		resp.mayHaveOpened = true;
@@ -967,6 +987,7 @@ class EMCP_WB_ScriptEditor : NetApiHandler
 		ScriptEditor se = EditDoc(resp, doc);
 		if (!se)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_ScriptEditor.SaveFile#3fe25df1|else");
 		resp.relPath = doc.m_Rel;
 		resp.warnings.Insert(SAVE_WARNING);
 		if (!req.confirm)

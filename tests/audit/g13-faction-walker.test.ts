@@ -25,7 +25,7 @@ writeFileSync(
   join(root, "worlds", "W_Layers", "Bases.layer"),
   'SCR_CampaignMilitaryBaseComponentEntity Base1 : "{3333333333333333}Prefabs/Base.et" {\n' +
     ' components {\n  SCR_FactionAffiliationComponent "{4444444444444444}" {\n   "faction affiliation" "FIA"\n  }\n }\n' +
-    ' coords 1 2 3\n}\n' +
+    " coords 1 2 3\n}\n" +
     'GenericEntity : "{5555555555555555}Prefabs/Other.et" {\n' +
     ' components {\n  SCR_FactionAffiliationComponent "{6666666666666666}" {\n   "faction affiliation" "US"\n  }\n }\n}\n',
 );

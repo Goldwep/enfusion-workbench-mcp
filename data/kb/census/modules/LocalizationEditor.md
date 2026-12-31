@@ -1,10 +1,10 @@
 # Census: LocalizationEditor
 
-428 rows (8 aggregate excluded).
+427 rows (8 aggregate excluded).
 
 ## What it is
 
-Module LocalizationEditor: api 220, cli 5, file 7, link 2, mcp 33, plugin 42, schema 12, setting 1, ui 106. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module LocalizationEditor: api 220, cli 5, file 7, link 2, mcp 33, plugin 42, schema 12, setting 1, ui 105. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
@@ -28,13 +28,13 @@ Surfaces:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | api | 10 | 0 | 200 | 4 | 0 | 6 | 220 |
 | cli | 3 | 0 | 2 | 0 | 0 | 0 | 5 |
-| file | 6 | 0 | 1 | 0 | 0 | 0 | 7 |
+| file | 6 | 0 | 0 | 1 | 0 | 0 | 7 |
 | link | 0 | 1 | 1 | 0 | 0 | 0 | 2 |
-| mcp | 3 | 0 | 5 | 2 | 0 | 23 | 33 |
+| mcp | 3 | 0 | 1 | 6 | 0 | 23 | 33 |
 | plugin | 9 | 0 | 33 | 0 | 0 | 0 | 42 |
 | schema | 12 | 0 | 0 | 0 | 0 | 0 | 12 |
-| setting | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| ui | 35 | 6 | 64 | 1 | 0 | 0 | 106 |
+| setting | 0 | 0 | 1 | 0 | 0 | 0 | 1 |
+| ui | 26 | 5 | 62 | 12 | 0 | 0 | 105 |
 
 ## By kind
 
@@ -63,16 +63,16 @@ Surfaces:
 - property-group: 1
 - region: 5
 - setting-key: 1
-- shortcut: 20
+- shortcut: 18
 - static-method: 8
-- status-item: 1
+- status-item: 2
 - window: 1
 
 ## By risk
 
-- destructive: 5
-- mutating: 240
-- safe: 183
+- destructive: 12
+- mutating: 231
+- safe: 184
 
 ## Rows by kind
 
@@ -185,9 +185,9 @@ Surfaces:
 | ui:LocalizationEditor/control/#InsertEdit | T2/T5 | candidate: gui-automation | none |
 | ui:LocalizationEditor/control/#Maximize-Restore | T2/T5 | candidate: gui-automation | none |
 | ui:LocalizationEditor/control/#Minimize-Restore | T2/T5 | candidate: gui-automation | none |
-| ui:LocalizationEditor/control/#propertySearchEdit | T0/T5 | candidate: gui-automation | none |
+| ui:LocalizationEditor/control/#propertySearchEdit | T2/T5 | candidate: gui-automation | none |
 | ui:LocalizationEditor/control/Close | T2/T5 | candidate: gui-automation | none |
-| ui:LocalizationEditor/control/propertySearchEdit/@QLineEditIconButton.1 | T0/T5 | candidate: gui-automation | none |
+| ui:LocalizationEditor/control/propertySearchEdit/@QLineEditIconButton.1 | T2/T5 | candidate: gui-automation | none |
 
 ### enum (2)
 
@@ -244,7 +244,7 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| file:.st | T2/T3 | candidate: file-format | [find_broken_refs.run](../tools/find_broken_refs.md) read, [find_references.run](../tools/find_references.md) read, [find_unused_resources.run](../tools/find_unused_resources.md) read, [inheritance_chain.run](../tools/inheritance_chain.md) read, [list_resources.run](../tools/list_resources.md) read, [project_index_status.run](../tools/project_index_status.md) read, [refactor_remove_unused.run](../tools/refactor_remove_unused.md) read, [resolve_guid.run](../tools/resolve_guid.md) read, [string_table.buildRuntime](../tools/string_table.md) drive, [string_table.create](../tools/string_table.md) drive, [string_table.get](../tools/string_table.md) read, [string_table.inspect](../tools/string_table.md) read, [string_table.lint](../tools/string_table.md) drive, [string_table.lookup](../tools/string_table.md) drive, [string_table.remove](../tools/string_table.md) drive, [string_table.upsert](../tools/string_table.md) drive, [ui_localization_audit.run](../tools/ui_localization_audit.md) read |
+| file:.st | T3/T3 | candidate: file-format | [find_broken_refs.run](../tools/find_broken_refs.md) read, [find_references.run](../tools/find_references.md) read, [find_unused_resources.run](../tools/find_unused_resources.md) read, [inheritance_chain.run](../tools/inheritance_chain.md) read, [list_resources.run](../tools/list_resources.md) read, [project_index_status.run](../tools/project_index_status.md) read, [refactor_remove_unused.run](../tools/refactor_remove_unused.md) read, [resolve_guid.run](../tools/resolve_guid.md) read, [string_table.buildRuntime](../tools/string_table.md) drive, [string_table.create](../tools/string_table.md) drive, [string_table.get](../tools/string_table.md) read, [string_table.inspect](../tools/string_table.md) read, [string_table.lint](../tools/string_table.md) drive, [string_table.lookup](../tools/string_table.md) drive, [string_table.remove](../tools/string_table.md) drive, [string_table.upsert](../tools/string_table.md) drive, [ui_localization_audit.run](../tools/ui_localization_audit.md) read |
 | file:file-type/.dlg Dialogue config | T0/T3 | candidate: file-format | none |
 | file:file-type/.st String Table | T0/T3 | candidate: file-format | none |
 | file:file-type/LocParser rule configs | T0/T3 | candidate: file-format | none |
@@ -256,14 +256,14 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| mcp:handler-action/EMCP_WB_Localization.buildRuntime | T2/T5 | candidate: net-api-handler | [wb_localization.buildRuntime](../tools/wb_localization.md) read |
-| mcp:handler-action/EMCP_WB_Localization.close | T2/T5 | candidate: net-api-handler | [wb_localization.close](../tools/wb_localization.md) read |
+| mcp:handler-action/EMCP_WB_Localization.buildRuntime | T3/T5 | candidate: net-api-handler | [wb_localization.buildRuntime](../tools/wb_localization.md) read |
+| mcp:handler-action/EMCP_WB_Localization.close | T3/T5 | candidate: net-api-handler | [wb_localization.close](../tools/wb_localization.md) read |
 | mcp:handler-action/EMCP_WB_Localization.columns | T5/T5 | net-api-handler | [wb_localization.columns](../tools/wb_localization.md) drive, [wb_localization.columns](../tools/wb_localization.md) read |
-| mcp:handler-action/EMCP_WB_Localization.delete | T2/T5 | candidate: net-api-handler | [wb_localization.delete](../tools/wb_localization.md) read |
+| mcp:handler-action/EMCP_WB_Localization.delete | T3/T5 | candidate: net-api-handler | [wb_localization.delete](../tools/wb_localization.md) read |
 | mcp:handler-action/EMCP_WB_Localization.filter | T5/T5 | net-api-handler | [wb_localization.filter](../tools/wb_localization.md) drive, [wb_localization.filter](../tools/wb_localization.md) read |
 | mcp:handler-action/EMCP_WB_Localization.get | T5/T5 | net-api-handler | [wb_localization.get](../tools/wb_localization.md) drive, [wb_localization.get](../tools/wb_localization.md) read |
 | mcp:handler-action/EMCP_WB_Localization.getTable | T0/T5 | candidate: net-api-handler | [wb_localization.getTable](../tools/wb_localization.md) read |
-| mcp:handler-action/EMCP_WB_Localization.insert | T2/T5 | candidate: net-api-handler | [wb_localization.insert](../tools/wb_localization.md) read |
+| mcp:handler-action/EMCP_WB_Localization.insert | T3/T5 | candidate: net-api-handler | [wb_localization.insert](../tools/wb_localization.md) read |
 | mcp:handler-action/EMCP_WB_Localization.list | T5/T5 | net-api-handler | [wb_localization.list](../tools/wb_localization.md) drive, [wb_localization.list](../tools/wb_localization.md) read |
 | mcp:handler-action/EMCP_WB_Localization.listLanguages | T0/T5 | candidate: net-api-handler | [wb_localization.listLanguages](../tools/wb_localization.md) read |
 | mcp:handler-action/EMCP_WB_Localization.modify | T0/T5 | candidate: net-api-handler | [wb_localization.modify](../tools/wb_localization.md) read |
@@ -312,13 +312,13 @@ Surfaces:
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | ui:LocalizationEditor/menu/Columns | T1/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/menu/Edit | T2/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/menu/File | T2/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/menu/Help | T2/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/menu/Plugins | T2/T3 | candidate: gui-automation | none |
+| ui:LocalizationEditor/menu/Edit | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:LocalizationEditor/menu/File | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:LocalizationEditor/menu/Help | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:LocalizationEditor/menu/Plugins | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:LocalizationEditor/menu/Plugins/Settings | T2/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/menu/Table | T2/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/menu/Window | T2/T3 | candidate: gui-automation | none |
+| ui:LocalizationEditor/menu/Table | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:LocalizationEditor/menu/Window | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:LocalizationEditor/menu/Window/Layout | T2/T3 | candidate: gui-automation | none |
 
 ### menu-item (45)
@@ -328,7 +328,7 @@ Surfaces:
 | ui:LocalizationEditor/menu-item/Align Nodes (horizontal, vertical) | T0/T5 | candidate: gui-automation | none |
 | ui:LocalizationEditor/menu-item/Build Runtime Table (Ctrl+B) | T0/T5 | candidate: cli, execute-action | none |
 | ui:LocalizationEditor/menu-item/Columns menu | T0/T5 | candidate: gui-automation | none |
-| ui:LocalizationEditor/menu-item/Delete Item | T0/T5 | candidate: net-api-handler | none |
+| ui:LocalizationEditor/menu-item/Delete Item | T0/T2 | candidate: net-api-handler | none |
 | ui:LocalizationEditor/menu-item/Edit/Redo | T2/T5 | candidate: execute-action, gui-automation | none |
 | ui:LocalizationEditor/menu-item/Edit/Undo | T3/T5 | candidate: execute-action, gui-automation | [wb_module.action](../tools/wb_module.md) drive |
 | ui:LocalizationEditor/menu-item/Exit | T0/T2 | candidate: net-api-handler | none |
@@ -361,9 +361,9 @@ Surfaces:
 | ui:LocalizationEditor/menu-item/Save (Ctrl+S) | T0/T5 | candidate: net-api-handler | none |
 | ui:LocalizationEditor/menu-item/Start%2FStop Preview, Step Preview, Preview From Here | T0/T5 | candidate: execute-action, gui-automation | none |
 | ui:LocalizationEditor/menu-item/Table/Build Runtime Table | T2/T5 | candidate: execute-action, gui-automation | none |
-| ui:LocalizationEditor/menu-item/Table/Delete Item | T2/T5 | candidate: execute-action, gui-automation | none |
-| ui:LocalizationEditor/menu-item/Table/Export Table | T2/T5 | candidate: execute-action, gui-automation | none |
-| ui:LocalizationEditor/menu-item/Table/Import Table | T2/T5 | candidate: execute-action, gui-automation | none |
+| ui:LocalizationEditor/menu-item/Table/Delete Item | T2/T2 | candidate: execute-action, gui-automation | none |
+| ui:LocalizationEditor/menu-item/Table/Export Table | T2/T2 | candidate: execute-action, gui-automation | none |
+| ui:LocalizationEditor/menu-item/Table/Import Table | T2/T2 | candidate: execute-action, gui-automation | none |
 | ui:LocalizationEditor/menu-item/Table/Insert Item | T2/T5 | candidate: execute-action, gui-automation | none |
 
 5 more: wb_census find with module=LocalizationEditor kind=menu-item.
@@ -432,10 +432,10 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:LocalizationEditor/panel/#FilterGroup | T2/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/panel/#FiltersFrame | T2/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/panel/#InsertGroup | T2/T3 | candidate: gui-automation | none |
-| ui:LocalizationEditor/panel/@QStatusBar.1 | T0/T3 | candidate: gui-automation | none |
+| ui:LocalizationEditor/panel/#FilterGroup | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:LocalizationEditor/panel/#FiltersFrame | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:LocalizationEditor/panel/#InsertGroup | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
+| ui:LocalizationEditor/panel/@QStatusBar.1 | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 | ui:LocalizationEditor/panel/Details property grid (itemProperty) | T0/T3 | candidate: net-api-handler | none |
 | ui:LocalizationEditor/panel/Filter builder | T0/T3 | candidate: net-api-handler | none |
 | ui:LocalizationEditor/panel/Grid (stringTableView) and row selection | T0/T3 | candidate: gui-automation, net-api-handler | none |
@@ -522,29 +522,28 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:LocalizationEditor/property-group/#itemProperty | T0/T3 | candidate: gui-automation | none |
+| ui:LocalizationEditor/property-group/#itemProperty | T3/T3 | candidate: gui-automation | [wb_gui.tree](../tools/wb_gui.md) read |
 
 ### region (5)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:LocalizationEditor/region/#SystemMenuBar | T0/T2 | candidate: gui-automation | none |
-| ui:LocalizationEditor/region/#qt_splithandle_ | T0/T2 | candidate: gui-automation | none |
-| ui:LocalizationEditor/region/@QMenuBar.1 | T0/T2 | candidate: gui-automation | none |
-| ui:LocalizationEditor/region/@QStatusBar.1/@QSizeGrip.1 | T0/T2 | candidate: gui-automation | none |
-| ui:LocalizationEditor/region/@TitleBar.1 | T0/T2 | candidate: gui-automation | none |
+| ui:LocalizationEditor/region/#SystemMenuBar | T2/T2 | candidate: gui-automation | none |
+| ui:LocalizationEditor/region/#qt_splithandle_ | T2/T2 | candidate: gui-automation | none |
+| ui:LocalizationEditor/region/@QMenuBar.1 | T2/T2 | candidate: gui-automation | none |
+| ui:LocalizationEditor/region/@QStatusBar.1/@QSizeGrip.1 | T2/T2 | candidate: gui-automation | none |
+| ui:LocalizationEditor/region/@TitleBar.1 | T2/T2 | candidate: gui-automation | none |
 
 ### setting-key (1)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| setting:String Editor/legacyOptionsLoaded | T0/T3 | candidate: file-format | none |
+| setting:String Editor/legacyOptionsLoaded | T2/T3 | candidate: file-format | none |
 
-### shortcut (20)
+### shortcut (18)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:LocalizationEditor/shortcut/File/Save | T1/T2 | candidate: gui-automation | none |
 | ui:LocalizationEditor/shortcut/String Editor Plugins/Check length | T2/T2 | candidate: gui-automation | none |
 | ui:LocalizationEditor/shortcut/String Editor Plugins/Check localization in UI | T2/T2 | candidate: gui-automation | none |
 | ui:LocalizationEditor/shortcut/String Editor Plugins/Generate Image Links | T2/T2 | candidate: gui-automation | none |
@@ -563,7 +562,6 @@ Surfaces:
 | ui:LocalizationEditor/shortcut/String Editor/New | T2/T2 | candidate: gui-automation | none |
 | ui:LocalizationEditor/shortcut/String Editor/Open | T2/T2 | candidate: gui-automation | none |
 | ui:LocalizationEditor/shortcut/String Editor/Save | T2/T2 | candidate: gui-automation | none |
-| ui:LocalizationEditor/shortcut/Table/Build Runtime Table | T1/T2 | candidate: gui-automation | none |
 
 ### static-method (8)
 
@@ -578,11 +576,12 @@ Surfaces:
 | api:TranslationPlugin.SanitizeToken/1 | T2/T5 | candidate: net-api-handler | none |
 | api:TranslationPlugin.SplitURL/4 | T2/T5 | candidate: net-api-handler | none |
 
-### status-item (1)
+### status-item (2)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:LocalizationEditor/status-item/@QStatusBar.1/Version 1.8.0.13 (production) | T2/T2 | candidate: gui-automation | none |
+| ui:LocalizationEditor/status-item/@QStatusBar.1/Version (production) | T2/T2 | candidate: gui-automation | none |
+| ui:LocalizationEditor/status-item/@QStatusBar.1/Version 1.8.0.13 (production) | T1/T2 | candidate: gui-automation | none |
 
 ### window (1)
 
@@ -590,18 +589,18 @@ Surfaces:
 | --- | --- | --- | --- |
 | ui:LocalizationEditor/window/#LocalizationEditorMain | T1/T3 | candidate: gui-automation | none |
 
-## Below target (279)
+## Below target (258)
 
-- T0 to T2: 18
-- T0 to T3: 16
-- T0 to T5: 45
-- T1 to T2: 2
+- T0 to T2: 14
+- T0 to T3: 13
+- T0 to T5: 42
+- T1 to T2: 1
 - T1 to T3: 2
 - T1 to T5: 3
-- T2 to T3: 12
+- T2 to T3: 3
 - T2 to T4: 17
-- T2 to T5: 157
-- T3 to T5: 7
+- T2 to T5: 152
+- T3 to T5: 11
 
 | id | tier | path |
 | --- | --- | --- |
@@ -666,26 +665,56 @@ Surfaces:
 | api:SCR_LocStatusPlugin.Run/0 | T2/T5 | candidate: net-api-handler |
 | api:TranslationPlugin.ApplyTranslations/2 | T2/T5 | candidate: net-api-handler |
 
-219 more: wb_census find with module=LocalizationEditor.
+198 more: wb_census find with module=LocalizationEditor.
 
-## Dispositions (17)
+## Dispositions (47)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
 | api:SCR_LocEditedTextPlugin.Run/0 | blocked | blocked:P-W6-05 until this class passes [ledger work_item W3] (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | api:SCR_LocLengthPlugin.Run/0 | blocked | blocked:P-W6-05 until this class passes [ledger work_item W3] (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | api:SCR_LocStatusPlugin.Run/0 | blocked | blocked:P-W6-05 until this class passes [ledger work_item W3] (DEC-087 ruling 3) | EV-P6-BK2-003 |
+| api:event/IsReadOnly | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:event/OnChange | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:event/OnExport | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:event/OnImport | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:event/OnSave | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:event/OnSelectionChanged | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:event/OnStringTableItemContextMenu | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:method/Close | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:method/Get plugin | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| api:method/Open a string table | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
 | cli:cli-switch/Build from CLI | blocked | blocked:P-W6-09 (Workbench launch switch; unmeasured headless) (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | cli:cli-switch/Game language and loc diagnostics | blocked | blocked:P-W6-09 (Workbench launch switch; unmeasured headless) (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | cli:cli-switch/Module launch and link | blocked | blocked:P-W6-09 (Workbench launch switch; unmeasured headless) (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | file:file-type/.dlg Dialogue config | blocked | Only the executable holds the .dlg extension; whether the Dialogue Editor is reachable in this build and whether anything consumes .dlg is P-U23. | EV-s001-003 |
+| file:file-type/.st String Table | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| file:file-type/Persisted state | not-automatable | binary engine cache or source asset; header read only, PLAN 1.4; consumed by the W2 import path (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the not-automatable class, DEC-123 R3 | EV-DEC123-004 |
+| file:file-type/Project registration | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| mcp:handler-action/EMCP_WB_Localization.getTable | absent-in-build | Removed since 1.8.0.13: only an E11@1.8.0.13 source; E11 re-run on 1.9.0.42 (scratch re-run against HEAD dea29e47 sources) emits 238 handler-action rows and not this one; the action string is not dispatched in mod/Scripts/WorkbenchGame/EnfusionMCP. | EV-ES-002 |
+| mcp:handler-action/EMCP_WB_Localization.listLanguages | absent-in-build | Removed since 1.8.0.13: only an E11@1.8.0.13 source; E11 re-run on 1.9.0.42 (scratch re-run against HEAD dea29e47 sources) emits 238 handler-action rows and not this one; the action string is not dispatched in mod/Scripts/WorkbenchGame/EnfusionMCP. | EV-ES-002 |
+| mcp:handler-action/EMCP_WB_Localization.modify | absent-in-build | Removed since 1.8.0.13: only an E11@1.8.0.13 source; E11 re-run on 1.9.0.42 (scratch re-run against HEAD dea29e47 sources) emits 238 handler-action rows and not this one; the action string is not dispatched in mod/Scripts/WorkbenchGame/EnfusionMCP. | EV-ES-002 |
+| plugin:LocExportPlugin | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | plugin:SCR_LocEditedTextPlugin | blocked | blocked:P-W6-05 until this class passes its run probe (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | plugin:SCR_LocLengthPlugin | blocked | blocked:P-W6-05 until this class passes its run probe (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | plugin:SCR_LocStatusPlugin | blocked | blocked:P-W6-05 until this class passes its run probe (DEC-087 ruling 3) | EV-P6-BK2-003 |
+| plugin:plugin/Check localization in UI (Ctrl+Shift+A) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Generate Image Links | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Localise Selected Files (Ctrl+Alt+L, Resource Manager) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Modified Localisation Plugin | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| plugin:plugin/Translation plugin (Ctrl+Shift+T) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
 | ui:LocalizationEditor/menu-item/File/Exit | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | ui:LocalizationEditor/menu-item/Plugins/Check length | blocked | blocked:P-W6-05 until this class passes its run probe [ledger work_item W3] (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | ui:LocalizationEditor/menu-item/Plugins/Move edited text to source | blocked | blocked:P-W6-05 until this class passes its run probe [ledger work_item W3] (DEC-087 ruling 3) | EV-P6-BK2-003 |
 | ui:LocalizationEditor/menu-item/Plugins/Settings/Clear All Settings | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
 | ui:LocalizationEditor/menu-item/Plugins/Temporarily unlock selected string(s) | blocked | blocked:P-W6-05 until this class passes its run probe [ledger work_item W3] (DEC-087 ruling 3) | EV-P6-BK2-003 |
+| ui:LocalizationEditor/menu-item/Table/Delete Item | excluded-policy | Deny-list floor: the row's own label "Delete Item" equals the label "Delete Item" on policy deny_lists.local_destructive_confirmation_required.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| ui:LocalizationEditor/menu-item/Table/Export Table | excluded-policy | Deny-list floor: the row's own label "Export Table" equals the label "Export Table" on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| ui:LocalizationEditor/menu-item/Table/Import Table | excluded-policy | Deny-list floor: the row's own label "Import Table" equals the label "Import Table" on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
 | ui:LocalizationEditor/menu-item/Window/Reset Default Layouts | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| ui:LocalizationEditor/module/Module registration | blocked | duplicate of withheld (D4): 39 chars, sha256 8f4c4bd2e91c2313, now blocked:P-E01-gui-census-feasibility-L665 (DEC-120 item 3, module not open on 1.9.0.42) | EV-F4-L2-036 |
+| ui:LocalizationEditor/shortcut/String Editor/Delete Item | excluded-policy | Deny-list floor: the row's own label "Delete Item" equals the label "Delete Item" on policy deny_lists.local_destructive_confirmation_required.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
 | ui:LocalizationEditor/shortcut/String Editor/Exit | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| ui:LocalizationEditor/shortcut/String Editor/Export Table | excluded-policy | Deny-list floor: the row's own label "Export Table" equals the label "Export Table" on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| ui:LocalizationEditor/shortcut/String Editor/Import Table | excluded-policy | Deny-list floor: the row's own label "Import Table" equals the label "Import Table" on policy deny_lists.openers_main_never_invokes.labels, the deny list the owner signed as proposed (DEC-123 R2; docs/v2/inbox/phase7/deny-list-proposal.md section 5); risk destructive by that floor (build-ledger.ts denyFloor), so the row is documented and walked read-only, never committed by a tool; owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-003 |
+| ui:LocalizationEditor/status-item/@QStatusBar.1/Version 1.8.0.13 (production) | absent-in-build | Status-bar version text is part of the id; this build's string is gone and the same widget's 'Version 1.9.0.42 (production)' row exists with L01+L03 sources on 1.9.0.42; listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |

@@ -4,13 +4,13 @@
 
 ## What it is
 
-Module none: link 14. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module none: link 14. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 ## By dimension and tier
 
 | dim | T0 | T1 | T2 | T3 | T4 | T5 | total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| link | 4 | 2 | 8 | 0 | 0 | 0 | 14 |
+| link | 4 | 1 | 9 | 0 | 0 | 0 | 14 |
 
 ## By kind
 
@@ -35,7 +35,7 @@ Module none: link 14. Seen in builds 1.8.0.13 to 1.9.0.37.
 | link:https://community.bistudio.com/wiki/Category:Arma_Reforger/Modding | T2/T5 | candidate: file-format | none |
 | link:https://discord.com/invite/arma | T2/T5 | candidate: file-format | none |
 | link:https://discord.com/invite/bohemiainteractive | T2/T5 | candidate: file-format | none |
-| link:https://enfusionengine.com/api/redirect?to= | T1/T5 | candidate: cli | [wb_link.build](../../tools/wb_link.md) read, [wb_link.parse](../../tools/wb_link.md) read |
+| link:https://enfusionengine.com/api/redirect?to= | T2/T5 | candidate: cli | [wb_link.build](../../tools/wb_link.md) read, [wb_link.parse](../../tools/wb_link.md) read |
 | link:https://forums.bohemia.net/ | T2/T5 | candidate: file-format | none |
 | link:https://forums.bohemia.net/forums/forum/411-arma-reforger-editing/ | T2/T5 | candidate: file-format | none |
 | link:https://reforger.armaplatform.com/ | T2/T5 | candidate: file-format | none |
@@ -44,8 +44,8 @@ Module none: link 14. Seen in builds 1.8.0.13 to 1.9.0.37.
 ## Below target (14)
 
 - T0 to T5: 4
-- T1 to T5: 2
-- T2 to T5: 8
+- T1 to T5: 1
+- T2 to T5: 9
 
 | id | tier | path |
 | --- | --- | --- |
@@ -58,12 +58,16 @@ Module none: link 14. Seen in builds 1.8.0.13 to 1.9.0.37.
 | link:https://community.bistudio.com/wiki/Category:Arma_Reforger/Modding | T2/T5 | candidate: file-format |
 | link:https://discord.com/invite/arma | T2/T5 | candidate: file-format |
 | link:https://discord.com/invite/bohemiainteractive | T2/T5 | candidate: file-format |
-| link:https://enfusionengine.com/api/redirect?to= | T1/T5 | candidate: cli |
+| link:https://enfusionengine.com/api/redirect?to= | T2/T5 | candidate: cli |
 | link:https://forums.bohemia.net/ | T2/T5 | candidate: file-format |
 | link:https://forums.bohemia.net/forums/forum/411-arma-reforger-editing/ | T2/T5 | candidate: file-format |
 | link:https://reforger.armaplatform.com/ | T2/T5 | candidate: file-format |
 | link:https://www.bohemia.net/ | T2/T5 | candidate: file-format |
 
-## Dispositions (0)
+## Dispositions (3)
 
-No row of this module carries a disposition.
+| id | kind | why | evidence |
+| --- | --- | --- | --- |
+| link:Resource-Manager-link | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| link:Script-Editor-link | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| link:World-Editor-link | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |

@@ -30,4 +30,4 @@ Ledger rows whose `mcp` links name `mcp:action/script_create.<action>`. A row th
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T2 2 | `file:.c`, `mcp:action/script_create.run` |
+| `run` | 2 | T3 1, T5 1 | `file:.c`, `mcp:action/script_create.run` |

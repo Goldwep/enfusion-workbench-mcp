@@ -96,6 +96,10 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
         );
         for (const id of p.unexplained) io.out(`    unexplained ${id}`);
       }
+      for (const a of u.accepted) {
+        if (a.count > 0)
+          io.out(`  accepted on ${a.enumerator} alone by rule ${a.rule} (${a.basis}): ${a.count}`);
+      }
     }
     for (const [a, b] of rep.copiedFiles)
       io.out(`copied: ${a} and ${b} carry identical reference sets`);

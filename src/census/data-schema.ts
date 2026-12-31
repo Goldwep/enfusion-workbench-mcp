@@ -342,7 +342,7 @@ function parseTokens(toks: Token[]): BlockNode[] {
     const h = toks.slice(a, b);
     const cls = h[0];
     if (!cls || cls.t !== "word")
-      throw new SchemaReadError(`block header must start with a class name`, toks[a]?.line ?? 0);
+      throw new SchemaReadError("block header must start with a class name", toks[a]?.line ?? 0);
     const node: BlockNode = { cls: cls.v, line: cls.line, members: [], lists: [] };
     let k = 1;
     if (k < h.length && (h[k].t === "word" || h[k].t === "str")) {
@@ -352,7 +352,7 @@ function parseTokens(toks: Token[]): BlockNode[] {
     if (k < h.length && h[k].t === "colon") {
       if (k + 1 >= h.length || h[k + 1].t !== "str")
         throw new SchemaReadError(
-          `':' in a block header must be followed by a quoted parent`,
+          "':' in a block header must be followed by a quoted parent",
           h[k].line,
         );
       node.parentRef = h[k + 1].v;
@@ -503,11 +503,11 @@ function parseTokens(toks: Token[]): BlockNode[] {
           continue;
         }
       }
-      if (t.t === "colon") throw new SchemaReadError(`stray ':' in an array`, t.line);
+      if (t.t === "colon") throw new SchemaReadError("stray ':' in an array", t.line);
       arr.items.push({ kind: "scalar", token: t });
       i++;
     }
-    throw new SchemaReadError(`unexpected end of file inside an array`, line);
+    throw new SchemaReadError("unexpected end of file inside an array", line);
   };
 
   const roots: BlockNode[] = [];

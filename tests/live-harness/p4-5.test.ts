@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { mkdtempSync as mkCensusTmp, rmSync as rmCensusTmp, writeFileSync as writeCensusFile } from "node:fs";
+import { tmpdir as censusTmpdir } from "node:os";
+import { join as joinCensus } from "node:path";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkPlan } from "../../scripts/live/dry-run.js";
@@ -208,5 +211,22 @@ describe("P4-5 plan and queue", () => {
   it("equals the committed queue file", () => {
     const file = JSON.parse(readFileSync(DEFAULT_QUEUE, "utf-8")) as unknown;
     expect(file).toEqual(JSON.parse(JSON.stringify(buildQueue())));
+  });
+});
+
+describe("P4-5 --build (audit: unchecked current-build fill)", () => {
+  it("passes current-build.json only when ledger.meta.json agrees, else refuses", () => {
+    const dir = mkCensusTmp(joinCensus(censusTmpdir(), "emcp-p45-build-"));
+    try {
+      writeCensusFile(joinCensus(dir, "current-build.json"), JSON.stringify({ tag: "1.9.0.42" }));
+      writeCensusFile(joinCensus(dir, "ledger.meta.json"), JSON.stringify({ build: { tag: "1.9.0.42" } }));
+      const ok = composeArgs("p-04-l01", { ...IN, censusRoot: dir });
+      if ("refusal" in ok) throw new Error(ok.refusal);
+      expect(ok.argv).toEqual(expect.arrayContaining(["--build", "1.9.0.42"]));
+      writeCensusFile(joinCensus(dir, "ledger.meta.json"), JSON.stringify({ build: { tag: "1.9.0.43" } }));
+      expect(composeArgs("p-04-l01", { ...IN, censusRoot: dir })).toMatchObject({ refusal: expect.stringContaining("1.9.0.43") });
+    } finally {
+      rmCensusTmp(dir, { recursive: true, force: true });
+    }
   });
 });

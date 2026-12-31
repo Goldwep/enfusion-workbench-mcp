@@ -26,7 +26,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { join } from "node:path";
 import { z } from "zod";
-import { WorkbenchError, type WorkbenchClient } from "../workbench/client.js";
+import type { WorkbenchClient } from "../workbench/client.js";
+import { codeOfClientError } from "./wb-module.js";
 import { loadContract, type Contract } from "../manifest/contract.js";
 import { buildRequestSchema, checkedDescription } from "../manifest/generate.js";
 import {
@@ -35,6 +36,7 @@ import {
   LIMIT_MAX,
   MODULE_IDS,
   moduleAllowsRead,
+  moduleAllowsUse,
   type ActionError,
   type ActionOk,
   type Change,
@@ -265,6 +267,15 @@ function precheck(
       "Use wb_module open, front or close for ParticleEditor.",
     );
   }
+  if (!moduleAllowsUse(moduleName as ModuleId)) {
+    return fail(
+      action,
+      target,
+      "MODULE_NOT_SUPPORTED",
+      "the Dialogue Editor is reached through wb_module open and info only: its presence is unsettled (U8)",
+      "Use wb_module open or info for DialogueEditor.",
+    );
+  }
   if (className === "RunCommandline" || className === "Configure") {
     return fail(action, target, "INVALID_ARGUMENT", NEVER_CALLED);
   }
@@ -345,16 +356,13 @@ async function engineAction(
       access: mutating ? "mutate" : "read",
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    if (e instanceof WorkbenchError && ["MODAL_OPEN", "LOST", "WEDGED"].includes(e.code)) {
-      const f = fail(action, target, e.code as ErrorCode, message);
-      if (e.code === "LOST" && mutating) {
-        const read = action === "run" ? "describe" : "getSettings";
-        f.next = `The call was lost and is never retried; read back first (wb_plugin ${read}).`;
-      }
-      return f;
+    const c = codeOfClientError(e);
+    const f = fail(action, target, c.code, c.message, c.next);
+    if (c.code === "LOST" && mutating) {
+      const read = action === "run" ? "describe" : "getSettings";
+      f.next = `The call was lost and is never retried; read back first (wb_plugin ${read}).`;
     }
-    return fail(action, target, "UNREACHABLE", message);
+    return f;
   }
 
   const status = resp.status;

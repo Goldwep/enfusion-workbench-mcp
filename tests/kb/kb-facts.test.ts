@@ -90,11 +90,14 @@ describe("KB carries the command-line facts", () => {
 
   it("mentions -wbProjectPath only to say it does not exist", () => {
     const ok = /not a Workbench parameter|do not pass/i;
+    // A census disposition row filing the switch absent-in-build says it does not exist.
+    const absent = /\|\s*absent-in-build\s*\|/;
     for (const f of files) {
       const lines = f.text.split(/\r?\n/);
       // A generated census page may carry the 1.x tool text; it must warn on a line of its own.
       if (f.name.startsWith("census/") && lines.some((l) => ok.test(l))) continue;
       for (const line of lines) {
+        if (f.name.startsWith("census/") && absent.test(line)) continue;
         if (/wbProjectPath/.test(line)) expect(`${f.name}: ${line.trim()}`).toMatch(ok);
       }
     }

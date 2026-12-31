@@ -106,13 +106,13 @@ describe("wb_module contract and description", () => {
     expect(d).toContain("\nMutating:\n");
   });
 
-  it("the module enum is the 9 present modules (NavmeshGeneratorMain gone, W5 OD-5)", () => {
+  it("the module enum is the 10 listed modules (NavmeshGeneratorMain gone, W5 OD-5; DialogueEditor listed for the U8 re-check, G-3)", () => {
     const mod = (WB_MODULE_INPUT.module as z.ZodOptional<z.ZodEnum<[string, ...string[]]>>).unwrap()
       .options;
-    expect(mod).toHaveLength(9);
+    expect(mod).toHaveLength(10);
     expect(mod).not.toContain("NavmeshGeneratorMain");
     expect(mod).toContain("ParticleEditor");
-    expect(mod).not.toContain("DialogueEditor");
+    expect(mod).toContain("DialogueEditor");
   });
 
   it("the wire request is checked against the contract's union", () => {
@@ -169,6 +169,22 @@ describe("wb_module read actions", () => {
       expect(sent).toEqual([]);
     }
   });
+
+  // Delta audit (handlers): the Dialogue Editor is reached through open and info only (U8).
+  it("action refuses the Dialogue Editor before anything is sent; info is still sent", async () => {
+    const refused = fake();
+    const r = await run(refused.client, {
+      action: "action",
+      module: "DialogueEditor",
+      menuPath: ["Edit", "Undo"],
+      confirm: true,
+    });
+    expect(r).toMatchObject({ ok: false, code: "MODULE_NOT_SUPPORTED" });
+    expect(refused.sent).toEqual([]);
+    const info = fake({ status: "ok", isOpen: false });
+    await run(info.client, { action: "info", module: "DialogueEditor" });
+    expect(info.sent).toHaveLength(1);
+  });
 });
 
 describe("wb_module mutating actions", () => {
@@ -183,6 +199,32 @@ describe("wb_module mutating actions", () => {
     expect(r).toMatchObject({
       ok: true,
       changed: [{ path: "AudioEditor.open", before: false, after: true }],
+    });
+  });
+
+  // RUNBOOK-LIVE G-3: the route for the U8 OpenModule re-check of the Dialogue Editor.
+  it("open of DialogueEditor is sent, and an engine that answers false is reported as not open", async () => {
+    const { client, sent } = fake({ status: "ok", called: true, isOpen: false, result: false });
+    const r = await run(client, { action: "open", module: "DialogueEditor" });
+    expect(sent[0]).toEqual({
+      api: HANDLER,
+      params: { action: "open", moduleName: "DialogueEditor" },
+      access: "mutate",
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      changed: null,
+      readback: { isOpen: false, called: true, openResult: false },
+    });
+    expect(r.ok && r.warnings.join(" ")).toMatch(/GetModule still answers null/);
+  });
+
+  it("open of DialogueEditor reports a module the engine opened", async () => {
+    const { client } = fake({ status: "ok", called: true, isOpen: true, result: true });
+    const r = await run(client, { action: "open", module: "DialogueEditor" });
+    expect(r).toMatchObject({
+      ok: true,
+      changed: [{ path: "DialogueEditor.open", before: false, after: true }],
     });
   });
 
@@ -277,6 +319,27 @@ describe("wb_module mutating actions", () => {
       expect(sent).toHaveLength(1);
       expect(sent[0].params).toMatchObject({ moduleName: module, path });
     }
+  });
+
+  it("setResource of the table that is already open reports no change", async () => {
+    const path = "Language/a.st";
+    const args = { action: "setResource", module: "LocalizationEditor", target: `path:${path}` };
+    const message = `${path} is already the open table; nothing was switched`;
+    const answer = { status: "ok", result: true, path, openedIn: "LocalizationEditor" };
+    const same = await run(fake({ ...answer, called: false, message }).client, args as ModuleArgs);
+    expect(same).toMatchObject({ ok: true, changed: [], readback: { path, result: true } });
+    expect((same as { warnings: string[] }).warnings).toContain(message);
+    expect(JSON.stringify(same)).not.toContain("'after' is what was requested");
+
+    // A table the engine did open still reports the change.
+    const opened = await run(
+      fake({ ...answer, called: true, message: "SetOpenedResource returned true" }).client,
+      args as ModuleArgs,
+    );
+    expect(opened).toMatchObject({
+      ok: true,
+      changed: [{ path: "LocalizationEditor.openedResource", before: null, after: path }],
+    });
   });
 
   it("setResource refuses an absolute path before anything is sent", async () => {

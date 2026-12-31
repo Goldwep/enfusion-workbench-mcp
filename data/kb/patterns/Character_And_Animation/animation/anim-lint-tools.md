@@ -17,11 +17,15 @@ Walks the project's `.anm` animation clip files and reports any that no AGF, ASI
 **Output**
 
 - `format: markdown` (default) or `json`.
+- The markdown answer gives the totals, then a table with the columns Addon, File, Size and Last Modified. Addon is `user` for the scanned project root and the project id for a workshop root.
+- When several clip files carry the same `.meta` GUID (a clip copied together with its `.meta`), a "Duplicate GUIDs" section lists each such GUID with all its files, used or not. An unused one is also marked `(duplicate GUID)` in the table. In `json` these are the `duplicateGuids` list and the `duplicateGuid` field of a row.
 - The heavy lifting is in `src/animation/find-unused-clips.ts`; the tool file only validates input, resolves the roots and formats.
 
 **Reading the answer**
 
-- A clip listed as unused has no reference by path or GUID in the scanned roots. A clip used only from a root that was not scanned shows as unused: scan the root that uses it before deleting anything.
+- A clip with a `.meta` GUID is used only when a reference in the scanned roots carries that GUID; a reference to the same path with another GUID does not count. A clip without a `.meta` GUID is matched by its path.
+- When several clips share a referenced GUID, the path in the reference decides which of them is used. If that path fits none of them (a stale path), all of them count as used.
+- A clip used only from a root that was not scanned shows as unused: scan the root that uses it before deleting anything.
 - Deleting is always a separate step; use `refactor_remove_unused` or remove the file by hand once the list is confirmed.
 
 ---

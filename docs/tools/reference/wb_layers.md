@@ -62,18 +62,18 @@ Ledger rows whose `mcp` links name `mcp:action/wb_layers.<action>`. A row that l
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `create` | 4 | T5 4 | `api:WorldEditorAPI.CreateSubsceneLayer/3`, `mcp:action/wb_layers.create`, `mcp:handler-action/EMCP_WB_Layers.create` |
-| `createFolder` | 4 | T5 4 | `api:WorldEditorAPI.CreateSubsceneFolder/3`, `mcp:action/wb_layers.createFolder`, `mcp:handler-action/EMCP_WB_Layers.createFolder` |
+| `create` | 4 | T1 1, T5 3 | `api:WorldEditorAPI.CreateSubsceneLayer/3`, `mcp:action/wb_layers.create`, `mcp:handler-action/EMCP_WB_Layers.create` |
+| `createFolder` | 4 | T1 1, T5 3 | `api:WorldEditorAPI.CreateSubsceneFolder/3`, `mcp:action/wb_layers.createFolder`, `mcp:handler-action/EMCP_WB_Layers.createFolder` |
 | `delete` | 3 | T5 3 | `api:WorldEditorAPI.DeleteSubsceneFolder/2`, `mcp:action/wb_layers.delete`, `mcp:handler-action/EMCP_WB_Layers.delete` |
 | `getActive` | 2 | T0 1, T5 1 | `mcp:action/wb_layers.getActive`, `mcp:handler-action/EMCP_WB_Layers.getActive` |
 | `getEntityLayer` | 2 | T0 1, T3 1 | `mcp:action/wb_layers.getEntityLayer`, `mcp:handler-action/EMCP_WB_Layers.getEntityLayer` |
 | `getInfo` | 2 | T0 1, T5 1 | `mcp:action/wb_layers.getInfo`, `mcp:handler-action/EMCP_WB_Layers.getInfo` |
 | `isVisible` | 2 | T0 1, T5 1 | `mcp:action/wb_layers.isVisible`, `mcp:handler-action/EMCP_WB_Layers.isVisible` |
 | `list` | 2 | T5 2 | `mcp:action/wb_layers.list`, `mcp:handler-action/EMCP_WB_Layers.list` |
-| `lock` | 5 | T5 5 | `api:WorldEditorAPI.LockEntityLayer/2`, `api:WorldEditorAPI.UnlockEntityLayer/2`, `mcp:action/wb_layers.lock` |
+| `lock` | 5 | T1 1, T5 4 | `api:WorldEditorAPI.LockEntityLayer/2`, `api:WorldEditorAPI.UnlockEntityLayer/2`, `mcp:action/wb_layers.lock` |
 | `move` | 3 | T5 3 | `api:WorldEditorAPI.SetSubsceneFolderParent/3`, `mcp:action/wb_layers.move`, `mcp:handler-action/EMCP_WB_Layers.move` |
-| `rename` | 4 | T5 4 | `api:WorldEditorAPI.RenameSubsceneFolder/3`, `mcp:action/wb_layers.rename`, `mcp:handler-action/EMCP_WB_Layers.rename` |
-| `setActive` | 4 | T5 4 | `api:WorldEditorAPI.SetActiveSubsceneLayer/2`, `mcp:action/wb_layers.setActive`, `mcp:handler-action/EMCP_WB_Layers.setActive` |
+| `rename` | 4 | T1 1, T5 3 | `api:WorldEditorAPI.RenameSubsceneFolder/3`, `mcp:action/wb_layers.rename`, `mcp:handler-action/EMCP_WB_Layers.rename` |
+| `setActive` | 4 | T1 1, T5 3 | `api:WorldEditorAPI.SetActiveSubsceneLayer/2`, `mcp:action/wb_layers.setActive`, `mcp:handler-action/EMCP_WB_Layers.setActive` |
 | `toggleLock` | 2 | T0 1, T3 1 | `mcp:action/wb_layers.toggleLock`, `mcp:handler-action/EMCP_WB_Layers.toggleLock` |
 | `tree` | 13 | T5 13 | `api:WorldEditorAPI.GetActiveSubsceneLayer/1`, `api:WorldEditorAPI.GetCurrentEntityLayerId/0`, `api:WorldEditorAPI.GetCurrentSubScene/0` |
 | `unlock` | 2 | T5 2 | `mcp:action/wb_layers.unlock`, `mcp:handler-action/EMCP_WB_Layers.unlock` |

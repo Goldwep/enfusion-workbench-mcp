@@ -1,7 +1,7 @@
 # wb_launch
 
 ```text
-Launch Arma Reforger Workbench (Arma Reforger Tools). Automatically copies handler scripts into the target mod's Scripts/WorkbenchGame/ directory (so NET API handlers compile as part of the mod), starts the Workbench executable, and waits for the NET API to become available. If the launcher holds at its Projects picker instead of auto-opening the project (waiting for a human click on Open, often minimized), the launch auto-confirms it by restoring the window and posting Enter; a genuine block (picker or 'Missing Addon Dependencies' modal) fails fast with a diagnosis and dependency remedies instead of the full launch timeout. Requires a project: pass gprojPath, or have ENFUSION_DEFAULT_MOD name an addon folder (with a .gproj) under the project path; without either the launch is refused and no addon is guessed. An explicit gprojPath works even while the no-autolaunch marker exists. Launching takes the machine-wide Workbench lease and is refused while another session holds it. Other wb_* tools auto-launch only the ENFUSION_DEFAULT_MOD project, and never while the no-autolaunch marker exists. IMPORTANT: When done working with Workbench, call wb_cleanup to remove the handler scripts from the mod before the user publishes.
+Launch Arma Reforger Workbench (Arma Reforger Tools). Copies handler scripts into the mod's Scripts/WorkbenchGame/ (they compile with the mod), starts Workbench and waits for the NET API. A Projects picker waiting for a click on Open is auto-confirmed (window restored, Enter posted); a genuine block (picker or 'Missing Addon Dependencies' modal) fails fast with a diagnosis. Requires gprojPath or ENFUSION_DEFAULT_MOD naming an addon folder (with a .gproj) under the project path; otherwise refused, no addon guessed. An explicit gprojPath works even while the no-autolaunch marker exists. Takes the machine-wide Workbench lease; refused while another session holds it. Other wb_* tools auto-launch only the default-mod project, never while the marker exists. A gprojPath of an addon folder directly under the project path becomes the session's default mod. IMPORTANT: before the user publishes, remove the handler scripts: wb_cleanup (extended tier; ENFUSION_TOOLS=+wb_cleanup) or delete Scripts/WorkbenchGame/EnfusionMCP/ by hand.
 ```
 
 | Field | Value |
@@ -14,9 +14,9 @@ Launch Arma Reforger Workbench (Arma Reforger Tools). Automatically copies handl
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `gprojPath` | string | no | Path to a .gproj file to open directly. Skips the Workbench launcher screen. Handler scripts are copied into the mod so all wb_* tools work. If omitted, the ENFUSION_DEFAULT_MOD addon's .gproj is used; with no default mod configured the launch is refused, so pass the project you want opened. |
-| `world` | string | no | Project-relative path of a world/scenario to open in the World Editor after launch (e.g., 'worlds/MP/MyMission.ent'). Without an open world most entity/terrain tools have nothing to operate on. If omitted and the mod contains exactly one .ent file, that world is opened automatically; with several, they are listed instead. |
-| `forceSettings` | string | no | Absolute path of a scratch settings ini to launch with (`-forceSettings <ini>`), so the session does not touch the user's Workbench settings. Used only when this call launches Workbench. |
+| `gprojPath` | string | no | The .gproj to open (skips the launcher screen). Default: the ENFUSION_DEFAULT_MOD addon's .gproj; with neither, the launch is refused. |
+| `world` | string | no | Project-relative world to open after launch (e.g. 'worlds/MP/MyMission.ent'); an absolute, `$prefix:` or '..' path is refused before launching. Omitted: a mod's only .ent is opened; several are listed. Entity/terrain tools need an open world. |
+| `forceSettings` | string | no | Path or name of a wb_settings scratch ini (`-forceSettings <ini>`) so the user's Workbench settings stay untouched. Refused unless it is a scratch ini made by wb_settings in the artifacts scratch folder with a matching record. Used only when this call launches Workbench. |
 
 ## Linked census rows
 
@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/wb_launch.<action>`. A row that l
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 3 | T2 1, T3 2 | `cli:-forcesettings`, `cli:-scriptauthorizeall`, `mcp:handler-action/EMCP_WB_EditorControl.openResource` |
+| `run` | 3 | T3 3 | `cli:-forcesettings`, `cli:-scriptauthorizeall`, `mcp:handler-action/EMCP_WB_EditorControl.openResource` |

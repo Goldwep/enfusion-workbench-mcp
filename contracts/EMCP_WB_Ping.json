@@ -15,7 +15,7 @@
       "params": [],
       "response": [
         { "key": "status", "type": "string" },
-        { "key": "mode", "type": "string", "note": "edit, game or no_world_editor" },
+        { "key": "mode", "type": "string", "note": "edit, play, no_world or no_world_editor" },
         { "key": "message", "type": "string" },
         { "key": "buildStamp", "type": "string", "note": "client.ts bundleDigest at build" }
       ],

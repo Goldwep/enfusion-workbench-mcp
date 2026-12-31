@@ -1,6 +1,6 @@
 # Tool: wb_entity_duplicate
 
-Save a placed entity (base-game instances too) as a new .et in your addon with a new GUID, register it, and by default replace the original in the scene, making it editable.
+Save a placed entity, its instance overrides included, as a new .et in the open project (Workbench createTemplate: any prefab source; whether the result inherits from the ancestor or is flattened is unverified), then by default replace the original with an instance of it on the same layer under the same name.
 
 Row: mcp:tool/wb_entity_duplicate. Tier T2/T5.
 
@@ -8,7 +8,7 @@ Row: mcp:tool/wb_entity_duplicate. Tier T2/T5.
 
 | action | risk | what |
 | --- | --- | --- |
-| run | mutating | Save a placed entity (base-game instances too) as a new .et in your addon with a new GUID, register it, and by default replace the original in the scene, making it editable. |
+| run | mutating | Save a placed entity, its instance overrides included, as a new .et in the open project (Workbench createTemplate: any prefab source; whether the result inherits from the ancestor or is flattened is unverified), then by default replace the original with an instance of it on the same layer under the same name. |
 
 ## Rows linked to this tool (6)
 

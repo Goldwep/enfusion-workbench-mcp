@@ -69,6 +69,18 @@ describe("EMCP_WB_Entity structs and contract", () => {
     expect(regVKeys(src, "EMCP_WB_EntityResponse")).toEqual(contract.response);
   });
 
+  it("every response key is a declared member; query sets capped before the source mapping (A015)", () => {
+    const at = C.indexOf("class EMCP_WB_EntityResponse ");
+    const members = C.slice(at, C.indexOf("void EMCP_WB_EntityResponse()", at));
+    for (const key of regVKeys(src, "EMCP_WB_EntityResponse"))
+      expect(members, key).toMatch(new RegExp(`^\\t[\\w<> ]+ ${key};`, "m"));
+    expect(members).toMatch(/^\tbool capped;/m);
+    const body = method(src, "QueryWorld");
+    const set = body.indexOf("resp.capped = collector.m_Found.Count() >= MAX_QUERY;");
+    expect(set).toBeGreaterThan(body.indexOf("world.QueryEntitiesByAABB("));
+    expect(set).toBeLessThan(body.indexOf("api.EntityToSource("));
+  });
+
   it("the per-action linter check finds nothing", () => {
     expect(actionFindings({ path: LINT_PATH, text: src }, contract)).toEqual([]);
   });

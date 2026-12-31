@@ -59,6 +59,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../../src/config.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
 import {
   buildWalkerQueue,
   parseState,
@@ -85,7 +86,7 @@ import { Lane } from "./lane.js";
 import { WORKBENCH_EXE } from "./launch.js";
 import { REPO_ROOT, SANDBOX_NAME, defaultPlaceholderContext, toPlaceholders } from "./paths.js";
 import { loadPolicy } from "./policy.js";
-import { validateQueue } from "./preflight.js";
+import { recordedBuild, validateQueue } from "./preflight.js";
 import { firstScalar } from "./s-e-train1b.js";
 import { defaultExec, processesByImage } from "./win.js";
 
@@ -578,7 +579,30 @@ export function entryWorstCaseMs(e: RunEntry): number {
 
 // ── Composing one invocation ─────────────────────────────────────────────────
 
+/**
+ * The build a real walker run stamps on its evidence: data/census/current-build.json's tag, refused
+ * when it is missing or when ledger.meta.json records a different build (pre-flight step 2 compares
+ * the install with ledger.meta.json, so a mismatch here means the install was never matched to it).
+ */
+export function sittingBuild(censusRoot: string): { build: string } | { refusal: string } {
+  const tag = readCurrentBuild(censusRoot);
+  if (!tag) return { refusal: "no build tag in <census>/current-build.json: record the census build first" };
+  let recorded: string | null;
+  try {
+    recorded = recordedBuild(join(censusRoot, "ledger.meta.json"))?.build ?? null;
+  } catch {
+    return { refusal: "ledger.meta.json cannot be read as JSON: refresh the census, then re-run pre-flight step 2" };
+  }
+  if (recorded && recorded !== tag)
+    return {
+      refusal: `current-build.json (${tag}) differs from ledger.meta.json (${recorded}): refresh the census, then re-run pre-flight step 2`,
+    };
+  return { build: tag };
+}
+
 export interface ComposeInput {
+  /** Census folder holding current-build.json and ledger.meta.json; the repo's data/census when absent. */
+  censusRoot?: string;
   laneId: string;
   really: boolean;
   sandbox?: string | null;
@@ -623,7 +647,15 @@ export function composeArgs(
     return { refusal: "a walker entry runs in <sitting>/<run folder>: pass --sitting-dir <dir>" };
   const steps = entrySteps(e);
   const argv: string[] = [];
-  if (input.really) argv.push("--really");
+  if (input.really) {
+    // A walker run for real writes evidence, and the runner refuses without a build (A277). The
+    // sitting reads no install itself: pre-flight step 2 (a hand step) compares the installed
+    // Tools with ledger.meta.json, and this check ties ledger.meta.json to current-build.json,
+    // the tag passed on. Skipped pre-flight leaves the install unchecked.
+    const b = sittingBuild(input.censusRoot ?? join(REPO_ROOT, "data", "census"));
+    if ("refusal" in b) return { refusal: b.refusal };
+    argv.push("--really", "--build", b.build);
+  }
   argv.push(
     ...lane,
     "--sandbox",

@@ -15,6 +15,46 @@ import {
   modeGateResponse,
 } from "../workbench/response.js";
 
+/** Mode reads after play/stop, and their spacing: the same wait as wb_world play/stop (10 s). */
+const MODE_READ_TRIES = 20;
+const MODE_READ_INTERVAL_MS = 500;
+
+/**
+ * Reads the mode back after a play/stop switch. SwitchToGameMode is void and the
+ * handler answers ok unconditionally, so the cached mode follows only a confirmed
+ * read (A045). An unconfirmed switch may still land, so it leaves the cached mode
+ * unknown: the mode gates then ask for wb_state instead of trusting the old mode.
+ * The reads never launch Workbench, and slow ones do not extend the wait.
+ */
+async function confirmMode(
+  client: WorkbenchClient,
+  want: "play" | "edit",
+): Promise<{ mode: string; settled: boolean }> {
+  let mode = "";
+  const deadline = Date.now() + MODE_READ_TRIES * MODE_READ_INTERVAL_MS;
+  for (let i = 0; i < MODE_READ_TRIES && Date.now() < deadline; i++) {
+    await new Promise<void>((r) => setTimeout(r, MODE_READ_INTERVAL_MS));
+    try {
+      const st = await client.call<Record<string, unknown>>(
+        "EMCP_WB_GetState",
+        {},
+        { access: "read", skipAutoLaunch: true },
+      );
+      if (isHandlerError(st)) continue;
+      const m = typeof st.mode === "string" ? st.mode : "";
+      if (m) mode = m;
+      if (mode === want) {
+        client.noteMode(want);
+        return { mode, settled: true };
+      }
+    } catch {
+      // a failed read does not settle the switch
+    }
+  }
+  client.noteMode("unknown");
+  return { mode, settled: false };
+}
+
 /**
  * EditorControl `openResource` historically returned `status: "ok"` even when
  * `SetOpenedResource` returned false, with the failure only visible in the
@@ -101,13 +141,22 @@ export function registerWbEditorTools(server: McpServer, client: WorkbenchClient
         if (isHandlerError(result)) {
           return handlerErrorResponse(result, client, "Error starting play mode");
         }
-        client.noteMode("play");
-
+        const c = await confirmMode(client, "play");
+        if (c.settled) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `**Play Mode Started**\n\nWorkbench is now compiling and entering game mode.${result.message ? `\n${result.message}` : ""}${formatConnectionStatus(client)}`,
+              },
+            ],
+          };
+        }
         return {
           content: [
             {
               type: "text" as const,
-              text: `**Play Mode Started**\n\nWorkbench is now compiling and entering game mode.${result.message ? `\n${result.message}` : ""}${formatConnectionStatus(client)}`,
+              text: `**Play Mode Not Confirmed**\n\nThe mode read back is '${c.mode || "unknown"}' — the switch may still land. Call wb_state to read the mode before edit-only or play-only tools.${result.message ? `\n${result.message}` : ""}${formatConnectionStatus(client)}`,
             },
           ],
         };
@@ -146,13 +195,22 @@ export function registerWbEditorTools(server: McpServer, client: WorkbenchClient
         if (isHandlerError(result)) {
           return handlerErrorResponse(result, client, "Error stopping play mode");
         }
-        client.noteMode("edit");
-
+        const c = await confirmMode(client, "edit");
+        if (c.settled) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `**Edit Mode Restored**\n\nWorkbench has returned to edit mode.${result.message ? `\n${result.message}` : ""}${formatConnectionStatus(client)}`,
+              },
+            ],
+          };
+        }
         return {
           content: [
             {
               type: "text" as const,
-              text: `**Edit Mode Restored**\n\nWorkbench has returned to edit mode.${result.message ? `\n${result.message}` : ""}${formatConnectionStatus(client)}`,
+              text: `**Edit Mode Not Confirmed**\n\nThe mode read back is '${c.mode || "unknown"}' — the switch may still land. Call wb_state to read the mode before edit-only or play-only tools.${result.message ? `\n${result.message}` : ""}${formatConnectionStatus(client)}`,
             },
           ],
         };

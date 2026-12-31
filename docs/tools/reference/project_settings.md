@@ -35,9 +35,9 @@ Ledger rows whose `mcp` links name `mcp:action/project_settings.<action>`. A row
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `addDependency` | 2 | T2 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.addDependency` |
-| `addPlatform` | 2 | T2 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.addPlatform` |
-| `read` | 2 | T2 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.read` |
-| `removeDependency` | 2 | T2 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.removeDependency` |
-| `removePlatform` | 2 | T2 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.removePlatform` |
-| `set` | 2 | T2 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.set` |
+| `addDependency` | 2 | T3 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.addDependency` |
+| `addPlatform` | 2 | T3 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.addPlatform` |
+| `read` | 2 | T3 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.read` |
+| `removeDependency` | 2 | T3 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.removeDependency` |
+| `removePlatform` | 2 | T3 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.removePlatform` |
+| `set` | 2 | T3 1, T5 1 | `file:.gproj`, `mcp:action/project_settings.set` |

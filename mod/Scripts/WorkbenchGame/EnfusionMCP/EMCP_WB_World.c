@@ -23,7 +23,7 @@
  * Keys: contracts/EMCP_WB_World.json.
  */
 
-class EMCP_WB_WorldRequest : JsonApiStruct
+class EMCP_WB_WorldRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	// browserSelection: also the files of a selected folder
@@ -80,7 +80,7 @@ class EMCP_WB_WorldRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_WorldResponse : JsonApiStruct
+class EMCP_WB_WorldResponse : EMCP_WB_TracedResponse
 {
 	// ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -171,7 +171,6 @@ class EMCP_WB_WorldUtil
 	static const int SELECTION_MAX = 2000;
 	static const string COMMENT_CLASS = "CommentEntity";
 	static const string UNDO_PREFIX = "EMCP wb_world ";
-	static const string NEXT_PROJECT = "install the handlers in the project you have open";
 	static const string NEXT_WORLD_EDITOR = "open the World Editor with a world (wb_module setResource)";
 
 	//------------------------------------------------------------------------------------------------
@@ -216,7 +215,7 @@ class EMCP_WB_WorldUtil
 		string why = "";
 		if (EMCP_WB_Guard.Project(addonId, projectDir, why))
 			return false;
-		Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why, NEXT_PROJECT);
+		Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why, EMCP_WB_Guard.ProjectNextStep(why));
 		return true;
 	}
 
@@ -556,34 +555,42 @@ class EMCP_WB_World : NetApiHandler
 	{
 		if (EMCP_WB_WorldUtil.ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_World.Register#fa3a74ef|else");
 
 		string absolute = "";
 		string why = "";
 		if (!EMCP_WB_Guard.TargetExistsInProject(req.path, absolute, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_World.Register#9a1b12b5|then");
 			EMCP_WB_WorldUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "TargetExistsInProject: " + why, "write the file into the project first, then register it");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_World.Register#9a1b12b5|else");
 		string lowerPath = req.path;
 		lowerPath.ToLower();
 		if (lowerPath.EndsWith(".meta"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_World.Register#c48aa712|then");
 			EMCP_WB_WorldUtil.Refuse(resp, "INVALID_ARGUMENT", "a .meta file is not registered; name the resource it belongs to", "pass the resource's path, not its .meta");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_World.Register#c48aa712|else");
 
 		ResourceManager resourceManager = Workbench.GetModule(ResourceManager);
 		if (!resourceManager)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_World.Register#7fc95492|then");
 			EMCP_WB_WorldUtil.Refuse(resp, "MODULE_NOT_OPEN", "the Resource Manager is not open: GetModule returned null", "wb_module open ResourceManager");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_World.Register#7fc95492|else");
 
 		// Every meta read ends with Release(false); none is held across calls (W2 spec section 1,
 		// review round 1, F7).
 		MetaFile meta = resourceManager.GetMetaFile(absolute);
 		if (meta)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_World.Register#5c77b337|then");
 			resp.alreadyRegistered = true;
 			resp.resourceName = meta.GetResourceID();
 			meta.Release(false);
@@ -592,6 +599,7 @@ class EMCP_WB_World : NetApiHandler
 			resp.message = "already registered; nothing was written";
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_World.Register#5c77b337|else");
 
 		if (!req.confirm)
 		{
@@ -608,7 +616,10 @@ class EMCP_WB_World : NetApiHandler
 		if (!registered || !metaFound)
 		{
 			if (meta)
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_World.Register#5c77b337|then");
 				meta.Release(false);
+			}
 			EMCP_WB_WorldUtil.EngineFalse(resp, "RegisterResourceFile returned " + registered.ToString() + "; .meta found " + metaFound.ToString(), "read the Workbench log; check the file's format");
 			return;
 		}
@@ -625,6 +636,7 @@ class EMCP_WB_World : NetApiHandler
 	{
 		if (EMCP_WB_WorldUtil.ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_World.Play#fa3a74ef|else");
 		WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 		if (!worldEditor)
 		{
@@ -664,6 +676,7 @@ class EMCP_WB_World : NetApiHandler
 	{
 		if (EMCP_WB_WorldUtil.ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_World.Stop#fa3a74ef|else");
 		WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 		if (!worldEditor)
 		{
@@ -713,6 +726,7 @@ class EMCP_WB_World : NetApiHandler
 		WorldEditorAPI api = EMCP_WB_WorldUtil.Api(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_World.Comments#224d29ae|else");
 
 		int pageSize = req.limit;
 		if (pageSize <= 0)
@@ -734,6 +748,7 @@ class EMCP_WB_World : NetApiHandler
 		string cursorText = req.cursor;
 		if (cursorText != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_World.Comments#b13cf5e0|then");
 			int cursorCount = 0;
 			string why = "";
 			if (!EMCP_WB_WorldUtil.ParseCursor(cursorText, start, cursorCount, why))
@@ -746,6 +761,10 @@ class EMCP_WB_World : NetApiHandler
 				EMCP_WB_WorldUtil.Refuse(resp, "STALE_CURSOR", "the cursor was issued for " + cursorCount.ToString() + " comments, there are " + count.ToString() + " now", "read again without a cursor");
 				return;
 			}
+		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_World.Comments#b13cf5e0|else");
 		}
 
 		int last = start + pageSize;

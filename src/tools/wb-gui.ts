@@ -54,6 +54,7 @@ import {
 import {
   censusMismatch,
   censusName,
+  compareRunningBuild,
   ledgerSpec,
   loadCensusRows,
   loadLocatorRecords,
@@ -70,6 +71,7 @@ import {
   FIND_LIMIT_MAX,
   countNodes,
   find,
+  isWorkbenchProcess,
   lastLine,
   listWindows,
   nodeAtPath,
@@ -381,6 +383,52 @@ function targetString(t: Partial<SnapshotTarget>): string {
   return parts.join(" ");
 }
 
+/**
+ * A206: null when the pid's window list shows an ArmaReforgerWorkbench*.exe image; else the
+ * refusal. A pid with no top-level window, or whose executable cannot be read, is refused too.
+ */
+function notWorkbench(
+  action: string,
+  tgt: string,
+  pid: number,
+  windows: readonly WindowInfo[],
+): GuiError | null {
+  if (isWorkbenchProcess(windows)) return null;
+  return fail(
+    action,
+    tgt,
+    "INVALID_ARGUMENT",
+    `pid ${pid} is not an ArmaReforgerWorkbench*.exe process; nothing was read or sent`,
+    "Pass the Workbench pid (wb_state or the launch report). A pid with no top-level window, or whose executable cannot be read, is refused too.",
+  );
+}
+
+/** A206 for an action that does not list the pid's windows itself: list once, then check. */
+async function workbenchPidRefusal(
+  action: string,
+  tgt: string,
+  pid: number,
+  run: PowerShellRunner,
+): Promise<GuiError | null> {
+  const listed = await listWindows(pid, { run });
+  if (!listed.ok) {
+    return fail(
+      action,
+      tgt,
+      "HANDLER_ERROR",
+      listed.error ?? "the window list failed",
+      "Check the pid.",
+    );
+  }
+  return notWorkbench(action, tgt, pid, listed.windows);
+}
+
+/** A207: the running Workbench's executable version, from any window of the pid. */
+function runningVersion(windows: readonly WindowInfo[]): string | null {
+  const v = windows.find((w) => typeof w.fileVersion === "string")?.fileVersion;
+  return typeof v === "string" ? v : null;
+}
+
 function stamp(d: Date): string {
   return d.toISOString().replace(/[:.]/g, "-");
 }
@@ -564,6 +612,18 @@ async function rowAction(action: GuiAction, args: Raw, ctx: RowCtx): Promise<Gui
     if (!pre.ok) {
       return fail(action, tgt, "HANDLER_ERROR", pre.error ?? "the window list failed");
     }
+    const notWb = notWorkbench(action, tgt, pid, pre.windows);
+    if (notWb) return notWb;
+    // A207: a locator proven on the census build is not proven on another running build.
+    const cmp = compareRunningBuild(build, runningVersion(pre.windows));
+    if (!cmp.matches) {
+      return fail(
+        action,
+        tgt,
+        "NO_LOCATOR",
+        `the census build is ${build} but the running Workbench is ${cmp.running ?? "of an unread version"}: no ${rowId} locator is proven on the running build (P-W8-02); nothing was sent`,
+      );
+    }
     if (pre.dialogs.length) {
       return fail(
         action,
@@ -574,6 +634,23 @@ async function rowAction(action: GuiAction, args: Raw, ctx: RowCtx): Promise<Gui
       );
     }
     before = pre.windows;
+  }
+  // read: the same pid check (A206), and the running build for `current` (A207).
+  let running: ReturnType<typeof compareRunningBuild> | null = null;
+  if (!drive) {
+    const listed = await listWindows(pid, { run });
+    if (!listed.ok) {
+      return fail(
+        action,
+        tgt,
+        "HANDLER_ERROR",
+        listed.error ?? "the window list failed",
+        "Check the pid.",
+      );
+    }
+    const notWb = notWorkbench(action, tgt, pid, listed.windows);
+    if (notWb) return notWb;
+    running = compareRunningBuild(build, runningVersion(listed.windows));
   }
 
   // The window and the locator spec: the build file's record, else (read only) the ledger's.
@@ -735,6 +812,12 @@ async function rowAction(action: GuiAction, args: Raw, ctx: RowCtx): Promise<Gui
   };
 
   if (action === "read") {
+    const runMatches = running?.matches === true;
+    if (!runMatches) {
+      warnings.push(
+        `the running Workbench is ${running?.running ?? "of an unread version"} and the census build is ${build}: this read is not current, and drive actions refuse until a locator is captured on the running build`,
+      );
+    }
     return {
       ok: true,
       action,
@@ -744,7 +827,8 @@ async function rowAction(action: GuiAction, args: Raw, ctx: RowCtx): Promise<Gui
         rowId,
         locator,
         build: locBuild,
-        current: source === "build-file" && locBuild === build,
+        current: source === "build-file" && locBuild === build && runMatches,
+        runningBuild: running?.running ?? null,
         resolved: res.count,
         ...stateFields(r.before),
         capture: {
@@ -839,6 +923,8 @@ async function dismiss(
 
   const pre = await checkDialogs(pid, { run });
   if (!pre.ok) return fail(action, tgt, "HANDLER_ERROR", pre.error ?? "the window list failed");
+  const notWb = notWorkbench(action, tgt, pid, pre.windows);
+  if (notWb) return notWb;
   const title = typeof args.dialog === "string" ? args.dialog : undefined;
   const shown = pre.dialogs.map((w) => `"${describeDialog(w).title}"`).join(", ") || "none";
   const cands =
@@ -1016,6 +1102,8 @@ async function windowScreenshot(
   if (!listed.ok) {
     return fail(action, tgt, "HANDLER_ERROR", listed.error ?? "the window list failed");
   }
+  const notWb = notWorkbench(action, tgt, pid, listed.windows);
+  if (notWb) return notWb;
   const hits = listed.windows.filter(
     (w) =>
       w.visible &&
@@ -1183,6 +1271,11 @@ export async function runGui(args: Raw, deps: GuiDeps = {}): Promise<GuiResponse
 
   if (action === "dismiss") return dismiss(args, pidTarget.pid, tgt, run, deps, root);
 
+  if (action === "context" || action === "modals") {
+    const notWb = await workbenchPidRefusal(action, tgt, pidTarget.pid, run);
+    if (notWb) return notWb;
+  }
+
   if (action === "context") {
     const c = await readOpenContextMenu(pidTarget.pid, { run });
     if (!c.ok) {
@@ -1278,6 +1371,8 @@ export async function runGui(args: Raw, deps: GuiDeps = {}): Promise<GuiResponse
         "Check the pid.",
       );
     }
+    const notWb = notWorkbench(action, tgt, pidTarget.pid, listed.windows);
+    if (notWb) return notWb;
     const classes = [
       ...new Set(
         listed.windows
@@ -1296,6 +1391,9 @@ export async function runGui(args: Raw, deps: GuiDeps = {}): Promise<GuiResponse
       );
     }
     pidTarget.className = classes[0];
+  } else {
+    const notWb = await workbenchPidRefusal(action, tgt, pidTarget.pid, run);
+    if (notWb) return notWb;
   }
   const depth = intArg(args.depth);
   const rowSampling = intArg(args.rowSampling);

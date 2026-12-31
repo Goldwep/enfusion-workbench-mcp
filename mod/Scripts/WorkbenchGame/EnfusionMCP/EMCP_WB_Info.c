@@ -14,7 +14,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_Info"
  */
 
-class EMCP_WB_InfoRequest : JsonApiStruct
+class EMCP_WB_InfoRequest : EMCP_WB_TracedRequest
 {
 	//! The one action is "info"; the key is optional.
 	string action;
@@ -25,7 +25,7 @@ class EMCP_WB_InfoRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_InfoResponse : JsonApiStruct
+class EMCP_WB_InfoResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;

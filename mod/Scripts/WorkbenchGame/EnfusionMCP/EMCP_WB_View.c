@@ -26,7 +26,7 @@
  * STALE_CURSOR; limit default 50, max 200. Keys: contracts/EMCP_WB_View.json.
  */
 
-class EMCP_WB_ViewRequest : JsonApiStruct
+class EMCP_WB_ViewRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! selection: nextCursor of the previous page
@@ -89,7 +89,7 @@ class EMCP_WB_ViewRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ViewResponse : JsonApiStruct
+class EMCP_WB_ViewResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -470,7 +470,8 @@ class EMCP_WB_View : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		WorldEditorAPI api = EditorApi(resp);

@@ -393,7 +393,7 @@ describe("server_validate_config — no echo of secrets", () => {
     const dir = mkdtempSync(join(tmpdir(), "svc-"));
     try {
       const p = join(dir, "server.json");
-      writeFileSync(p, `{"bindPort": 1, "passwordAdmin": hunter2secretvalue }`, "utf-8");
+      writeFileSync(p, "{\"bindPort\": 1, \"passwordAdmin\": hunter2secretvalue }", "utf-8");
       const tool = captureTool((s) => registerServerValidateConfig(s, makeConfig({ projectPath: dir })));
       const r = await tool({ config_path: p });
       expect(r.isError).toBe(true);

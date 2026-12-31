@@ -1,6 +1,6 @@
 /**
- * Gates G1-G9 (plan 4.6), computed mechanically from the files under the
- * census root. `validate.ts` prints them; `report.ts` puts them at the top
+ * Gates G1-G9 (plan 4.6) and the pointer gate G11 (PROOF-RULES.md 2.11),
+ * computed mechanically from the files under the census root. `validate.ts` prints them; `report.ts` puts them at the top
  * of `COVERAGE.md`. G10 (the PII gate over the census files) was removed by
  * DEC-060; the other gates keep their numbers.
  *
@@ -10,9 +10,13 @@
  * list, instead of FAIL.
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
+import { loadConfig } from "../config.js";
+import { PakVirtualFS } from "../pak/vfs.js";
 import { compareCodeUnits, lfBytes, toLf } from "./canon.js";
+import { WORKBENCH_EXE, exeAnchorProblems, scriptAnchorProblems } from "./pointers.js";
 import {
   loadG4Rules,
   loadPolicy,
@@ -23,15 +27,28 @@ import {
   type StateMatrix,
 } from "./census-config.js";
 import { buildLedger, type BuildResult } from "./build-ledger.js";
-import { CensusDataError, readJsonl, shardFileName, type CensusPaths } from "./ledger-io.js";
+import {
+  CensusDataError,
+  readJsonl,
+  shardFileName,
+  shardFilesOnDisk,
+  type CensusPaths,
+} from "./ledger-io.js";
 import { reconcile, type ReconcileReport } from "./reconcile.js";
 import { rowSchema, type Row } from "./schemas.js";
 import { checkEvidence, foldProbes, foldState, isBytePrefix, type FoldedState } from "./state.js";
-import { DISPOSITIONS_WITH_REFERENCE, KINDS, MODULES, SHARDS, TIERS } from "./vocab.js";
+import {
+  awaitsOwnerSignoff,
+  DISPOSITIONS_WITH_REFERENCE,
+  KINDS,
+  MODULES,
+  SHARDS,
+  TIERS,
+} from "./vocab.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export const GATE_IDS = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"] as const;
+export const GATE_IDS = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G11"] as const;
 export type GateId = (typeof GATE_IDS)[number];
 export type GateStatus = "PASS" | "FAIL" | "SOFT" | "SKIPPED";
 export type Phase = "0" | "1" | "2" | "4" | "release";
@@ -59,6 +76,16 @@ export interface GateOptions {
   baselineProbes?: string;
   /** Build tag override (default: `current-build.json`). */
   build?: string;
+  /**
+   * Where G11 re-reads pointer anchors. `readPak` returns a pak text file by its virtual path
+   * (null when absent); `image` is the installed Workbench image. Left out, they come from
+   * the configured game and Workbench paths, and only when a script or exe pointer needs them;
+   * `null` means none is available.
+   */
+  pointerSources?: {
+    readPak?: ((path: string) => string | null) | null;
+    image?: Buffer | null;
+  };
 }
 
 export interface GateRun {
@@ -186,13 +213,24 @@ function g1(
     // Committed ledger equals a fresh build (no hand edits, no stale ledger).
     // Line endings are the checkout's, not content: CRLF compares as LF.
     for (const s of SHARDS) {
-      const file = paths.shards[s];
-      const committed = existsSync(file) ? toLf(readFileSync(file, "utf-8")) : null;
-      if (committed === null && built.shardTexts[s] === "") continue;
-      if (committed !== built.shardTexts[s]) {
-        offenders.push({
-          message: `${shardFileName(s)} is stale or hand-edited (run build.ts; build.ts --check shows it)`,
-        });
+      const parts =
+        built.shardFiles?.[s] ?? [{ file: shardFileName(s), text: built.shardTexts[s], rows: 0 }];
+      for (const part of parts) {
+        const file = join(paths.root, part.file);
+        const committed = existsSync(file) ? toLf(readFileSync(file, "utf-8")) : null;
+        if (committed === null && part.text === "") continue;
+        if (committed !== part.text) {
+          offenders.push({
+            message: `${part.file} is stale or hand-edited (run build.ts; build.ts --check shows it)`,
+          });
+        }
+      }
+      const expected = new Set(parts.map((p) => join(paths.root, p.file)));
+      for (const f of shardFilesOnDisk(paths, s)) {
+        if (!expected.has(f))
+          offenders.push({
+            message: `${basename(f)} is an obsolete shard file (run build.ts)`,
+          });
       }
     }
     const meta = existsSync(paths.meta) ? toLf(readFileSync(paths.meta, "utf-8")) : null;
@@ -201,24 +239,27 @@ function g1(
     // Committed rows are schema-valid and ids unique across shards.
     const ids = new Set<string>();
     for (const s of SHARDS) {
-      try {
-        for (const l of readJsonl(paths.shards[s], shardFileName(s))) {
-          const r = rowSchema.safeParse(l.value);
-          if (!r.success) {
-            offenders.push({
-              message: `${shardFileName(s)} line ${l.line}: ${r.error.issues[0].path.join(".")}: ${r.error.issues[0].message}`,
-            });
-            continue;
+      for (const file of shardFilesOnDisk(paths, s)) {
+        const name = basename(file);
+        try {
+          for (const l of readJsonl(file, name)) {
+            const r = rowSchema.safeParse(l.value);
+            if (!r.success) {
+              offenders.push({
+                message: `${name} line ${l.line}: ${r.error.issues[0].path.join(".")}: ${r.error.issues[0].message}`,
+              });
+              continue;
+            }
+            if (ids.has(r.data.id))
+              offenders.push({
+                id: r.data.id,
+                message: `${r.data.id}: id appears in two ledger lines`,
+              });
+            ids.add(r.data.id);
           }
-          if (ids.has(r.data.id))
-            offenders.push({
-              id: r.data.id,
-              message: `${r.data.id}: id appears in two ledger lines`,
-            });
-          ids.add(r.data.id);
+        } catch (e) {
+          offenders.push({ message: e instanceof Error ? e.message : String(e) });
         }
-      } catch (e) {
-        offenders.push({ message: e instanceof Error ? e.message : String(e) });
       }
     }
     // Disposition references.
@@ -350,6 +391,8 @@ function g2(rec: ReconcileReport | null, built: BuildResult | null, phase: Phase
   const workItems = new Map(
     (built?.rows ?? []).filter((r) => r.work_item).map((r) => [r.id, r.work_item as string]),
   );
+  // An unsigned owner-signoff disposition fails whatever else the row carries (R3).
+  const unsigned = new Set((built?.rows ?? []).filter(awaitsOwnerSignoff).map((r) => r.id));
   let evaluated = 0;
   for (const u of rec.universes) {
     if (u.count) {
@@ -368,7 +411,9 @@ function g2(rec: ReconcileReport | null, built: BuildResult | null, phase: Phase
     for (const r of u.uncorroborated) {
       const base = `${u.id}: ${r.id} is seen only by ${r.seenBy.join(", ")} (no independent second source)`;
       const wi = workItems.get(r.id);
-      if (waiting) {
+      if (unsigned.has(r.id)) {
+        hard.push({ id: r.id, message: `${base}; disposition awaits owner sign-off` });
+      } else if (waiting) {
         open.push({ id: r.id, message: `${base}; the universe awaits ${live.join(", ")}` });
       } else if (wi) {
         open.push({ id: r.id, message: `${base}; carries work item ${wi}` });
@@ -377,6 +422,21 @@ function g2(rec: ReconcileReport | null, built: BuildResult | null, phase: Phase
       }
     }
   }
+  // Rows accepted on one source by a named rule of their universe (DEC-123 item 20): counted
+  // in every summary so the acceptance is never silent.
+  const byRule = new Map<string, number>();
+  for (const u of rec.universes)
+    for (const a of u.accepted ?? [])
+      if (a.count > 0) byRule.set(a.rule, (byRule.get(a.rule) ?? 0) + a.count);
+  const acceptedTotal = [...byRule.values()].reduce((x, y) => x + y, 0);
+  const accepted = acceptedTotal
+    ? `; ${acceptedTotal} row${acceptedTotal !== 1 ? "s" : ""} accepted on a single source by rule (${[
+        ...byRule,
+      ]
+        .sort((x, y) => compareCodeUnits(x[0], y[0]))
+        .map(([r, n]) => `${r} ${n}`)
+        .join(", ")})`
+    : "";
   for (const [a, b] of rec.copiedFiles) {
     hard.push({
       message: `${a} and ${b} carry identical reference sets under different enumerators`,
@@ -394,7 +454,7 @@ function g2(rec: ReconcileReport | null, built: BuildResult | null, phase: Phase
     return {
       gate: "G2",
       status: "FAIL",
-      summary: `${hard.length} issue${hard.length !== 1 ? "s" : ""}${open.length > 0 ? `; ${open.length} more await live enumerators` : ""}`,
+      summary: `${hard.length} issue${hard.length !== 1 ? "s" : ""}${open.length > 0 ? `; ${open.length} more await live enumerators` : ""}${accepted}`,
       offenders: [...hard, ...open],
     };
   }
@@ -402,14 +462,14 @@ function g2(rec: ReconcileReport | null, built: BuildResult | null, phase: Phase
     return {
       gate: "G2",
       status: "SOFT",
-      summary: `static universes clean; ${open.length} row(s) await live enumerators or a work item`,
+      summary: `static universes clean; ${open.length} row(s) await live enumerators or a work item${accepted}`,
       offenders: open,
     };
   }
   return {
     gate: "G2",
     status: "PASS",
-    summary: `${evaluated} comparison${evaluated !== 1 ? "s" : ""} clean`,
+    summary: `${evaluated} comparison${evaluated !== 1 ? "s" : ""} clean${accepted}`,
     offenders: [],
   };
 }
@@ -458,7 +518,7 @@ export function requiredStates(
  * enumerator deferred past Phase 4, DEC-056 ruling 8), each with the
  * enumerators it waits for. G3 and G6 report such rows as open, not failed.
  */
-function unrunLiveKinds(paths: CensusPaths, built: BuildResult): Map<string, string[]> {
+export function unrunLiveKinds(paths: CensusPaths, built: BuildResult): Map<string, string[]> {
   const universes = loadUniverses(paths);
   const ran = new Set(built.observationFiles.map((f) => f.enumerator));
   const out = new Map<string, string[]>();
@@ -504,11 +564,17 @@ function g3(
   const open: Offender[] = [];
   let unresolvedAxes = 0;
   for (const row of built.rows) {
-    if (row.status === "deferred" || row.disposition || row.aggregate) continue;
+    if (row.status === "deferred" || row.aggregate) continue;
     // A provisional (E01-only) row's exit is its G6 resolution, never a
     // frontier or a state pair (DEC-056 ruling 3). A row that carries a work
     // item names the wave that enumerates its frontier and states (ruling 1).
     if (row.provisional || row.work_item) continue;
+    // A disposition still awaiting owner sign-off closes nothing and fails (R3).
+    if (awaitsOwnerSignoff(row)) {
+      offenders.push({ id: row.id, message: `${row.id}: disposition awaits owner sign-off` });
+      continue;
+    }
+    if (row.disposition) continue;
     // The frontier and states of a row are the live walker's to read: while
     // that walker has not run, the asks stay open (ruling 8).
     const unrun = awaitsUnrun.get(row.kind);
@@ -603,14 +669,28 @@ function g5(built: BuildResult | null): GateResult {
   );
   if (e05.length === 0)
     return { gate: "G5", status: "SKIPPED", summary: "no E05 UI labels yet", offenders: [] };
-  const unlocated = e05.filter(
-    (r) => !r.sources.some((s) => s.enumerator.startsWith("L")) && !r.disposition,
-  );
+  const notLive = e05.filter((r) => !r.sources.some((s) => s.enumerator.startsWith("L")));
+  const unlocated = notLive.filter((r) => !r.disposition);
+  // A disposition still awaiting owner sign-off locates nothing and fails (R3).
+  const unsigned = notLive.filter(awaitsOwnerSignoff);
+  const summary =
+    unsigned.length > 0
+      ? `${unlocated.length} of ${e05.length} executable UI label(s) unlocated (an audited sample; unsigned dispositions fail)`
+      : `${unlocated.length} of ${e05.length} executable UI label(s) unlocated (audited sample, not a hard gate)`;
   return {
     gate: "G5",
-    status: "SOFT",
-    summary: `${unlocated.length} of ${e05.length} executable UI label(s) unlocated (audited sample, not a hard gate)`,
-    offenders: unlocated.map((r) => ({ id: r.id, message: `${r.id}: unlocated` })),
+    status: unsigned.length > 0 ? "FAIL" : "SOFT",
+    summary:
+      unsigned.length > 0
+        ? `${unsigned.length} disposition(s) await owner sign-off; ${summary}`
+        : summary,
+    offenders: [
+      ...unsigned.map((r) => ({
+        id: r.id,
+        message: `${r.id}: unlocated; disposition awaits owner sign-off`,
+      })),
+      ...unlocated.map((r) => ({ id: r.id, message: `${r.id}: unlocated` })),
+    ],
   };
 }
 
@@ -641,7 +721,13 @@ function g6(
   const open: Offender[] = [];
   for (const r of e01Rows) {
     const merged = r.sources.some((s) => s.enumerator !== "E01");
-    if (!merged && !state.overlays.get(r.id)?.recon_resolution && !r.disposition) {
+    const resolved = state.overlays.get(r.id)?.recon_resolution;
+    // A disposition still awaiting owner sign-off explains nothing and fails (R3).
+    if (!merged && !resolved && awaitsOwnerSignoff(r)) {
+      offenders.push({ id: r.id, message: `${r.id}: recon row; disposition awaits owner sign-off` });
+      continue;
+    }
+    if (!merged && !resolved && !r.disposition) {
       const unrun = awaitsUnrun.get(r.kind);
       if (!atLeast(phase, "4") && awaitsLive.has(r.kind)) {
         open.push({
@@ -682,8 +768,10 @@ function g6(
       });
     }
     // A deferred outcome is a deferral: it passes only once the owner has
-    // accepted it (plan 4.6; DEC-056 ruling 2).
-    if (atLeast(phase, "4") && p.status === "deferred" && !p.deferral_accepted_by_owner) {
+    // accepted it (plan 4.6; DEC-056 ruling 2). A schedule line after the
+    // outcome does not lift it (R4-probes F10).
+    const deferred = p.status === "deferred" || p.deferred_outcome === true;
+    if (atLeast(phase, "4") && deferred && !p.deferral_accepted_by_owner) {
       offenders.push({
         id: p.id,
         message: `${p.id}: deferred outcome without an owner-accepted deferral`,
@@ -816,6 +904,16 @@ function g9(paths: CensusPaths, built: BuildResult | null, phase: Phase): GateRe
       }
     }
     const needsDisposition = r.risk !== undefined && riskOverride(policy, r.risk) !== undefined;
+    const below = TIERS.indexOf(r.tier) < TIERS.indexOf(r.target_tier);
+    // A disposition still awaiting owner sign-off closes nothing and fails,
+    // work item or not: the owner's sign-off settles the row (R3).
+    if (awaitsOwnerSignoff(r) && (needsDisposition || (r.status === "active" && below))) {
+      offenders.push({
+        id: r.id,
+        message: `${r.id}: ${r.disposition?.kind} disposition awaits owner sign-off`,
+      });
+      continue;
+    }
     if (needsDisposition && !r.disposition) {
       offenders.push({
         id: r.id,
@@ -823,7 +921,6 @@ function g9(paths: CensusPaths, built: BuildResult | null, phase: Phase): GateRe
       });
       continue;
     }
-    const below = TIERS.indexOf(r.tier) < TIERS.indexOf(r.target_tier);
     if (r.status === "active" && below && !r.disposition && !r.work_item) {
       offenders.push({
         id: r.id,
@@ -832,6 +929,85 @@ function g9(paths: CensusPaths, built: BuildResult | null, phase: Phase): GateRe
     }
   }
   return result("G9", offenders, "no orphan below target", atLeast(phase, "4") ? "FAIL" : "SOFT");
+}
+
+/** The configured game's pak text reader, or null when no game install with paks is found. */
+function defaultPakReader(): ((path: string) => string | null) | null {
+  const game = loadConfig().gamePath;
+  const vfs = game && existsSync(join(game, "addons")) ? PakVirtualFS.get(game) : null;
+  if (!vfs) return null;
+  return (path) => {
+    try {
+      return vfs.readTextFile(path);
+    } catch {
+      return null;
+    }
+  };
+}
+
+/** The configured Workbench image, or null when it is not on this machine. */
+function defaultImage(): Buffer | null {
+  const file = join(loadConfig().workbenchPath, "Workbench", WORKBENCH_EXE);
+  return existsSync(file) ? readFileSync(file) : null;
+}
+
+/**
+ * G11, the pointer gate (PROOF-RULES.md 2.11): every issue the build found in the pointer
+ * files and mechanism rules, plus each script anchor re-read from the paks and each exe
+ * pointer's image hash and signature checked against the installed image. An anchor that
+ * cannot be re-read because no game or image is available fails: it is not shown to resolve.
+ */
+function g11(
+  built: BuildResult | null,
+  sources: { readPak: ((path: string) => string | null) | null; image: Buffer | null },
+): GateResult {
+  if (!built)
+    return { gate: "G11", status: "SKIPPED", summary: "ledger could not be built", offenders: [] };
+  const ev = built.pointers;
+  if (!ev)
+    return {
+      gate: "G11",
+      status: "SKIPPED",
+      summary: `no pointer file and no mechanism rule at build ${built.build.tag}`,
+      offenders: [],
+    };
+  const offenders: Offender[] = ev.issues.map((i) => ({ id: i.id, message: i.message }));
+  if (ev.scriptPointers.length > 0) {
+    if (!sources.readPak) {
+      offenders.push({
+        message: `${ev.scriptPointers.length} script anchor(s) not re-read: no game install with paks (set ENFUSION_GAME_PATH)`,
+      });
+    } else {
+      const cache = new Map<string, string | null>();
+      for (const p of ev.scriptPointers) {
+        if (!cache.has(p.file.path)) cache.set(p.file.path, sources.readPak(p.file.path));
+        for (const m of scriptAnchorProblems(p, cache.get(p.file.path) ?? null))
+          offenders.push({ id: p.row, message: `pointer ${p.id}: ${m}` });
+      }
+    }
+  }
+  if (ev.exePointers.length > 0) {
+    if (!sources.image) {
+      offenders.push({
+        message: `${ev.exePointers.length} exe pointer(s) not checked: the Workbench image is not available (set ENFUSION_WORKBENCH_PATH)`,
+      });
+    } else {
+      const sha = createHash("sha256").update(sources.image).digest("hex");
+      for (const p of ev.exePointers)
+        for (const m of exeAnchorProblems(p, sources.image, sha))
+          offenders.push({ id: p.row, message: `pointer ${p.id}: ${m}` });
+    }
+  }
+  // Only a rule whose state is "passes" passes; an owed rule is counted apart (DEC-124 item 24).
+  const passing = ev.mechanisms.filter((m) => m.state === "passes").length;
+  const owed = ev.mechanisms.filter((m) => m.state === "declared, check owed").length;
+  const failing = ev.mechanisms.filter((m) => m.state === "fails").length;
+  return result(
+    "G11",
+    offenders,
+    `${ev.valid} pointer(s) valid of ${ev.records} in ${ev.files.length} file(s); ${passing} mechanism rule(s) pass, ${owed} declared with check owed, ${failing} fail`,
+    "FAIL",
+  );
 }
 
 // ── Runner ────────────────────────────────────────────────────────────────────
@@ -882,6 +1058,23 @@ export function runGates(paths: CensusPaths, opts: GateOptions = {}): GateRun {
       case "G9":
         gates.push(g9(paths, built, phase));
         break;
+      case "G11": {
+        // Read the paks and the image only when a pointer needs them.
+        const ps = opts.pointerSources ?? {};
+        const ev = built?.pointers;
+        gates.push(
+          g11(built, {
+            readPak:
+              ps.readPak !== undefined
+                ? ps.readPak
+                : ev?.scriptPointers.length
+                  ? defaultPakReader()
+                  : null,
+            image: ps.image !== undefined ? ps.image : ev?.exePointers.length ? defaultImage() : null,
+          }),
+        );
+        break;
+      }
     }
   }
   return {

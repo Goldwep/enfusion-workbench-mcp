@@ -31,11 +31,13 @@
  *
  * Waves W5 and W6 (DEC-068 OD-2, DEC-069 OD-13, phase5-w6-spec.md 2.5):
  *
- *  - `navmeshBake` is a probe-only verb: `-wbModule=WorldEditor -autogenerate
- *    <world> -saveDir <dir>` under a fixed 600 s watchdog that ends only the
- *    process this run started. Until `verb:navmeshBake` is in the allow-list
- *    (the integrator adds it after P-W5-01 passes) it answers GATED.
- *    `navmeshGenerate` keeps refusing MODULE_NOT_SUPPORTED on 1.9.
+ *  - `navmeshBake` is the one navmesh verb (W3): `-wbModule=NavmeshGeneratorMain
+ *    -run -autogenerate <world> -saveDir <dir>` (the argv 1.9.0.42 reads,
+ *    EV-DEC126-003) under a fixed 600 s watchdog that ends only the process this
+ *    run started. It creates save_dir, and a run counts only when a non-empty .nmn
+ *    file was written there. A completed bake is not proven on a live build: until
+ *    `verb:navmeshBake` is in the allow-list it answers GATED (held by the default
+ *    of open question D3; DEC-127, not ruled).
  *  - The CLI plugin candidates of W6 answer GATED until their `plugin:<Name>`
  *    entry is listed (after P-W6-08), and carry per-plugin path rules: paths
  *    to read stay inside the project, output folders lie under the artifacts
@@ -59,7 +61,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { Config } from "../config.js";
 import { DEFAULT_CENSUS_ROOT } from "../census/ledger-io.js";
@@ -70,9 +72,11 @@ import {
   runWorkbench,
   tailLines,
   headlessSpawnBlocker,
+  type ArtefactCheckResult,
   assertNoRefusedSwitches,
 } from "../workbench/cli-runner.js";
 import { buildWorkbenchArgs } from "../workbench/client.js";
+import { spaceFreeArgValue, windowsShortPath, type ShortPathFn } from "../workbench/cli-runner.js";
 import { LaunchWatchdog } from "../workbench/launch-watchdog.js";
 import { inspectProcessWindows, nudgeEnfusionLauncher } from "../workbench/launcher-nudge.js";
 import { WorkbenchLaunchTracker, snapshotSessionDirs } from "../workbench/launch-tracker.js";
@@ -93,13 +97,7 @@ import {
 // ── Verbs ─────────────────────────────────────────────────────────────────────
 
 /** Verbs with a fixed argv template; each needs a `verb:<name>` entry in the allow-list. */
-export const RUN_VERBS = [
-  "openProject",
-  "buildScripts",
-  "navmeshGenerate",
-  "forceSaveAll",
-  "navmeshBake",
-] as const;
+export const RUN_VERBS = ["openProject", "buildScripts", "forceSaveAll", "navmeshBake"] as const;
 export type RunVerb = (typeof RUN_VERBS)[number];
 
 /** navmeshBake's watchdog: the run is ended (its own PID only) after 600 s (DEC-068 OD-2). */
@@ -111,13 +109,27 @@ export interface Gate {
   switch: string;
 }
 
-/** Verbs built ahead of their probe: GATED until the policy entry is listed. */
-export const GATED_VERBS: Readonly<Record<string, Gate>> = {
+/** A gate held by an open item instead of a probe: the clause after "held until". */
+export interface OpenItemGate {
+  open: string;
+  switch: string;
+}
+
+/**
+ * Verbs built ahead of their proof: GATED until the policy entry is listed. navmeshBake's probe
+ * P-W5-01 is resolved (DEC-126 item 4) without a completed bake; it is held by the default of
+ * open question D3 (DEC-127, not ruled).
+ */
+export const GATED_VERBS: Readonly<Record<string, OpenItemGate>> = {
   navmeshBake: {
-    probe: "P-W5-01",
+    open: "a completed bake on a world with a NavmeshWorld entity has been seen",
     switch: "policy.json cli_run.allow_list entry verb:navmeshBake",
   },
 };
+
+/** Said on every navmeshBake run (DEC-126 item 4, EV-DEC126-003). */
+export const NAVMESH_BAKE_UNPROVEN =
+  "A completed navmesh bake has not been proven on a live build (DEC-126 item 4): check the files in save_dir with navmesh header and tiles before using them";
 
 /** The W6 CLI plugin candidates (spec 2.5): GATED until P-W6-08 passes for the class and it is listed. */
 export const GATED_PLUGINS: readonly string[] = [
@@ -199,11 +211,7 @@ export const PLUGIN_VERB = "plugin";
 const GPROJ_VERBS: ReadonlySet<string> = new Set(["openProject", "buildScripts", PLUGIN_VERB]);
 
 /** Verbs whose `target` is an engine resource path (world or prefab), resolved against the project. */
-const RESOURCE_VERBS: ReadonlySet<string> = new Set([
-  "navmeshGenerate",
-  "forceSaveAll",
-  "navmeshBake",
-]);
+const RESOURCE_VERBS: ReadonlySet<string> = new Set(["forceSaveAll", "navmeshBake"]);
 
 /** Default wall-clock budget in seconds — fits one MCP call (H11). */
 export const DEFAULT_CLI_TIMEOUT_S = DEFAULT_TIMEOUT_MS / 1000;
@@ -289,30 +297,6 @@ export function loadCliPolicy(policyPath = join(DEFAULT_CENSUS_ROOT, "policy.jso
  * or a `..` segment (escapes the project's addon roots). Returns an error
  * string or null. Pure — exported for tests.
  */
-/**
- * Whether this Workbench install still has the headless navmesh generator. The install's own
- * command-line page (`Workbench/docs/EnfusionScriptAPI/html/Page_CLI.html`) is the evidence: up to
- * 1.8 it has a NavmeshGeneratorMain section, from 1.9.0.37 on it has none, and there
- * `-wbModule=NavmeshGeneratorMain -run` starts an ordinary Workbench that never exits (seen
- * 2026-11-06). "unknown" when the page is not there to read.
- */
-export function navmeshGeneratorPresence(workbenchPath: string): "present" | "absent" | "unknown" {
-  const page = join(
-    workbenchPath,
-    "Workbench",
-    "docs",
-    "EnfusionScriptAPI",
-    "html",
-    "Page_CLI.html",
-  );
-  try {
-    if (!existsSync(page)) return "unknown";
-    return /NavmeshGeneratorMain/i.test(readFileSync(page, "utf-8")) ? "present" : "absent";
-  } catch {
-    return "unknown";
-  }
-}
-
 export function validateResourceTarget(target: string): string | null {
   if (target.length === 0) return "Target must not be empty";
   if (target.startsWith("-")) return "Target may not start with '-' (looks like a CLI flag)";
@@ -676,6 +660,43 @@ export function checkBakeSaveDir(
   return null;
 }
 
+/** The non-empty .nmn and .ntile files under `dir`, each with its size and mtime; none when unreadable. */
+export function navmeshFiles(dir: string): Map<string, string> {
+  const out = new Map<string, string>();
+  let names: string[];
+  try {
+    names = readdirSync(dir, { recursive: true, encoding: "utf-8" });
+  } catch {
+    return out;
+  }
+  for (const name of names) {
+    if (!/\.(nmn|ntile)$/i.test(name)) continue;
+    try {
+      const st = statSync(join(dir, name));
+      if (st.isFile() && st.size > 0) out.set(name, `${st.size}:${st.mtimeMs}`);
+    } catch {
+      // Gone between the listing and the stat: not an output file.
+    }
+  }
+  return out;
+}
+
+/**
+ * Artefact check for finishRun: at least one non-empty .nmn under `saveDir` is new or changed
+ * against `before` (navmeshFiles taken ahead of the run). Tiles alone are no navmesh.
+ */
+export function bakeArtefactCheck(
+  saveDir: string,
+  before: ReadonlyMap<string, string>,
+): ArtefactCheckResult {
+  const written = [...navmeshFiles(saveDir)].filter(([f, stamp]) => before.get(f) !== stamp);
+  const nmn = written.filter(([f]) => /\.nmn$/i.test(f)).length;
+  return {
+    ok: nmn > 0,
+    detail: `${nmn} .nmn and ${written.length - nmn} .ntile written this run under ${saveDir}`,
+  };
+}
+
 /** A plugin argument key: a letter, then letters, digits, '_' or '-' (`autotest-output-dir`). */
 const PLUGIN_ARG_KEY = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
@@ -695,7 +716,7 @@ export function assertNoForceSettings(args: readonly string[]): void {
 
 export interface PlanInput {
   gproj: string;
-  /** Resource path for navmeshGenerate, forceSaveAll and navmeshBake. */
+  /** Resource path for forceSaveAll and navmeshBake. */
   target?: string;
   /** navmeshBake: the `-saveDir` folder. */
   saveDir?: string;
@@ -740,24 +761,19 @@ export function planFor(verb: RunVerb | typeof PLUGIN_VERB, input: PlanInput): s
       return argv;
     }
     case "navmeshBake":
-      if (!target) throw new Error("navmeshBake needs a target");
-      if (!saveDir) throw new Error("navmeshBake needs save_dir");
-      return [
-        ...buildWorkbenchArgs({ gproj }),
-        "-wbModule=WorldEditor",
-        "-autogenerate",
-        target,
-        "-saveDir",
-        saveDir,
-      ];
-    case "navmeshGenerate":
-      if (!target) throw new Error("navmeshGenerate needs a target");
+      // The one navmesh verb (W3; EV-DEC126-003): the NavmeshGeneratorMain module reads
+      // -run -autogenerate <world.ent> -saveDir <dir>; WorldEditor has no -autogenerate reader
+      // and the form without -saveDir does not finish.
+      if (!target) throw new Error(`${verb} needs a target`);
+      if (!saveDir) throw new Error(`${verb} needs save_dir`);
       return [
         ...buildWorkbenchArgs({ gproj }),
         "-wbModule=NavmeshGeneratorMain",
         "-run",
         "-autogenerate",
         target,
+        "-saveDir",
+        saveDir,
       ];
     case "forceSaveAll":
       if (!target) throw new Error("forceSaveAll needs a target");
@@ -819,13 +835,17 @@ function notAllowlisted(verb: string, what: string, policy: CliPolicy) {
   );
 }
 
-function gated(verb: string, what: string, gate: Gate) {
+function gated(verb: string, what: string, gate: Gate | OpenItemGate) {
+  const [held, next] =
+    "probe" in gate
+      ? [`waits for probe ${gate.probe}`, `Run ${gate.probe}; on a pass the integrator adds the`]
+      : [`is held until ${gate.open}`, `Held until ${gate.open}; the owner then rules on the`];
   return refuse(
     verb,
     "workbench:cli",
     "GATED",
-    `${what} waits for probe ${gate.probe}; it opens when ${gate.switch} is present; nothing was spawned`,
-    `Run ${gate.probe}; on a pass the integrator adds the ${gate.switch}.`,
+    `${what} ${held}; it opens when ${gate.switch} is present; nothing was spawned`,
+    `${next} ${gate.switch}.`,
   );
 }
 
@@ -836,10 +856,12 @@ export interface CliRunOptions {
   policy?: () => CliPolicy;
   /** The artifacts folder output folders must lie under; defaults to {@link defaultArtifactsDir}. */
   artifactsDir?: () => string;
+  /** 8.3 short form of a spaced path (win32); defaults to {@link windowsShortPath}. A fake in tests. */
+  shortPath?: ShortPathFn;
 }
 
 export const WB_CLI_RUN_DESCRIPTION =
-  "Run an allow-listed Workbench command line (policy.json cli_run; else NOT_ALLOWLISTED, or GATED until its probe). Verbs: " +
+  "Run an allow-listed Workbench command line (policy.json cli_run; else NOT_ALLOWLISTED, or GATED until proven). Verbs: " +
   `${[...RUN_VERBS, PLUGIN_VERB].join(", ")}; packAddon, publishAddon only prepared.\n` +
   "Mutating: spawns its own Workbench; paths stay in the project or artifacts folder; Resave plugins need confirm; never -forceSettings; kills only its own child.";
 
@@ -850,6 +872,7 @@ export function registerWbCliRun(
 ): void {
   const readPolicy = options.policy ?? (() => loadCliPolicy());
   const readArtifactsDir = options.artifactsDir ?? (() => defaultArtifactsDir());
+  const shortPath: ShortPathFn = options.shortPath ?? ((p) => windowsShortPath(p));
   server.registerTool(
     "wb_cli_run",
     {
@@ -865,13 +888,13 @@ export function registerWbCliRun(
           .string()
           .optional()
           .describe(
-            "navmeshGenerate / forceSaveAll / navmeshBake: engine resource path (worlds/My.ent) or absolute inside the project folder; no '-' lead, no '..'",
+            "forceSaveAll / navmeshBake: engine resource path (worlds/My.ent) or absolute inside the project folder; no '-' lead, no '..'",
           ),
         save_dir: z
           .string()
           .optional()
           .describe(
-            "navmeshBake: absolute -saveDir folder, inside the project or under the artifacts folder",
+            "navmeshBake (a completed bake is unproven): absolute -saveDir folder, created if missing, inside the project or under the artifacts folder",
           ),
         confirm: z
           .boolean()
@@ -1011,20 +1034,6 @@ export function registerWbCliRun(
           }
         }
 
-        // 1.9 removed the navmesh generator module and its switch: started with it the
-        // Workbench opens normally and never exits, so nothing is launched there.
-        if (
-          verb === "navmeshGenerate" &&
-          navmeshGeneratorPresence(config.workbenchPath) === "absent"
-        ) {
-          return refuse(
-            verb,
-            gprojFull,
-            "MODULE_NOT_SUPPORTED",
-            "navmeshGenerate is not available on this Workbench: its command-line page no longer lists the NavmeshGeneratorMain module (removed in 1.9 together with -autogenerate); nothing was launched",
-          );
-        }
-
         // Path rules need the project folder, its ID and the artifacts folder.
         let ruleCtxCache: PathRuleContext | undefined;
         const ruleCtx = (): PathRuleContext =>
@@ -1033,6 +1042,10 @@ export function registerWbCliRun(
             projectId: readProjectId(readFileSync(gprojFull, "utf-8")),
             artifactsDir: readArtifactsDir(),
           });
+
+        // The plugin as it goes on the command line (white-space-free values) and what was mapped.
+        let argPlugin = plugin;
+        const shortPathNotes: string[] = [];
 
         let saveDir: string | undefined;
         if (verb === "navmeshBake") {
@@ -1049,21 +1062,35 @@ export function registerWbCliRun(
             Object.keys(plugin?.args ?? {}),
           );
           if (keyErr !== null) return refuse(verb, gprojFull, "INVALID_ARGUMENT", keyErr);
+          // White space: the engine cuts a `-key=value` token at the first space and reads the
+          // rest as further switches (cli-runner.ts). An absolute path is mapped to its 8.3
+          // short form when Windows has one; any other value with white space stays refused.
+          // The path rules below still read the values as given (long form).
+          const spaceFree: Record<string, string> = {};
           for (const [k, v] of Object.entries(plugin?.args ?? {})) {
-            // White space too: the engine cuts a `-key=value` token at the first
-            // space and reads the rest as further switches (cli-runner.ts).
-            if (v.includes("\0") || v.includes('"') || /\s/.test(v)) {
+            const mapped = spaceFreeArgValue(v, shortPath);
+            if (mapped === null) {
               return refuse(
                 verb,
                 gprojFull,
                 "INVALID_ARGUMENT",
-                `plugin argument '${k}' must not contain NUL, double quotes or white space`,
+                `plugin argument '${k}' must not contain NUL, double quotes or white space` +
+                  (/\s/.test(v) && isAbsolute(v)
+                    ? " (no 8.3 short form is available for this path)"
+                    : ""),
+              );
+            }
+            spaceFree[k] = mapped.value;
+            if (mapped.from !== undefined) {
+              shortPathNotes.push(
+                `plugin argument '${k}' holds white space: the command line carries its 8.3 short form ${mapped.value} (was ${mapped.from})`,
               );
             }
           }
           // Per-plugin path rules (spec 2.5).
           const pathErr = checkPluginPaths(plugin?.name ?? "", plugin?.args ?? {}, ruleCtx());
           if (pathErr !== null) return refuse(verb, gprojFull, pathErr.code, pathErr.message);
+          if (plugin) argPlugin = { ...plugin, args: spaceFree };
         }
 
         let args: string[];
@@ -1073,7 +1100,7 @@ export function registerWbCliRun(
             target: resourceTarget,
             saveDir,
             configuration,
-            plugin,
+            plugin: argPlugin,
           });
           assertNoRefusedSwitches(args);
           assertNoForceSettings(args);
@@ -1104,7 +1131,7 @@ export function registerWbCliRun(
             changed: null,
             readback: { dryRun: true, executed: false, plugin: plugin?.name, argv: args },
             next: "Nothing was run. This plugin rewrites project files; repeat with confirm:true to run exactly this command line.",
-            warnings: worldGated ? [worldGateMessage] : [],
+            warnings: worldGated ? [...shortPathNotes, worldGateMessage] : [...shortPathNotes],
           });
         }
         if (worldGated) {
@@ -1152,6 +1179,25 @@ export function registerWbCliRun(
           };
         }
 
+        // The bake's folder is created here, after every refusal; what it already holds is
+        // recorded so that only files this run wrote count (H10).
+        let bakeCheck: (() => ArtefactCheckResult) | undefined;
+        if (saveDir !== undefined) {
+          const dir = saveDir;
+          try {
+            mkdirSync(dir, { recursive: true });
+          } catch (e) {
+            return refuse(
+              verb,
+              gprojFull,
+              "INVALID_ARGUMENT",
+              `cannot create save_dir ${dir}: ${e instanceof Error ? e.message : String(e)}`,
+            );
+          }
+          const before = navmeshFiles(dir);
+          bakeCheck = () => bakeArtefactCheck(dir, before);
+        }
+
         const result = await runWorkbench({
           workbenchPath: config.workbenchPath,
           gamePath: config.gamePath,
@@ -1190,9 +1236,10 @@ export function registerWbCliRun(
         }
 
         // Success is derived from evidence, not process state (H10).
-        const outcome = finishRun(result);
+        const outcome = finishRun(result, bakeCheck);
 
-        const notes: string[] = [];
+        const notes: string[] = [...shortPathNotes];
+        if (bakeCheck) notes.push(NAVMESH_BAKE_UNPROVEN, bakeCheck().detail ?? "");
         if (tracker.watchdog?.nudgeOutcome?.enterPosted) {
           notes.push("launcher project picker was auto-confirmed (window restored, Enter posted)");
         }

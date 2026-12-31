@@ -27,4 +27,4 @@ Ledger rows whose `mcp` links name `mcp:action/faction_create.<action>`. A row t
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `file:.conf` |
+| `run` | 1 | T3 1 | `file:.conf` |

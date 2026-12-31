@@ -23,7 +23,7 @@
  * one disappears, so that fixing it forces the list to be updated. Two kinds of
  * defect are checked:
  *
- *   - a switch no measured source knows (`-wbProjectPath` is the one listed today; `-logCRC`,
+ *   - a switch no measured source knows (none is listed today; `-wbProjectPath`, `-logCRC`,
  *     `-noPause` and the dedicated server's scenario switch were fixed and stay guarded below);
  *   - a switch both sources know, passed to Workbench with the wrong meaning
  *     (`-config=<platform>`: Bohemia documents `-config PATH`, a server
@@ -130,7 +130,7 @@ const FILE_CLASS: Record<string, FileClass> = {
   "scripts/live/launch.ts": { role: "workbench", note: "live harness launch plan" },
   "scripts/live/s-a-headless.ts": {
     role: "workbench",
-    note: "S-A launch argv: the old and new project arguments of U1, the module verbs, AddonBuildInfoTool's plugin arguments",
+    note: "S-A launch argv: -gproj, the module verbs, AddonBuildInfoTool's plugin arguments",
   },
   "scripts/live/s-b-scratch-profile.ts": {
     role: "workbench",
@@ -227,6 +227,7 @@ const FILE_CLASS: Record<string, FileClass> = {
  * and is not listed fails `every spawn site is accounted for`.
  */
 const SPAWN_SITES: Record<string, string> = {
+  "src/config.ts": "reg query of the Documents folder (read-only, execFileSync)",
   "src/refactor/byte-edit.ts": "git",
   "src/server-mgmt/launch.ts": "tasklist or similar process probe",
   "src/server-mgmt/stop.ts": "taskkill",
@@ -557,11 +558,11 @@ ${fullTable()}`,
         expect(names.has("gproj"), `${f} names the project with -gproj`).toBe(true);
       }
     }
-    // The one remaining occurrence of the project switch is the S-A script, on purpose (S-A-1).
+    // Was KD-001: the S-A script passed it on purpose in S-A-1, which is removed. No file does now.
     const holders = [
       ...new Set(ALL_HITS.filter((h) => h.name === "wbprojectpath").map((h) => h.file)),
     ];
-    expect(holders).toEqual(["scripts/live/s-a-headless.ts"]);
+    expect(holders).toEqual([]);
   });
 
   it("each listed switch is defective for the reason the list gives", () => {
@@ -617,7 +618,7 @@ ${fullTable()}`,
       expect(
         [...new Set(mine.map((h) => h.file))].sort(),
         `${d.id} ${d.switch}: the files that hold the defective occurrence differ from "files" in the list. ` +
-          `A new file is a new occurrence of a known defect: fix it or add the file (main session); a file that ` +
+          "A new file is a new occurrence of a known defect: fix it or add the file (main session); a file that " +
           `dropped out was fixed: remove it from the entry.
 ${describeHits(mine)}
 ${fullTable()}`,

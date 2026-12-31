@@ -65,7 +65,11 @@ describe("g15 search engine (A256, A264, A265)", () => {
     expect(ts.some((r) => r.enumInfo.name === "TraceSphere")).toBe(false);
     const ok = engine.searchEnums("SCR_SoundEvent", "all", 10);
     expect(ok.some((r) => r.enumInfo.name === "SCR_SoundEvent")).toBe(true);
-    expect(engine.getEnumDeclarationCount()).toBe(0);
+    // W9: top-level enum declarations from the source index are searchable too.
+    expect(engine.getEnumDeclarationCount()).toBeGreaterThan(0);
+    const top = engine.searchEnums("EAccessLevel", "all", 10);
+    expect(top.some((r) => r.enumInfo.name === "EAccessLevel" && r.topLevel === true)).toBe(true);
+    expect(top.find((r) => r.enumInfo.name === "EAccessLevel")?.enumInfo.values.length).toBeGreaterThan(0);
   });
 });
 

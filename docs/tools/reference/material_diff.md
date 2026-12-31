@@ -23,4 +23,4 @@ Ledger rows whose `mcp` links name `mcp:action/material_diff.<action>`. A row th
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T0 1, T2 1 | `api:method/Diff materials`, `file:.emat` |
+| `run` | 2 | T0 1, T3 1 | `api:method/Diff materials`, `file:.emat` |

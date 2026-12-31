@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { compareCodeUnits } from "../census/canon.js";
 import {
+  allShardFiles,
   censusPaths,
   DEFAULT_CENSUS_ROOT,
   ledgerMissing,
@@ -274,7 +275,7 @@ let cache: { signature: string; items: MenuItem[] } | null = null;
 
 function signatureOf(root: string): string {
   const paths = censusPaths(root);
-  return [paths.meta, ...Object.values(paths.shards)]
+  return [paths.meta, ...allShardFiles(paths)]
     .map((f) => {
       if (!existsSync(f)) return "-";
       const s = statSync(f);

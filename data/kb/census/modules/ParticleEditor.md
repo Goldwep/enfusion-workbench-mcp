@@ -1,10 +1,10 @@
 # Census: ParticleEditor
 
-242 rows (6 aggregate excluded).
+260 rows (6 aggregate excluded).
 
 ## What it is
 
-Module ParticleEditor: api 11, diag 1, file 3, link 2, schema 98, setting 16, ui 111. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module ParticleEditor: api 11, diag 1, file 3, link 2, schema 116, setting 16, ui 111. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
@@ -12,8 +12,8 @@ Surfaces:
 - file-type .ptc (file:.ptc): Particle effects definition
 - file-type .ptc Particle System Definition (file:file-type/.ptc Particle System Definition): Text, root EffectDef > Emitters > EmitterDef NAME. 436 in vanilla (2.1 MB), LF, no BOM
 - file-type ParticleEffect resource type config (file:file-type/ParticleEffect resource type config): configs/ResourceTypes/<PLATFORM>/ParticleEffect.conf = empty PTCResourceClass
-- schema-class EffectDef (schema:EffectDef): 442 instances in 442 .ptc files of the 1.9.0.37 paks; root
-- schema-class EmitterDef (schema:EmitterDef): 2423 instances in 442 .ptc files of the 1.9.0.37 paks; nested
+- schema-class EffectDef (schema:EffectDef): 442 instances in 442 .ptc files of the 1.9.0.42 paks; root
+- schema-class EmitterDef (schema:EmitterDef): 2423 instances in 442 .ptc files of the 1.9.0.42 paks; nested
 - dock consoleDock (ui:ParticleEditor/dock/#consoleDock)
 - dock dockWidget (ui:ParticleEditor/dock/#dockWidget)
 - dock dockWidget_2 (ui:ParticleEditor/dock/#dockWidget_2)
@@ -28,11 +28,11 @@ Surfaces:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | api | 10 | 0 | 1 | 0 | 0 | 0 | 11 |
 | diag | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| file | 2 | 0 | 1 | 0 | 0 | 0 | 3 |
+| file | 2 | 0 | 0 | 1 | 0 | 0 | 3 |
 | link | 0 | 1 | 1 | 0 | 0 | 0 | 2 |
-| schema | 1 | 0 | 97 | 0 | 0 | 0 | 98 |
-| setting | 16 | 0 | 0 | 0 | 0 | 0 | 16 |
-| ui | 63 | 36 | 12 | 0 | 0 | 0 | 111 |
+| schema | 1 | 0 | 115 | 0 | 0 | 0 | 116 |
+| setting | 0 | 0 | 16 | 0 | 0 | 0 | 16 |
+| ui | 58 | 41 | 12 | 0 | 0 | 0 | 111 |
 
 ## By kind
 
@@ -52,7 +52,7 @@ Surfaces:
 - property: 1
 - property-group: 20
 - schema-class: 2
-- schema-key: 95
+- schema-key: 113
 - setting-key: 16
 - shortcut: 12
 - tab: 2
@@ -64,7 +64,7 @@ Surfaces:
 
 - destructive: 2
 - mutating: 89
-- safe: 151
+- safe: 169
 
 ## Rows by kind
 
@@ -94,11 +94,11 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:ParticleEditor/dock/#consoleDock | T0/T3 | candidate: gui-automation | none |
-| ui:ParticleEditor/dock/#dockWidget | T0/T3 | candidate: gui-automation | none |
-| ui:ParticleEditor/dock/#dockWidget_2 | T0/T3 | candidate: gui-automation | none |
-| ui:ParticleEditor/dock/#particleTimeGraphDock | T0/T3 | candidate: gui-automation | none |
-| ui:ParticleEditor/dock/#timeLineDock | T0/T3 | candidate: gui-automation | none |
+| ui:ParticleEditor/dock/#consoleDock | T1/T3 | candidate: gui-automation | none |
+| ui:ParticleEditor/dock/#dockWidget | T1/T3 | candidate: gui-automation | none |
+| ui:ParticleEditor/dock/#dockWidget_2 | T1/T3 | candidate: gui-automation | none |
+| ui:ParticleEditor/dock/#particleTimeGraphDock | T1/T3 | candidate: gui-automation | none |
+| ui:ParticleEditor/dock/#timeLineDock | T1/T3 | candidate: gui-automation | none |
 
 ### enum (1)
 
@@ -110,7 +110,7 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| file:.ptc | T2/T3 | candidate: file-format | [find_broken_refs.run](../tools/find_broken_refs.md) read, [find_references.run](../tools/find_references.md) read, [find_unused_resources.run](../tools/find_unused_resources.md) read, [inheritance_chain.run](../tools/inheritance_chain.md) read, [list_resources.run](../tools/list_resources.md) read, [particle.addEmitter](../tools/particle.md) drive, [particle.catalog](../tools/particle.md) read, [particle.cloneEmitter](../tools/particle.md) drive, [particle.copyEmitter](../tools/particle.md) drive, [particle.create](../tools/particle.md) drive, [particle.curves](../tools/particle.md) read, [particle.diff](../tools/particle.md) read, [particle.emitter](../tools/particle.md) read, [particle.emitters](../tools/particle.md) read, [particle.inspect](../tools/particle.md) read, [particle.moveEmitter](../tools/particle.md) drive, [particle.refs](../tools/particle.md) read, [particle.removeEmitter](../tools/particle.md) drive, [particle.renameEmitter](../tools/particle.md) drive, [particle.set](../tools/particle.md) drive, [particle.setCurve](../tools/particle.md) drive, [particle.validate](../tools/particle.md) read, [particle_inspect.run](../tools/particle_inspect.md) read, [project_index_status.run](../tools/project_index_status.md) read, [refactor_remove_unused.run](../tools/refactor_remove_unused.md) read, [resolve_guid.run](../tools/resolve_guid.md) read |
+| file:.ptc | T3/T3 | candidate: file-format | [find_broken_refs.run](../tools/find_broken_refs.md) read, [find_references.run](../tools/find_references.md) read, [find_unused_resources.run](../tools/find_unused_resources.md) read, [inheritance_chain.run](../tools/inheritance_chain.md) read, [list_resources.run](../tools/list_resources.md) read, [particle.addEmitter](../tools/particle.md) drive, [particle.catalog](../tools/particle.md) read, [particle.cloneEmitter](../tools/particle.md) drive, [particle.copyEmitter](../tools/particle.md) drive, [particle.create](../tools/particle.md) drive, [particle.curves](../tools/particle.md) read, [particle.diff](../tools/particle.md) read, [particle.emitter](../tools/particle.md) read, [particle.emitters](../tools/particle.md) read, [particle.inspect](../tools/particle.md) read, [particle.moveEmitter](../tools/particle.md) drive, [particle.refs](../tools/particle.md) read, [particle.removeEmitter](../tools/particle.md) drive, [particle.renameEmitter](../tools/particle.md) drive, [particle.set](../tools/particle.md) drive, [particle.setCurve](../tools/particle.md) drive, [particle.validate](../tools/particle.md) read, [particle_inspect.run](../tools/particle_inspect.md) read, [project_index_status.run](../tools/project_index_status.md) read, [refactor_remove_unused.run](../tools/refactor_remove_unused.md) read, [resolve_guid.run](../tools/resolve_guid.md) read |
 | file:file-type/.ptc Particle System Definition | T0/T3 | candidate: file-format | none |
 | file:file-type/ParticleEffect resource type config | T0/T3 | candidate: file-format | none |
 
@@ -222,23 +222,27 @@ Surfaces:
 | schema:EffectDef | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef | T2/T2 | candidate: file-format | none |
 
-### schema-key (95)
+### schema-key (113)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
 | schema:EffectDef.CastShadow | T2/T2 | candidate: file-format | none |
 | schema:EffectDef.CollisionPreset | T2/T2 | candidate: file-format | none |
+| schema:EffectDef.ControlGraph | T2/T2 | candidate: file-format | none |
 | schema:EffectDef.Emitters | T2/T2 | candidate: file-format | none |
 | schema:EffectDef.LightClipEV | T2/T2 | candidate: file-format | none |
 | schema:EffectDef.LightOffset | T2/T2 | candidate: file-format | none |
 | schema:EffectDef.LightRadius | T2/T2 | candidate: file-format | none |
 | schema:EffectDef.MinFPS | T2/T2 | candidate: file-format | none |
+| schema:EffectDef.Outdated | T2/T2 | candidate: file-format | none |
 | schema:EffectDef.Version | T2/T2 | candidate: file-format | none |
 | schema:EffectDef.WorldRelativeY | T2/T2 | candidate: file-format | none |
+| schema:EmitterDef.AdaptiveCount | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.AirResistance | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.AirResistanceMast | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.AirResistanceRND | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.Alpha | T2/T2 | candidate: file-format | none |
+| schema:EmitterDef.AlphaComp | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.AlphaMast | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.Angles | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.AngularFadeOutEnd | T2/T2 | candidate: file-format | none |
@@ -259,36 +263,32 @@ Surfaces:
 | schema:EmitterDef.ConeAngle | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.ConeAngleMinDist | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.ConeAngleRndRange | T2/T2 | candidate: file-format | none |
+| schema:EmitterDef.CountBias | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.Emissivity | T2/T2 | candidate: file-format | none |
 | schema:EmitterDef.EmittingTime | T2/T2 | candidate: file-format | none |
-| schema:EmitterDef.EnableCollisions | T2/T2 | candidate: file-format | none |
-| schema:EmitterDef.EnableLight | T2/T2 | candidate: file-format | none |
-| schema:EmitterDef.FlipU | T2/T2 | candidate: file-format | none |
-| schema:EmitterDef.FlipV | T2/T2 | candidate: file-format | none |
-| schema:EmitterDef.Friction | T2/T2 | candidate: file-format | none |
 
-55 more: wb_census find with module=ParticleEditor kind=schema-key.
+73 more: wb_census find with module=ParticleEditor kind=schema-key.
 
 ### setting-key (16)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| setting:Particle Editor%2FLogWidget%2FLogView/ContextMask | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_1 | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_16 | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_2 | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_32 | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_4 | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_64 | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_8 | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget/errorsOnly | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget/fontSize | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget/infosOnly | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FLogWidget/warningsOnly | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FPerspectives%2Fdefault/Geometry | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor%2FPerspectives%2Fdefault/State | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor/currentPerspective | T0/T3 | candidate: file-format | none |
-| setting:Particle Editor/legacyOptionsLoaded | T0/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget%2FLogView/ContextMask | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_1 | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_16 | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_2 | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_32 | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_4 | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_64 | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_8 | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget/errorsOnly | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget/fontSize | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget/infosOnly | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FLogWidget/warningsOnly | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FPerspectives%2Fdefault/Geometry | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor%2FPerspectives%2Fdefault/State | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor/currentPerspective | T2/T3 | candidate: file-format | none |
+| setting:Particle Editor/legacyOptionsLoaded | T2/T3 | candidate: file-format | none |
 
 ### shortcut (12)
 
@@ -372,14 +372,14 @@ Surfaces:
 | ui:ParticleEditor/toolbar-button/Preview Panel/Switch World%2Flocal coordinate system | T1/T5 | candidate: execute-action, gui-automation | none |
 | ui:ParticleEditor/toolbar-button/Preview Panel/Turn camera to POI on Mouse Wheel | T1/T5 | candidate: execute-action, gui-automation | none |
 
-## Below target (132)
+## Below target (131)
 
 - T0 to T2: 4
-- T0 to T3: 56
+- T0 to T3: 35
 - T0 to T5: 33
-- T1 to T3: 7
+- T1 to T3: 12
 - T1 to T5: 30
-- T2 to T3: 1
+- T2 to T3: 16
 - T2 to T5: 1
 
 | id | tier | path |
@@ -395,38 +395,37 @@ Surfaces:
 | api:method/Runtime particle entity | T0/T5 | candidate: net-api-handler |
 | api:method/Solo emitter | T0/T5 | candidate: gui-automation |
 | diag:diag-option/Diag menu: particles | T0/T2 | candidate: gui-automation, net-api-handler |
-| file:.ptc | T2/T3 | candidate: file-format |
 | file:file-type/.ptc Particle System Definition | T0/T3 | candidate: file-format |
 | file:file-type/ParticleEffect resource type config | T0/T3 | candidate: file-format |
 | link:enfusion://ParticleEditor | T1/T5 | candidate: cli |
 | link:https://community.bistudio.com/wiki/Arma_Reforger:Particle_Editor | T2/T5 | candidate: file-format |
 | schema:property/Per-emitter LOD range slider | T0/T2 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget%2FLogView/ContextMask | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_1 | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_16 | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_2 | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_32 | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_4 | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_64 | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_8 | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget/errorsOnly | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget/fontSize | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget/infosOnly | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FLogWidget/warningsOnly | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FPerspectives%2Fdefault/Geometry | T0/T3 | candidate: file-format |
-| setting:Particle Editor%2FPerspectives%2Fdefault/State | T0/T3 | candidate: file-format |
-| setting:Particle Editor/currentPerspective | T0/T3 | candidate: file-format |
-| setting:Particle Editor/legacyOptionsLoaded | T0/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget%2FLogView/ContextMask | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_1 | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_16 | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_2 | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_32 | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_4 | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_64 | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget%2FLogView/LogLevel_8 | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget/errorsOnly | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget/fontSize | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget/infosOnly | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FLogWidget/warningsOnly | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FPerspectives%2Fdefault/Geometry | T2/T3 | candidate: file-format |
+| setting:Particle Editor%2FPerspectives%2Fdefault/State | T2/T3 | candidate: file-format |
+| setting:Particle Editor/currentPerspective | T2/T3 | candidate: file-format |
+| setting:Particle Editor/legacyOptionsLoaded | T2/T3 | candidate: file-format |
 | ui:ParticleEditor/control/Effect Panel/Emitters | T1/T5 | candidate: gui-automation |
 | ui:ParticleEditor/control/Effect Panel/Pause | T1/T5 | candidate: gui-automation |
 | ui:ParticleEditor/control/Effect Panel/Restart | T1/T5 | candidate: gui-automation |
 | ui:ParticleEditor/control/Effect Panel/Step | T1/T5 | candidate: gui-automation |
 | ui:ParticleEditor/control/Effect Panel/drop-down menu | T1/T5 | candidate: gui-automation |
-| ui:ParticleEditor/dock/#consoleDock | T0/T3 | candidate: gui-automation |
-| ui:ParticleEditor/dock/#dockWidget | T0/T3 | candidate: gui-automation |
-| ui:ParticleEditor/dock/#dockWidget_2 | T0/T3 | candidate: gui-automation |
-| ui:ParticleEditor/dock/#particleTimeGraphDock | T0/T3 | candidate: gui-automation |
-| ui:ParticleEditor/dock/#timeLineDock | T0/T3 | candidate: gui-automation |
+| ui:ParticleEditor/dock/#consoleDock | T1/T3 | candidate: gui-automation |
+| ui:ParticleEditor/dock/#dockWidget | T1/T3 | candidate: gui-automation |
+| ui:ParticleEditor/dock/#dockWidget_2 | T1/T3 | candidate: gui-automation |
+| ui:ParticleEditor/dock/#particleTimeGraphDock | T1/T3 | candidate: gui-automation |
+| ui:ParticleEditor/dock/#timeLineDock | T1/T3 | candidate: gui-automation |
 | ui:ParticleEditor/menu-item/Pause Effect | T0/T5 | candidate: execute-action, gui-automation |
 | ui:ParticleEditor/menu-item/Rename Emitter | T0/T5 | candidate: file-format |
 | ui:ParticleEditor/menu-item/Repeat Effect | T0/T5 | candidate: execute-action |
@@ -444,11 +443,55 @@ Surfaces:
 | ui:ParticleEditor/panel/Animation Panel | T1/T3 | candidate: gui-automation |
 | ui:ParticleEditor/panel/Animation window (curve editor) | T0/T3 | candidate: file-format |
 | ui:ParticleEditor/panel/Effect Panel | T1/T3 | candidate: gui-automation |
+| ui:ParticleEditor/panel/Effect window (Emitters list) | T0/T3 | candidate: file-format |
 
-72 more: wb_census find with module=ParticleEditor.
+71 more: wb_census find with module=ParticleEditor.
 
-## Dispositions (1)
+## Dispositions (44)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
+| api:method/Place effect in a world | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| file:file-type/.ptc Particle System Definition | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-s001-003 | EV-LB-001 |
+| ui:ParticleEditor/menu/Emitter List Options | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): the Effect panel's emitter-list options menu (recon audio-particle-navmesh.md line 335, gui-automation route, an EXE string at 1.8); no 1.9.0.42 enumerator measures it and only the editor's window shows it. | EV-F4C13-001 |
+| ui:ParticleEditor/menu/Exit | excluded-policy | risk destructive; never invoked by a tool, Appendix B; owner sign-off OI-W8-2 (wave proposal, DEC-076 OI-W8-2, docs/v2/inbox/w8/rows.jsonl); owner signed the excluded-policy class, DEC-123 R3 | EV-DEC123-004 |
+| ui:ParticleEditor/menu/Load Effect | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/menu/New Effect | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/menu/Save Effect | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/module/ParticleEditor | blocked | DEC-120 item 2: the Particle Editor read is refused by design (R6 default); its window opens and the Workbench stays up, but no handler may drive it (DEC-127 D1/D2: gate stays closed) | EV-F4-L2-038 |
+| ui:ParticleEditor/panel/Animation window (curve editor) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:ParticleEditor/panel/Effect window (Emitters list) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:ParticleEditor/panel/Emitter window (property grid) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:ParticleEditor/panel/Log panel | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:ParticleEditor/panel/Preview window | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:ParticleEditor/property-group/Effect root properties | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 367); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EffectDef.*, e.g. schema:EffectDef.LightOffset, schema:EffectDef.MinFPS, schema:EffectDef.CollisionPreset). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: appearance | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 357); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.CenterX, schema:EmitterDef.BillboardingType and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: collisions | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 359); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.EnableCollisions, schema:EmitterDef.TagentialRestitution and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: emission shape | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 355); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.ShapeType and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: emitting time | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 362); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.EmittingTime and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: lifetime | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 361); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.Lifetime and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: light and occlusion | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 364); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.EnableLight and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: physics | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 358); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.Velocity and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: prefab ("3D") particles | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 363); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.Prefab and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: rates | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 356); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.MaxNum, schema:EmitterDef.BirthRate and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter props: texture sheet animation | blocked | R6 default (DEC-042, Particle Editor not driven on 1.9.0.42): a property-grid group of the Particle Editor's Effect/Emitter panel (recon audio-particle-navmesh.md line 360); only a walk of the editor's window shows the grouping. Its keys are measured offline by E10 at 1.9.0.42 (schema:EmitterDef.AnimOnce, schema:EmitterDef.AnimFPS and siblings). | EV-F4C13-001 |
+| ui:ParticleEditor/property-group/Emitter-time master curves | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:ParticleEditor/property-group/Particle-lifetime curves | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
 | ui:ParticleEditor/shortcut/Particle Editor/Exit | excluded-policy | DEC-056 ruling 15: risk destructive (plan 1.4): documented and walked read-only, never committed by a tool; the owner signs the exclusion | EV-P4-exit-002 |
+| ui:ParticleEditor/tool/Toolbar: Change FOV | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Cone Angle Volume | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Emit Source Volume | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Helper Model | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Move Tool | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Movement simulation | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Reset Entity Rotations | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Rotate Tool | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Setup Global Wind | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Show%2FHide Grid | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Show%2FHide Ground (and Ground Material) | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Show%2FHide Stats | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Simulate Low FPS | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Snap Position to Ground | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Stress Test | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Switch World%2FLocal coordinates | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:ParticleEditor/tool/Toolbar: Turn camera to POI on Mouse Wheel | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |

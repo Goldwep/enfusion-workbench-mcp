@@ -4,7 +4,7 @@
 
 ## What it is
 
-Module none: plugin 1. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module none: plugin 1. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 ## By dimension and tier
 
@@ -36,6 +36,8 @@ Module none: plugin 1. Seen in builds 1.8.0.13 to 1.9.0.37.
 | --- | --- | --- |
 | plugin:GenerateFlowMaps#cli:-forcesaveall | T1/T5 | candidate: cli |
 
-## Dispositions (0)
+## Dispositions (1)
 
-No row of this module carries a disposition.
+| id | kind | why | evidence |
+| --- | --- | --- | --- |
+| plugin:GenerateFlowMaps#cli:-forcesaveall | duplicate-of | the plugin script never reads the switch; the only reader is the exe module-args read recorded on cli:-forcesaveall (EV-LB-003) | EV-LB-003 |

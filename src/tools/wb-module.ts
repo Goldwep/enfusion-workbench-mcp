@@ -46,6 +46,7 @@ import {
   TARGET_SCHEMA,
   VocabularyError,
   moduleAllowsRead,
+  moduleAllowsUse,
   parseTarget,
   printTarget,
   type ActionError,
@@ -154,6 +155,9 @@ export const API_ERROR_NEXT =
 /** next for a refused lease: nothing was sent, and wb_launch is refused for the same reason. */
 export const LEASE_HELD_NEXT =
   "Another session holds the Workbench lease (see message); nothing was sent and wb_launch is refused too. Ask the owner which session to stop.";
+/** next for a mutating call refused on a handler build-stamp mismatch (client.ts STAMP_MISMATCH, R4). */
+export const STAMP_MISMATCH_NEXT =
+  "The loaded handlers differ from this server's bundle (see message); nothing was sent. Close Workbench and start it again with wb_launch, which reinstalls them; reads still answer meanwhile.";
 /** next for a refused auto-launch (client.ts AUTOLAUNCH_REFUSED). */
 export const AUTOLAUNCH_REFUSED_NEXT =
   "Workbench is not running and auto-launch was refused (see message); wb_launch with an explicit gprojPath.";
@@ -169,7 +173,7 @@ export const LAUNCH_FAILED_NEXT =
  * caller the wrong way, a next of its own (callers pass it to fail). MODAL_OPEN, LOST and WEDGED
  * keep their names; only a refused connection means Workbench is not running (UNREACHABLE with
  * the shared text). A read that timed out is BUSY and an API error HANDLER_ERROR: Workbench is
- * running in both. A lease, auto-launch, protocol or launch failure stays UNREACHABLE with its own
+ * running in both. A lease, stamp-mismatch, auto-launch, protocol or launch failure stays UNREACHABLE with its own
  * next. Any other error (no WorkbenchError) stays UNREACHABLE.
  */
 export function codeOfClientError(e: unknown): {
@@ -190,6 +194,8 @@ export function codeOfClientError(e: unknown): {
         return { code: "HANDLER_ERROR", message, next: API_ERROR_NEXT };
       case "LEASE_HELD":
         return { code: "UNREACHABLE", message, next: LEASE_HELD_NEXT };
+      case "STAMP_MISMATCH":
+        return { code: "UNREACHABLE", message, next: STAMP_MISMATCH_NEXT };
       case "AUTOLAUNCH_REFUSED":
         return { code: "UNREACHABLE", message, next: AUTOLAUNCH_REFUSED_NEXT };
       case "PROTOCOL_ERROR":
@@ -366,6 +372,12 @@ function shapeOk(args: ModuleArgs, target: string, r: Record<string, unknown>): 
     }
     case "setResource":
       readback = { path: str(r.path), result: truthy(r.result), openedIn: str(r.openedIn) };
+      // A .st that is already the open table: the handler answers ok without an engine call.
+      if (!truthy(r.called) && str(r.message).includes("nothing was switched")) {
+        changed = [];
+        warnings.push(str(r.message));
+        break;
+      }
       changed = [
         {
           path: `${str(r.openedIn) || "WorldEditor"}.openedResource`,
@@ -513,6 +525,15 @@ export function precheck(args: ModuleArgs): ModuleError | { resourcePath?: strin
       "MODULE_NOT_SUPPORTED",
       "the Particle Editor is never read (its module read crashed the Workbench, DEC-042)",
       "use open or front for ParticleEditor",
+    );
+  }
+  if (a === "action" && !moduleAllowsUse(module)) {
+    return fail(
+      a,
+      target,
+      "MODULE_NOT_SUPPORTED",
+      "the Dialogue Editor is reached through open and info only: its presence is unsettled (U8)",
+      "use open or info for DialogueEditor",
     );
   }
   if (a === "close") {

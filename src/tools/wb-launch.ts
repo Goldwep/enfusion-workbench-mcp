@@ -17,9 +17,11 @@ import {
   resolveNoAutolaunchPath,
 } from "../workbench/lease.js";
 import { formatConnectionStatus } from "../workbench/status.js";
-import { handlerErrorMessage } from "../workbench/response.js";
+import { handlerErrorMessage, isHandlerError } from "../workbench/response.js";
 import { openResourceFailed } from "./wb-editor.js";
 import { checkRelativePath } from "../manifest/vocabulary.js";
+import { defaultArtifactsDir } from "../census/source-index.js";
+import { notScratchReason, resolveScratchPath } from "../settings/ini-edit.js";
 
 /** How to open a world with a core-tier tool (wb_open_resource is registered only under ENFUSION_TOOLSET=all). */
 const OPEN_WORLD_HINT = "`wb_module` action `setResource`, module `WorldEditor`, target `path:<world>`";
@@ -63,56 +65,86 @@ function findWorldFiles(modDir: string, maxDepth = 4): string[] {
   return found;
 }
 
+/** Launch-time observations (launcher picker auto-confirmed, dependency warnings) the client recorded. */
+function formatLaunchNotes(client: WorkbenchClient): string {
+  return client.lastLaunchNotes.length > 0
+    ? `\n\n${client.lastLaunchNotes.map((n) => `ℹ️ ${n}`).join("\n")}`
+    : "";
+}
+
+/** The answer for a Workbench whose loaded handlers differ from this server's bundle. */
+function staleHandlersResponse(client: WorkbenchClient, recoveredNote: string) {
+  return {
+    content: [
+      {
+        type: "text" as const,
+        text:
+          "**Workbench Running With Stale Handlers** — NET API is responding, but mutating `wb_*` " +
+          "calls are refused (STAMP_MISMATCH); read-only ones still answer.\n\n" +
+          `Handler build stamp: ${client.lastBuildCheck?.warning ?? "mismatch"}.\n\n` +
+          "No world was opened and the default mod was not changed. Remedy: close Workbench and " +
+          "start it again with wb_launch, which reinstalls the handlers (wb_launch does not " +
+          "reinstall into a running Workbench). If the project's EnfusionMCP handler folder " +
+          "already holds this server's set, `wb_scripts reload` recompiles it in place." +
+          recoveredNote +
+          formatConnectionStatus(client),
+      },
+    ],
+    isError: true,
+  };
+}
+
 export function registerWbLaunch(server: McpServer, config: Config, client: WorkbenchClient): void {
   server.registerTool(
     "wb_launch",
     {
       description:
-        "Launch Arma Reforger Workbench (Arma Reforger Tools). Automatically copies handler scripts " +
-        "into the target mod's Scripts/WorkbenchGame/ directory (so NET API handlers compile as part " +
-        "of the mod), starts the Workbench executable, and waits for the NET API to become available. " +
-        "If the launcher holds at its Projects picker instead of auto-opening the project (waiting for a " +
-        "human click on Open, often minimized), the launch auto-confirms it by restoring the window and " +
-        "posting Enter; a genuine block (picker or 'Missing Addon Dependencies' modal) fails fast with a " +
-        "diagnosis and dependency remedies instead of the full launch timeout. " +
-        "Requires a project: pass gprojPath, or have ENFUSION_DEFAULT_MOD name an addon folder (with a " +
-        ".gproj) under the project path; without either the launch is refused and no addon is guessed. " +
-        "An explicit gprojPath works even while the no-autolaunch marker exists. Launching takes the " +
-        "machine-wide Workbench lease and is refused while another session holds it. Other wb_* tools " +
-        "auto-launch only the default-mod project, and never while the no-autolaunch marker exists; " +
-        "a successful launch with a gprojPath of an addon folder directly under the project path makes " +
-        "that addon the session's default mod (a gprojPath elsewhere leaves the default unchanged). " +
-        "IMPORTANT: When done working with Workbench, remove the handler scripts from the mod before " +
-        "the user publishes: wb_cleanup does it, but it is an extended-tier tool (enable it with " +
-        "ENFUSION_TOOLS=+wb_cleanup under the default core toolset), or delete " +
-        "Scripts/WorkbenchGame/EnfusionMCP/ by hand.",
+        "Launch Arma Reforger Workbench (Arma Reforger Tools). Copies handler scripts into the " +
+        "mod's Scripts/WorkbenchGame/ (they compile with the mod), starts Workbench and waits " +
+        "for the NET API. A Projects picker waiting for a click on Open is auto-confirmed " +
+        "(window restored, Enter posted); a genuine block (picker or 'Missing Addon " +
+        "Dependencies' modal) fails fast with a diagnosis. " +
+        "Requires gprojPath or ENFUSION_DEFAULT_MOD naming an addon folder (with a .gproj) " +
+        "under the project path; otherwise refused, no addon guessed. " +
+        "An explicit gprojPath works even while the no-autolaunch marker exists. " +
+        "Takes the machine-wide Workbench lease; refused while another session holds it. " +
+        "Other wb_* tools auto-launch only the default-mod project, " +
+        "never while the marker exists. " +
+        "A gprojPath of an addon folder directly under the project path " +
+        "becomes the session's default mod. " +
+        "IMPORTANT: before the user publishes, remove the handler scripts: " +
+        "wb_cleanup (extended tier; " +
+        "ENFUSION_TOOLS=+wb_cleanup) or delete " +
+        "Scripts/WorkbenchGame/EnfusionMCP/ " +
+        "by hand.",
       inputSchema: {
         gprojPath: z
           .string()
           .optional()
           .describe(
-            "Path to a .gproj file to open directly. Skips the Workbench launcher screen. " +
-              "Handler scripts are copied into the mod so all wb_* tools work. " +
-              "If omitted, the ENFUSION_DEFAULT_MOD addon's .gproj is used; with no default mod " +
-              "configured the launch is refused, so pass the project you want opened.",
+            "The .gproj to open (skips the launcher screen). " +
+              "Default: the ENFUSION_DEFAULT_MOD " +
+              "addon's .gproj; " +
+              "with neither, the launch is refused.",
           ),
         world: z
           .string()
           .optional()
           .describe(
-            "Project-relative path of a world/scenario to open in the World Editor after launch " +
-              "(e.g., 'worlds/MP/MyMission.ent'); an absolute, `$prefix:` or '..' path is refused " +
-              "before anything is launched. Without an open world most entity/terrain tools " +
-              "have nothing to operate on. If omitted and the mod contains exactly one .ent file, " +
-              "that world is opened automatically; with several, they are listed instead.",
+            "Project-relative world to open after launch (e.g. 'worlds/MP/MyMission.ent'); " +
+              "an absolute, `$prefix:` or '..' path is refused before launching. " +
+              "Omitted: a mod's only .ent is opened; " +
+              "several are listed. " +
+              "Entity/terrain tools need an open world.",
           ),
         forceSettings: z
           .string()
           .optional()
           .describe(
-            "Absolute path of a scratch settings ini to launch with (`-forceSettings <ini>`), so " +
-              "the session does not touch the user's Workbench settings. Used only when this call " +
-              "launches Workbench.",
+            "Path or name of a wb_settings scratch ini (`-forceSettings <ini>`) so the user's " +
+              "Workbench settings stay untouched. Refused unless it is a scratch ini made by " +
+              "wb_settings in the artifacts scratch folder with a matching record. " +
+              "Used only when this call launches Workbench.",
           ),
       },
     },
@@ -136,6 +168,43 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
               isError: true,
             };
           }
+        }
+        // Workbench writes its settings back to the -forceSettings file at exit, so
+        // only a scratch ini wb_settings made may be handed to it (A139).
+        let forceSettingsPath: string | undefined;
+        if (forceSettings !== undefined) {
+          let artifactsRoot: string;
+          try {
+            artifactsRoot = defaultArtifactsDir();
+          } catch (e) {
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text:
+                    "**Launch Refused — forceSettings cannot be checked**\n\n" +
+                    `${e instanceof Error ? e.message : String(e)}\n\nNothing was probed, installed or launched.`,
+                },
+              ],
+              isError: true,
+            };
+          }
+          const abs = resolveScratchPath(forceSettings, artifactsRoot);
+          const why = abs ? notScratchReason(abs, artifactsRoot) : "not a scratch ini name";
+          if (!abs || why) {
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text:
+                    "**Launch Refused — forceSettings is not a wb_settings scratch ini**\n\n" +
+                    `${why}. Make one with wb_settings (a scratch profile) and pass its path.\n\nNothing was probed, installed or launched.`,
+                },
+              ],
+              isError: true,
+            };
+          }
+          forceSettingsPath = abs;
         }
         // An explicit project, or the configured default mod's project. Never
         // a guessed addon: without either, a LAUNCH is refused. A Workbench
@@ -194,6 +263,11 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
           // live-client-04: never report success for a project that is not open.
           await client.assertProjectLoaded(gprojPath);
         }
+        // Stale handlers: every mutating wb_* call is refused (STAMP_MISMATCH, DEC-116), so the
+        // world is not opened, the default mod is left alone, and no success is claimed.
+        if (alreadyRunning && client.lastBuildCheck?.status === "mismatch") {
+          return staleHandlersResponse(client, recoveredNote);
+        }
         if (!alreadyRunning && !gprojPath) {
           // Only an explicit gprojPath may launch while the no-autolaunch
           // marker exists; the default mod is an implicit choice (plan 5.1).
@@ -240,14 +314,49 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
           if ((await client.openProjectMatch(explicitGproj)).match !== "loaded") worldModDir = null;
         }
 
+        // A running Workbench may already have a world open (possibly dirty): do
+        // not replace it with the mod's only world (A047). Read the open world first.
+        // State refuses NO_WORLD when nothing is loaded; an ok answer without a world
+        // path is prefab edit mode (EMCP_WB_Common.NoWorldReason), also left alone.
+        let openWorld: string | null | undefined;
+        let prefabOpen = false;
+        if (alreadyRunning) {
+          try {
+            const st = await client.call<Record<string, unknown>>(
+              "EMCP_WB_World",
+              { action: "state" },
+              { access: "read" },
+            );
+            if (!isHandlerError(st) && typeof st.worldPath === "string") {
+              openWorld = st.worldPath || null;
+              prefabOpen = openWorld === null && st.status === "ok";
+            }
+          } catch {
+            openWorld = undefined;
+          }
+        }
+
         // No world requested: if the mod has exactly one .ent, open it —
         // Workbench itself never auto-opens a world, so a bare launch strands
-        // the editor at the home screen with no world loaded.
+        // the editor at the home screen with no world loaded. In a running
+        // Workbench only when no world is open.
         let worldNote = "";
         if (!world && worldModDir) {
           const ents = findWorldFiles(worldModDir);
           if (ents.length === 1) {
-            world = ents[0];
+            if (alreadyRunning && prefabOpen) {
+              worldNote =
+                "\n\nWorkbench has a prefab open for editing (prefab edit mode) — left it alone. " +
+                `Pass \`world\` explicitly or open one with ${OPEN_WORLD_HINT}.`;
+            } else if (alreadyRunning && openWorld !== null) {
+              worldNote = openWorld
+                ? `\n\nWorkbench already has a world open (**${openWorld}**) — left it alone. ` +
+                  `Pass \`world\` explicitly or open another with ${OPEN_WORLD_HINT}.`
+                : `\n\nCould not read the open world, so \`${ents[0]}\` was not opened automatically. ` +
+                  `Open one with ${OPEN_WORLD_HINT}.`;
+            } else {
+              world = ents[0];
+            }
           } else if (ents.length > 1) {
             worldNote =
               `\n\nThis mod has ${ents.length} worlds — none opened automatically. ` +
@@ -258,9 +367,13 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
 
         if (!alreadyRunning) {
           await client.ensureRunning(explicitGproj ?? undefined, {
-            ...(forceSettings ? { forceSettings } : {}),
+            ...(forceSettingsPath ? { forceSettings: forceSettingsPath } : {}),
             ...(gprojPath ? { requireProject: true } : {}),
           });
+          // The launch may have found a Workbench already up with another handler set loaded.
+          if (client.lastBuildCheck?.status === "mismatch") {
+            return staleHandlersResponse(client, formatLaunchNotes(client));
+          }
         }
         // Remember which addon was requested so other tools default to it
         // (only once the launch was not refused). Consumers resolve defaultMod
@@ -314,10 +427,7 @@ export function registerWbLaunch(server: McpServer, config: Config, client: Work
 
         // Launch-time observations (launcher picker auto-confirmed,
         // dependency visibility warnings) recorded by the client.
-        const launchNotes =
-          client.lastLaunchNotes.length > 0
-            ? `\n\n${client.lastLaunchNotes.map((n) => `ℹ️ ${n}`).join("\n")}`
-            : "";
+        const launchNotes = formatLaunchNotes(client);
 
         return {
           content: [

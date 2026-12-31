@@ -38,12 +38,12 @@ Ledger rows whose `mcp` links name `mcp:action/wb_settings.<action>`. A row that
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `diff` | 2 | T2 1, T5 1 | `file:.ini`, `mcp:action/wb_settings.diff` |
-| `get` | 2 | T2 1, T5 1 | `file:.ini`, `mcp:action/wb_settings.get` |
-| `list` | 2 | T2 1, T5 1 | `file:.ini`, `mcp:action/wb_settings.list` |
+| `diff` | 2 | T3 1, T5 1 | `file:.ini`, `mcp:action/wb_settings.diff` |
+| `get` | 2 | T3 1, T5 1 | `file:.ini`, `mcp:action/wb_settings.get` |
+| `list` | 2 | T3 1, T5 1 | `file:.ini`, `mcp:action/wb_settings.list` |
 | `options` | 1 | T3 1 | `mcp:action/wb_settings.options` |
-| `profile` | 2 | T2 1, T3 1 | `file:.ini`, `mcp:action/wb_settings.profile` |
-| `set` | 2 | T2 1, T3 1 | `file:.ini`, `mcp:action/wb_settings.set` |
+| `profile` | 2 | T3 2 | `file:.ini`, `mcp:action/wb_settings.profile` |
+| `set` | 2 | T3 2 | `file:.ini`, `mcp:action/wb_settings.set` |
 | `shortcuts` | 1 | T3 1 | `mcp:action/wb_settings.shortcuts` |
-| `stores` | 2 | T2 1, T5 1 | `file:.ini`, `mcp:action/wb_settings.stores` |
-| `unset` | 2 | T2 1, T3 1 | `file:.ini`, `mcp:action/wb_settings.unset` |
+| `stores` | 2 | T3 1, T5 1 | `file:.ini`, `mcp:action/wb_settings.stores` |
+| `unset` | 2 | T3 2 | `file:.ini`, `mcp:action/wb_settings.unset` |

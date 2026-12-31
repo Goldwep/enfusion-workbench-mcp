@@ -253,9 +253,9 @@ describe("W3-LOC-2: the localization save guard knows a table by every Id, and f
     );
   });
 
-  it("OpenIn forgets the known table before the Localization Editor is handed a .st", () => {
+  it("OpenIn forgets the known table only after the Localization Editor accepts another .st (A021)", () => {
     const body = method(open, "OpenIn");
-    inOrder(body, ['if (moduleName == "LocalizationEditor")', "EMCP_WB_Localization.Forget();", "owner.SetOpenedResource(path)"], "OpenIn");
+    inOrder(body, ['bool locKnown = moduleName == "LocalizationEditor" && EMCP_WB_Localization.IsKnownPath(path);', "owner.SetOpenedResource(path)", 'if (moduleName == "LocalizationEditor" && !locKnown)', "EMCP_WB_Localization.Forget();"], "OpenIn");
     const forget = method(loc, "Forget");
     inOrder(forget, ['s_sTablePath = "";', "s_aFingerprints = null;", "s_iUnsaved = 0;"], "Forget");
   });

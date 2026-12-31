@@ -33,7 +33,7 @@
  * "CODE: text | next: step" (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Navmesh.json.
  */
 
-class EMCP_WB_NavmeshRequest : JsonApiStruct
+class EMCP_WB_NavmeshRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! status, tile, load, reachable: navmesh project name (default the AIWorld's first)
@@ -75,7 +75,7 @@ class EMCP_WB_NavmeshRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_NavmeshResponse : JsonApiStruct
+class EMCP_WB_NavmeshResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -347,7 +347,7 @@ class EMCP_WB_Navmesh : NetApiHandler
 		string why = "";
 		if (!EMCP_WB_Guard.Project(addonId, projectDir, why))
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why + "; nothing was requested", "install the handlers in the project you have open");
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why + "; nothing was requested", EMCP_WB_Guard.ProjectNextStep(why));
 			return false;
 		}
 		if (!OpenWorld(ctx, resp))
@@ -898,6 +898,7 @@ class EMCP_WB_Navmesh : NetApiHandler
 		EMCP_WB_NavmeshContext ctx = new EMCP_WB_NavmeshContext();
 		if (!ProjectWorld(ctx, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Navmesh.RebuildEntity#bd50e239|else");
 
 		EMCP_WB_EntityRefResult resolved = new EMCP_WB_EntityRefResult();
 		if (!EMCP_WB_EntityRef.Resolve(ctx.m_Api, req.entity, resolved))

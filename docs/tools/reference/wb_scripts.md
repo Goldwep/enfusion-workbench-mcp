@@ -30,6 +30,6 @@ Ledger rows whose `mcp` links name `mcp:action/wb_scripts.<action>`. A row that 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `reload` | 4 | T2 3, T3 1 | `mcp:action/wb_scripts.reload`, `mcp:handler-action/EMCP_WB_Ping.run`, `net:native/IsWorkbenchRunning` |
-| `status` | 4 | T2 2, T3 2 | `mcp:action/wb_scripts.status`, `mcp:handler-action/EMCP_WB_Ping.run`, `net:native/IsWorkbenchRunning` |
-| `validate` | 6 | T2 3, T3 3 | `mcp:action/wb_scripts.validate`, `mcp:handler-action/EMCP_WB_Ping.run`, `net:native/IsWorkbenchRunning` |
+| `reload` | 4 | T3 4 | `mcp:action/wb_scripts.reload`, `mcp:handler-action/EMCP_WB_Ping.run`, `net:native/IsWorkbenchRunning` |
+| `status` | 4 | T3 4 | `mcp:action/wb_scripts.status`, `mcp:handler-action/EMCP_WB_Ping.run`, `net:native/IsWorkbenchRunning` |
+| `validate` | 6 | T3 6 | `mcp:action/wb_scripts.validate`, `mcp:handler-action/EMCP_WB_Ping.run`, `net:native/IsWorkbenchRunning` |

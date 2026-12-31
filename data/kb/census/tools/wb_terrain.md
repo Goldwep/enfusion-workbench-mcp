@@ -14,8 +14,9 @@ Row: mcp:tool/wb_terrain. Tier T2/T2.
 | info | mutating | mcp action 'wb_terrain.info' in WorldEditor under wb_terrain |
 | tile | mutating | mcp action 'wb_terrain.tile' in WorldEditor under wb_terrain |
 
-## Rows linked to this tool (20)
+## Rows linked to this tool (21)
 
+- api:SCR_WorldEditorToolHelper.GetTerrainLandArea/1 (info read)
 - api:SCR_WorldEditorToolHelper.GetTerrainMinMaxY/2 (info drive)
 - api:WorldEditor.GetTerrainBounds/2 (info drive)
 - api:WorldEditorAPI.GetSurfaceMaterials/2 (info drive)

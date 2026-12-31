@@ -54,9 +54,11 @@ import {
   objectNameOf,
   rekeyDockTabs,
   runWalker,
+  stableKeyName,
   stateFor,
   stateKey,
   stateTag,
+  volatileKeyNote,
   type KindNode,
   type LiveKey,
   type LiveKind,
@@ -139,8 +141,51 @@ export function walkAction(w: ModuleWindow, allowOwned: boolean): PlanAction {
   } as unknown as PlanAction;
 }
 
-export function stepId(module: string, state: ObservedState): string {
-  return `p4-l01-snapshot-${module}-${stateTag(state)}`;
+export function stepId(module: string, state: ObservedState, tabPage?: string): string {
+  const base = `p4-l01-snapshot-${module}-${stateTag(state)}`;
+  return tabPage === undefined ? base : `${base}-tab-${tabSlug(module, tabPage)}`;
+}
+
+/** The step-id and folder slug of a tab row id (`ui:<module>/tab/<key path>`). */
+export function tabSlug(module: string, tabPage: string): string {
+  const rest = tabPage.startsWith(`ui:${module}/tab/`)
+    ? tabPage.slice(`ui:${module}/tab/`.length)
+    : tabPage;
+  return (
+    rest
+      .replace(/[^A-Za-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .toLowerCase() || "tab"
+  );
+}
+
+/**
+ * F4 C3 (`--tab-page`): the tab's line and the rows of its page, from a walk taken with the tab
+ * selected. The tab line must carry children_count (its strip names it the selected tab and its
+ * page had no gap); otherwise the answer says why and nothing is emitted. The lines are the tab
+ * and every line whose parent chain reaches it.
+ */
+export function tabPageLines(
+  lines: readonly LiveObservation[],
+  tabPage: string,
+): { lines: LiveObservation[] } | { why: string } {
+  const tab = lines.find((l) => l.kind === "tab" && deriveId(l) === tabPage);
+  if (!tab) return { why: `the walk emits no row ${tabPage}` };
+  if (tab.children_count === undefined)
+    return {
+      why: `${tabPage} carries no children_count: its strip does not name it the selected tab, or its page has a gap`,
+    };
+  const byParent = new Map<string, LiveObservation[]>();
+  for (const l of lines) {
+    if (!l.parent_key) continue;
+    const pid = deriveId(l.parent_key as LiveObservation);
+    const a = byParent.get(pid) ?? [];
+    a.push(l);
+    byParent.set(pid, a);
+  }
+  const out: LiveObservation[] = [tab];
+  for (let i = 0; i < out.length; i++) out.push(...(byParent.get(deriveId(out[i])) ?? []));
+  return { lines: out };
 }
 
 // ── The walk document ────────────────────────────────────────────────────────
@@ -161,6 +206,7 @@ export interface WalkNode {
   childError?: string;
   error?: string;
   sampled?: { kept: number; rule: string };
+  offscreen?: boolean;
   children?: WalkNode[];
 }
 
@@ -325,6 +371,105 @@ function itemsAreData(container: Ctx, rowSample: number): boolean {
   );
 }
 
+// ── Tab pages (F4 C3; DEC-115 draft S1(a)) ───────────────────────────────────
+
+/** `path` is `root` or lies below it (tree paths `0/5/0`). */
+const within = (path: string, root: string): boolean =>
+  path === root || path.startsWith(`${root}/`);
+
+const TABBAR_OBJECT = "qt_tabwidget_tabbar";
+const TAB_STACK_OBJECT = "qt_tabwidget_stackedwidget";
+
+/**
+ * C3-fix: the key candidate of a QTabBar strip, independent of which tab pages are showing. Qt
+ * names every QTabWidget's strip `qt_tabwidget_tabbar`, so a window that shows two strips used to
+ * key them by a window-wide ordinal, and a strip nested in another tab's page (Imageset and Layout:
+ * `...ImageSetEditorDetails.tabWidget.qt_tabwidget_tabbar` inside the outer Details page) appears
+ * and disappears with that tab, changing both strips' keys. The candidate is the strip's object
+ * name qualified by the object names (not Qt class names) of its automation-id path since the
+ * nearest enclosing tab page stack: `ImageSetEditorDetails.tabWidget.qt_tabwidget_tabbar`. A strip
+ * with no named owner since that stack, or not under any tab page stack, keeps the bare object
+ * name, so the single-strip ids already in the census (`tab/qt_tabwidget_tabbar/Details`) are kept.
+ */
+export function stripObjectName(automationId: string | undefined): string | null {
+  if (!automationId) return null;
+  const parts = automationId.split(".");
+  if (parts[parts.length - 1] !== TABBAR_OBJECT) return objectNameOf(automationId, "QTabBar");
+  const stack = parts.lastIndexOf(TAB_STACK_OBJECT, parts.length - 2);
+  if (stack < 0) return TABBAR_OBJECT;
+  const owners = parts.slice(stack + 1, -1).filter((s) => objectNameOf(s, undefined) !== null);
+  return owners.length ? [...owners, TABBAR_OBJECT].join(".") : TABBAR_OBJECT;
+}
+
+/** The note on a tab row that claims its page. */
+export const TAB_PAGE_NOTE =
+  "children are the rows of the tab's page, read with this tab selected; the strip's accessible name names the selected tab (DEC-115 draft S1(a))";
+
+/**
+ * The selected tab of a QTabBar strip and the page it shows, or why there is none. A Qt tab
+ * widget is a node with two children the walk shows (1.9.0.42 Imageset walk, EV-P4-9-057): the
+ * strip (`Tab`, class QTabBar, its TabItems below) and the page stack (class QStackedWidget,
+ * `qt_tabwidget_stackedwidget`). The walk records no SelectionItem state, so the selected tab is
+ * the one TabItem whose name equals the strip's own name (Qt's tab bar reports its current tab's
+ * text as its name; L03 notes the same). The page is the stack's one child not offscreen.
+ */
+function selectedTabPage(strip: Ctx): { tab: Ctx; page: Ctx } | { why: string } {
+  if (strip.n.controlType !== "Tab" || strip.n.className !== "QTabBar")
+    return { why: "not a QTabBar strip" };
+  const stripName = nameOf(strip.n);
+  if (stripName === "") return { why: "the strip has no name to name its selected tab" };
+  const hits = strip.kids.filter((k) => k.n.controlType === "TabItem" && nameOf(k.n) === stripName);
+  if (hits.length !== 1)
+    return { why: `${hits.length} tabs carry the strip's name ${JSON.stringify(stripName)}` };
+  const stacks = (strip.parent?.kids ?? []).filter((k) => k.n.className === "QStackedWidget");
+  if (stacks.length !== 1) return { why: `${stacks.length} page stacks beside the strip` };
+  const pages = stacks[0].kids.filter((k) => k.n.offscreen !== true);
+  if (pages.length !== 1) return { why: `${pages.length} visible pages in the stack` };
+  return { tab: hits[0], page: pages[0] };
+}
+
+/**
+ * DEC-115 draft S1(a): a tab's children are the rows of its page, read while the tab is selected,
+ * with their parent set to the tab row. For each QTabBar strip whose selected tab and page are
+ * known, every row inside the page whose row parent lies outside it moves under the tab row (keys
+ * are final: only the parent link moves, as in pass B2). The tab's gap is then the page's: a gap
+ * raised inside the page that landed on a row outside it (a deferred node, a skipped data item, an
+ * out-of-scope node) means a child was not emitted. Unselected tabs keep their gap. Dock tab strips
+ * (QMainWindowTabBar, the document DockingTabBar) are not claimed: their pages are docks and
+ * editors whose rows other sources parent to the window. Mutates `rows`.
+ */
+function claimTabPages(
+  rows: Row[],
+  gapEvents: ReadonlyArray<{ path: string; sink: Row | null }>,
+  stats: SnapshotStats,
+): void {
+  const rowAt = new Map<string, Row>();
+  for (const r of rows) rowAt.set(r.c.path, r);
+  const strips = new Set<Ctx>();
+  for (const r of rows)
+    if (r.kind === "tab" && r.c.n.controlType === "TabItem" && r.c.parent) strips.add(r.c.parent);
+  for (const strip of strips) {
+    const sel = selectedTabPage(strip);
+    if ("why" in sel) continue;
+    const tabRow = rowAt.get(sel.tab.path);
+    if (!tabRow || tabRow.kind !== "tab") continue;
+    const pagePath = sel.page.path;
+    for (const r of rows) {
+      if (r === tabRow || !within(r.c.path, pagePath)) continue;
+      const p = r.parent;
+      if (p && within(p.c.path, pagePath)) continue;
+      if (p) p.kids.splice(p.kids.indexOf(r), 1);
+      r.parent = tabRow;
+      tabRow.kids.push(r);
+    }
+    tabRow.gap = gapEvents.some(
+      (e) => within(e.path, pagePath) && !(e.sink && within(e.sink.c.path, pagePath)),
+    );
+    tabRow.notes.push(TAB_PAGE_NOTE);
+    stats.tabsClaimed.push(sel.tab.path);
+  }
+}
+
 export interface SnapshotInput {
   module: string;
   state: ObservedState;
@@ -345,6 +490,8 @@ export interface SnapshotStats {
   dataItemsSkipped: number;
   sampledContainers: string[];
   childrenCounted: number;
+  /** F4 C3: tab rows that claim their page's rows (the selected tab of a QTabBar strip). */
+  tabsClaimed: string[];
   incomplete: boolean;
 }
 
@@ -375,12 +522,22 @@ export function snapshotLines(
     dataItemsSkipped: 0,
     sampledContainers: [],
     childrenCounted: 0,
+    tabsClaimed: [],
     incomplete: doc.completed === false || doc.partial === true,
   };
 
   // Pass A: classify every node; rows form a tree of their own (nearest emitted ancestor).
   const rows: Row[] = [];
   const sink = { gap: false };
+  /**
+   * F4 C3: where each gap was raised and which row took it (null: the root sink). A tab that
+   * claims its page needs to know whether a gap below the page landed on a row outside it.
+   */
+  const gapEvents: Array<{ path: string; sink: Row | null }> = [];
+  const markGap = (path: string, gapSink: { gap: boolean }): void => {
+    gapSink.gap = true;
+    gapEvents.push({ path, sink: gapSink === sink ? null : (gapSink as Row) });
+  };
   const visit = (c: Ctx, parentRow: Row | null, gapSink: { gap: boolean }): void => {
     stats.nodes++;
     const n = c.n;
@@ -425,7 +582,7 @@ export function snapshotLines(
     if (isItem && !inGrid && !pageItem) {
       if (parent === null || itemsAreData(parent, rowSample)) {
         stats.dataItemsSkipped++;
-        gapSink.gap = true;
+        markGap(c.path, gapSink);
         return;
       }
     }
@@ -467,7 +624,7 @@ export function snapshotLines(
       return; // folded into its editable sibling's label_raw
     } else if ("outOfScope" in verdict) {
       stats.outOfScope++;
-      gapSink.gap = true;
+      markGap(c.path, gapSink);
       for (const k of c.kids) visit(k, parentRow, gapSink);
       return;
     } else {
@@ -480,10 +637,10 @@ export function snapshotLines(
         row.notes.push("a named Group has no row in design 1.2; recorded as a panel");
       } else {
         if (!(WRAPPER_TYPES.has(ct) && name === "")) {
-          gapSink.gap = true;
+          markGap(c.path, gapSink);
           stats.deferred.push(`${c.path} ${verdict.deferred}`);
         } else if (ownGap) {
-          gapSink.gap = true;
+          markGap(c.path, gapSink);
         }
         for (const k of c.kids) visit(k, parentRow, gapSink);
         return;
@@ -532,9 +689,15 @@ export function snapshotLines(
   visit(root, null, sink);
 
   // Pass B: keys, in document order (a parent's key is final before its children read it).
+  // C3-fix: a QTabBar strip's candidate is its qualified object name (`stripObjectName`), so a
+  // strip nested in another tab's page keys the same whether or not that page is showing.
+  const candOf = (r: Row): string | null =>
+    r.nameVolatile === "strip" && r.c.n.className === "QTabBar"
+      ? stripObjectName(r.c.n.automationId)
+      : objectNameOf(r.c.n.automationId, r.c.n.className || r.c.n.controlType);
   const objectCount = new Map<string, number>();
   for (const r of rows) {
-    const cand = objectNameOf(r.c.n.automationId, r.c.n.className || r.c.n.controlType);
+    const cand = candOf(r);
     if (cand) objectCount.set(`${r.kind}|${cand}`, (objectCount.get(`${r.kind}|${cand}`) ?? 0) + 1);
   }
   const ordinals = new Map<string, number>();
@@ -560,10 +723,14 @@ export function snapshotLines(
     const ancestors = chain(r.parent);
     const fullName =
       r.dismissed !== undefined || r.nameVolatile ? "" : normalizeLabel(r.labelRaw ?? "");
-    const name = foldLiveCounts(fullName);
-    if (name !== fullName)
+    const counted = foldLiveCounts(fullName);
+    if (counted !== fullName)
       r.notes.push("the parenthesised count in the name is live data; the key omits it");
-    const cand = objectNameOf(n.automationId, cls);
+    // F4 C3(c): a build string, an item count or coordinates key by their stable part.
+    const stable = stableKeyName(counted);
+    if (stable.rule) r.notes.push(volatileKeyNote(stable.rule));
+    const name = stable.name;
+    const cand = candOf(r);
     const unique = cand !== null && objectCount.get(`${r.kind}|${cand}`) === 1;
     let ordinal: number | undefined;
     if (!(cand && unique) && name === "") {
@@ -571,7 +738,10 @@ export function snapshotLines(
       ordinal = (ordinals.get(k) ?? 0) + 1;
       ordinals.set(k, ordinal);
     }
-    const idn = chooseKey(
+    const qualifiedStrip = cand !== null && unique && cand.includes(".");
+    const idn: ReturnType<typeof chooseKey> = qualifiedStrip
+      ? { key: { object_name: cand } }
+      : chooseKey(
       {
         automationId: n.automationId,
         className: cls,
@@ -626,6 +796,9 @@ export function snapshotLines(
       top.kids.push(r);
     }
   }
+
+  // Pass B3 (F4 C3; DEC-115 draft S1(a)): the selected tab of a QTabBar strip claims its page.
+  claimTabPages(rows, gapEvents, stats);
 
   // Pass C: children_count where every child was emitted and shares the parent's state.
   const counts = new Map<Row, number>();
@@ -745,12 +918,15 @@ export const realWalkKernel: WalkKernel = async (req) => {
 
 export function snapshotStep(
   kernel: WalkKernel,
-  o: { module: string; state: ObservedState; allowOwned: boolean },
+  o: { module: string; state: ObservedState; allowOwned: boolean; tabPage?: string },
 ): WalkerStep {
   const w = moduleWindow(o.module);
   return {
-    id: stepId(o.module, o.state),
-    title: `passive accessibility snapshot of the ${o.module} window`,
+    id: stepId(o.module, o.state, o.tabPage),
+    title:
+      o.tabPage === undefined
+        ? `passive accessibility snapshot of the ${o.module} window`
+        : `passive accessibility snapshot of the ${o.module} window with ${o.tabPage} selected; only that tab and its page are emitted`,
     risk: "read-only",
     timeout_ms: L01_BOUNDS.budgetMs + 4 * L01_BOUNDS.callTimeoutMs + KILL_GRACE_MS,
     expected: `one uia-read of the unowned ${w.className} window matching ${w.titlePattern}; every node becomes a window, dock, panel, tab, toolbar, control, property-group, status-item or dismissed row${w.unverified ? ` (${w.unverified})` : ""}`,
@@ -759,7 +935,7 @@ export function snapshotStep(
     side_effects: [],
     rollback: "none: a passive read; the walk file stays in the run folder",
     plan: ({ allowOwned }) => [walkAction(w, allowOwned)],
-    run: (ctx: WalkerStepContext) => runSnapshot(kernel, ctx, o.module, w),
+    run: (ctx: WalkerStepContext) => runSnapshot(kernel, ctx, o.module, w, o.tabPage),
   };
 }
 
@@ -768,6 +944,7 @@ async function runSnapshot(
   ctx: WalkerStepContext,
   module: string,
   w: ModuleWindow,
+  tabPage?: string,
 ) {
   const { state, allowOwned, runDir, ph } = ctx.opts;
   const outPath = join(runDir, `${ENUMERATOR}-${module}-${stateTag(state)}-walk.json`);
@@ -799,7 +976,20 @@ async function runSnapshot(
       `the walker refused the target: ${doc.reason ?? "no reason given"}`,
     );
   const sha256 = createHash("sha256").update(done.text, "utf-8").digest("hex");
-  const { lines, stats } = snapshotLines(doc, { module, state, sha256, allowOwned });
+  const { lines: all, stats } = snapshotLines(doc, { module, state, sha256, allowOwned });
+  let lines = all;
+  let tabNote = "";
+  if (tabPage !== undefined) {
+    const t = tabPageLines(all, tabPage);
+    if ("why" in t)
+      return {
+        status: "fail" as const,
+        summary: `--tab-page: ${t.why}; nothing emitted`,
+        artifacts: [{ path: outPath, sha256 }],
+      };
+    lines = t.lines;
+    tabNote = `; --tab-page ${tabPage}: ${lines.length} of ${all.length} rows emitted (the tab and its page)`;
+  }
   ctx.emit(lines);
   const kinds = Object.entries(stats.byKind)
     .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -808,7 +998,8 @@ async function runSnapshot(
   const summary =
     `${stats.nodes} nodes -> ${stats.rows} rows (${kinds}); dismissed ${stats.dismissed}, folded ${stats.folded}, ` +
     `deferred ${stats.deferred.length}, out of scope ${stats.outOfScope}, data items skipped ${stats.dataItemsSkipped}, ` +
-    `sampled containers ${stats.sampledContainers.length}, children_count on ${stats.childrenCounted}` +
+    `sampled containers ${stats.sampledContainers.length}, children_count on ${stats.childrenCounted}, tabs claimed ${stats.tabsClaimed.length}` +
+    tabNote +
     `${stats.incomplete ? `; INCOMPLETE walk (${doc.stop_reason ?? "partial"})` : ""}`;
   return {
     status:
@@ -830,7 +1021,14 @@ export function makeL01Def(kernel: WalkKernel = realWalkKernel): WalkerDef {
     script: SCRIPT,
     session: SESSION,
     defaultModule: "WorldEditor",
-    steps: ({ module, state, allowOwned }) => [snapshotStep(kernel, { module, state, allowOwned })],
+    steps: ({ module, state, allowOwned, tabPage }) => [
+      snapshotStep(kernel, {
+        module,
+        state,
+        allowOwned,
+        ...(tabPage !== undefined ? { tabPage } : {}),
+      }),
+    ],
   };
 }
 

@@ -1,7 +1,7 @@
 # world_diff
 
 ```text
-Semantic diff between two Enfusion text files (typically `.ent` worlds or `.layer` files). Groups direct-child entities by stable key (id → type+position → array index) and reports added/removed/moved/modified buckets. Useful for reviewing what changed between two versions of a layer before merging from a beta branch. Pure file I/O — no project-index required.
+Semantic diff between two Enfusion text files (typically `.ent` worlds or `.layer` files). Groups the placed entities (every top-level block of a `.layer`, members of a `$grp` group one by one; the direct children of the single root of an `.ent`) by stable key (id → type+position → array index) and reports added/removed/moved/modified buckets. Useful for reviewing what changed between two versions of a layer before merging from a beta branch. Both files must sit under a configured project, workshop, core, game or extracted-data root and be at most 8 MiB. Pure file I/O — no project-index required.
 ```
 
 | Field | Value |
@@ -25,4 +25,4 @@ Ledger rows whose `mcp` links name `mcp:action/world_diff.<action>`. A row that 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T2 2 | `file:.ent`, `file:.layer` |
+| `run` | 2 | T2 1, T3 1 | `file:.ent`, `file:.layer` |

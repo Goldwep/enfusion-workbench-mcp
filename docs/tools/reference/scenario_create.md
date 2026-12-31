@@ -15,7 +15,7 @@ Create a scenario element in the live Workbench scene. Use type='objective' for 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `type` | string | yes | Action discriminator. 'objective' = Scenario Framework objective (SP/co-op). 'base' = Conflict military base (MP). One of: `base`, `objective`. |
-| `position` | string | no | World position as 'x y z' (e.g. '1234 0 5678'). Omit to place at the current camera position. |
+| `position` | string | no | World position as 'x y z' or 'x, y, z' (e.g. '1234 0 5678'). Omit to place at the current camera position. |
 | `taskType` | string | no | (objective) Objective type. Determines which LayerTask and Slot prefabs are used. One of: `kill`, `clearArea`, `destroy`. |
 | `taskName` | string | no | (objective) Short identifier used as entity name prefix and task title (e.g. 'Eliminate_Patrol'). No spaces — use underscores. All placed entity names derive from this. |
 | `description` | string | no | (objective) Task description shown to the player in the task list. |

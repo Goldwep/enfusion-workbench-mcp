@@ -448,7 +448,7 @@ export async function ensureSourceIndex(
   if (!vfs)
     return {
       status: "no-data",
-      reason: `NO DATA: no .pak files under the game install's addons folder`,
+      reason: "NO DATA: no .pak files under the game install's addons folder",
     };
   const index = buildSourceIndex(vfs, { build });
   saveSourceIndex(index, { file: path });

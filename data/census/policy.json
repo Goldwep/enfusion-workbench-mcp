@@ -698,11 +698,19 @@
     }
   },
   "cli_run": {
-    "$comment": "wb_cli_run v2 (DEC-048 package B) runs only the verbs and CLI plugins listed here; every other run verb is NOT_ALLOWLISTED; packAddon and publishAddon are prepare-only (argv shown, nothing spawned) and bypass the list by design. Written by the main session. Entries: verb:openProject (-gproj with -exitAfterInit: exits by itself, DEC-033 U1), verb:buildScripts (-gproj -wbModule=ScriptEditor -validate=<CFG>: the harness ends the process on 'Script validation successful.', DEC-035), plugin:AddonBuildInfoTool (-wbModule=ResourceManager -plugin=AddonBuildInfoTool with -addonPath= in one token, DEC-037). Without the -wbModule switch neither runs on 1.9.0.37: Workbench idles to the timeout (2026-11-14, docs/v2/inbox/phase7/cli-battery-1.9.md). Not listed until measured: navmeshGenerate, forceSaveAll, -buildData (unresolved, DEC-047 L7). Publish and Workshop verbs are never listed (plan 5.7).",
+    "$comment": "wb_cli_run v2 (DEC-048 package B) runs only the verbs and CLI plugins listed here; every other run verb is NOT_ALLOWLISTED; packAddon and publishAddon are prepare-only (argv shown, nothing spawned) and bypass the list by design. Written by the main session. Entries: verb:openProject (-gproj with -exitAfterInit: exits by itself, DEC-033 U1), verb:buildScripts (-gproj -wbModule=ScriptEditor -validate=<CFG>: the harness ends the process on 'Script validation successful.', DEC-035), plugin:AddonBuildInfoTool (-wbModule=ResourceManager -plugin=AddonBuildInfoTool with -addonPath= in one token, DEC-037). Without the -wbModule switch neither runs on 1.9.0.37: Workbench idles to the timeout (2026-11-14, docs/v2/inbox/phase7/cli-battery-1.9.md). Not listed: navmeshBake (held by the default of open question D3 (DEC-127, not ruled) until a completed bake on a world with a NavmeshWorld entity has been seen) and forceSaveAll (until measured). Publish and Workshop verbs are never listed (plan 5.7).",
     "allow_list": ["verb:openProject", "verb:buildScripts", "plugin:AddonBuildInfoTool"],
     "plugin_args": {
-      "$comment": "The argument keys wb_cli_run may pass to a listed CLI plugin as -key=value (DEC-048 package B, review finding B-1: a key is never a Workbench switch). AddonBuildInfoTool: addonPath and ciInfoDst, the two keys S-A-9 and S-A-10 passed (DEC-036, DEC-037). Both are required and path-ruled in wb-cli-run.ts PLUGIN_PATH_RULES (total audit live-client-03): addonPath is the project folder itself, ciInfoDst an absolute .json file under the artifacts folder.",
-      "AddonBuildInfoTool": ["addonPath", "ciInfoDst"]
+      "$comment": "The argument keys wb_cli_run may pass to a listed CLI plugin as -key=value (DEC-048 package B, review finding B-1: a key is never a Workbench switch). AddonBuildInfoTool: addonPath and ciInfoDst, the two keys S-A-9 and S-A-10 passed (DEC-036, DEC-037). Both are required and path-ruled in wb-cli-run.ts PLUGIN_PATH_RULES (total audit live-client-03): addonPath is the project folder itself, ciInfoDst an absolute .json file under the artifacts folder. The eight W6 candidates (phase5-w6-spec.md 2.5) carry their keys as the vanilla RunCommandline bodies spell them (ledger plugin-cli-arg rows, GetCmdLine quotes); a key list opens nothing by itself: each class still answers GATED until its plugin: entry is on allow_list, which waits for P-W6-08 (runbook G-14). Path rules for these keys are PLUGIN_PATH_RULES in wb-cli-run.ts.",
+      "AddonBuildInfoTool": ["addonPath", "ciInfoDst"],
+      "SCR_PrefabValidatorPlugin": ["validatePaths"],
+      "SearchXOBPlugin": [],
+      "ResourceTestPlugin": ["resources", "autotest-output-dir"],
+      "WorldTestPlugin": ["world", "wait"],
+      "WorldDataExport": ["world", "type", "saveDir", "excludehills"],
+      "ResourceProcessorPlugin": ["FileTypes", "PathContains", "PathEndsWith", "PathStartsWith"],
+      "ResavePlugin": ["addonPath", "extension"],
+      "ResaveMetaPlugin": ["addonPath", "extension"]
     }
   },
   "plugin_run_allow_list": {
@@ -718,7 +726,8 @@
     "allow_list": [
       ["WorldEditor", "SCR_SnapAndOrientToTerrainPlugin"],
       ["ScriptEditor", "SCR_CopyClassAndMethodPlugin"],
-      ["ScriptEditor", "SCR_DebugLinePlugin"]
+      ["ScriptEditor", "SCR_DebugLinePlugin"],
+      ["ResourceManager", "NewMlodBakerPlugin"]
     ]
   },
   "execute_action": {
@@ -869,7 +878,14 @@
     ]
   },
   "deny_lists": {
-    "$comment": "Appendix B. Three lists because opening a dialog and committing it are different risks.",
+    "$comment": "Appendix B, signed by the owner 2026-12-18 (DEC-123, ruling R2 \"Sign as proposed\"): the list of docs/v2/inbox/phase7/deny-list-proposal.md section 5 replaces the unsigned seed. Three lists because opening a dialog and committing it are different risks. Each list's unverified_guards names the signed labels no live census enumerator has seen (they cannot be seen without publishing, packing or logging in, or the opener has not been found at 1.9.0.42); they stay on the list as guards. Every other label is live-verified (scripts/audit/live-safety.ts).",
+    "$signed": {
+      "by": "owner",
+      "date": "2026-12-18",
+      "ruling": "DEC-123",
+      "source": "docs/v2/inbox/phase7/deny-list-proposal.md section 5",
+      "evidence": ["EV-W12-025", "EV-W12-028"]
+    },
     "openers_main_never_invokes": {
       "$comment": "The dialog behind each is still censused: the owner clicks the opener after an in-chat go, main reads the open dialog, the owner closes it with Cancel.",
       "labels": [
@@ -879,12 +895,44 @@
         "Pack Project",
         "Publish Project",
         "Publish to Workshop",
-        "Login"
+        "Login",
+        "Save with Options",
+        "User Profile",
+        "Import Shapefile",
+        "CSV Object Import",
+        "Login/Logout",
+        "Save As",
+        "Save as prefab",
+        "Import",
+        "Import Table",
+        "Export Table",
+        "Import Recording...",
+        "Export Recording..."
+      ],
+      "unverified_guards": [
+        "Create Terrain",
+        "Pack Project",
+        "Publish Project",
+        "Login",
+        "Login/Logout"
       ]
     },
     "never_invoked_by_any_tool": {
       "$comment": "A human commits. Credential fields are never typed into (plan 1.3).",
-      "labels": ["Remove from Workshop", "Publish:confirm", "Login:confirm"],
+      "labels": [
+        "Remove from Workshop",
+        "Publish:confirm",
+        "Login:confirm",
+        "Check Pending Invitations",
+        "VCS Commit",
+        "Publish Project:confirm",
+        "Forgot Password?"
+      ],
+      "unverified_guards": [
+        "Publish:confirm",
+        "Login:confirm",
+        "Publish Project:confirm"
+      ],
       "cli_switches": ["-wbBackendLogin"]
     },
     "local_destructive_confirmation_required": {
@@ -898,6 +946,48 @@
         "Create World:confirm",
         "Create Terrain:confirm",
         "Save World As:confirm",
+        "Pack Project:confirm",
+        "From World Delete",
+        "From Prefab Shift+Delete",
+        "Apply Changes to Prefab",
+        "Save RDB Cache",
+        "Bake MLOD Texture",
+        "Export Map data",
+        "Build shore map",
+        "Map Exporter",
+        "Regenerate river flow-maps",
+        "Generate projectile wind data",
+        "Export Geographic Data",
+        "Export Terrain Statistics",
+        "Missing Ruin Prefabs Creator",
+        "Ruin Prefab Assigner",
+        "Prefab Structure Creation",
+        "Prefab Structure Filling",
+        "Update All Editable Prefabs",
+        "Create/Update Selected Editable Prefabs",
+        "Register Placeable Entities...",
+        "Entities Setup",
+        "Terrain Entity Variant Replacement",
+        "[Experimental] World Entity Setup (LOAD the world after this, do NOT save!)",
+        "Save All",
+        "Reimport resource",
+        "File System Dump",
+        "Batch resource processor",
+        "Batch texture processor",
+        "Re-Save Tool",
+        "Re-Save Meta Tool",
+        "Localise Selected Files",
+        "Image Set Generator",
+        "Generate Class from Layout",
+        "Export Assets",
+        "Data To Spreadsheet plugin",
+        "Delete Item",
+        "Delete Image",
+        "Bake Recording to TXA...",
+        "Resave Workspaces..."
+      ],
+      "unverified_guards": [
+        "Create Terrain:confirm",
         "Pack Project:confirm"
       ],
       "cli_switches": ["-clearSettings"]
@@ -906,7 +996,10 @@
       "api": ["RunCommandline", "Workbench.Exit"]
     },
     "development_only_never_shipped_enabled": {
-      "api": ["Workbench.RunCmd", "Workbench.RunProcess"],
+      "api": ["Workbench.RunCmd", "Workbench.RunProcess"]
+    },
+    "script_authorize_all": {
+      "$comment": "Passed on every launch by the shipped server by default (ENFUSION_NO_SCRIPT_AUTHORIZE_ALL=1 turns it off; owner ruling 2026-11-06, DEC-127 D8/A185). In the live harness, scripts/live/dry-run.ts accepts the exact token on any launch, with or without an owner go, although it is on this list; scripts/live/preflight.ts adds it to a launch it builds only when asked with --script-authorize-all, and refuses that flag outside the default variant or without --owner-go-script-authorize-all, --u12-passed and --force-settings.",
       "cli_switches": ["-scriptAuthorizeAll"]
     }
   },
@@ -1042,11 +1135,83 @@
         {
           "module": "WorldEditor",
           "path": ["Viewport"]
+        },
+        {
+          "module": "ResourceManager.Config",
+          "path": ["@PropertyGridBC.1", "Actions"]
+        },
+        {
+          "module": "ResourceManager.Font",
+          "path": ["@PropertyGrid.1", "Font properties"]
+        },
+        {
+          "module": "ResourceManager.Imageset",
+          "path": ["@QTreeWidget.1", "UI/Textures/WidgetLibrary/ScrollBarRectangles.edds"]
+        },
+        {
+          "module": "ResourceManager.Layout",
+          "path": ["widgetsTree"]
+        },
+        {
+          "module": "ResourceManager.Layout",
+          "path": ["widgetProperty"]
+        },
+        {
+          "module": "ResourceManager.Material",
+          "path": ["@PropertyGridBC.1", "General"]
+        },
+        {
+          "module": "ResourceManager.Model",
+          "path": ["@WBTreeWidget.1"]
+        },
+        {
+          "module": "ResourceManager.Styles",
+          "path": ["groupsTree"]
+        },
+        {
+          "module": "ResourceManager.Styles",
+          "path": ["statesTree"]
+        },
+        {
+          "module": "ResourceManager.Styles",
+          "path": ["Widget Style", "@QTreeWidget.1", "ButtonWidget"]
+        },
+        {
+          "module": "ResourceManager.Texture",
+          "path": ["@PropertyGrid.1", "Histogram"]
+        },
+        {
+          "module": "AnimEditor",
+          "path": ["lstControllers"]
+        },
+        {
+          "module": "AnimEditor",
+          "path": ["workspace"]
+        },
+        {
+          "module": "AnimEditor",
+          "path": ["@AnimEditorAnimSetTreeWidget.1"]
+        },
+        {
+          "module": "AnimEditor",
+          "path": ["@QTreeWidget.1"]
+        },
+        {
+          "module": "AnimEditor",
+          "path": ["@ResourceListView.1"]
+        },
+        {
+          "module": "AnimEditor",
+          "path": ["@ResourceTreeView.1"]
+        },
+        {
+          "module": "AnimEditor",
+          "path": ["propertyGridControlTemplate"]
         }
       ]
     },
     "dialog_openers": {
-      "$comment": "Phase 4 L04 (design 2.2): execute-action paths that open a dialog (the action carries opensDialog: true). Never an Appendix B list 1 opener (Create World, Create Terrain, Save World As, Pack Project, Publish, Login): the owner clicks those. Main lists the allow-listed openers; File > Options... is the D14 opener (World Editor and Resource Manager; the WE path is [unverified] until the first L04 run, and the handler-side allow list must list it too).",
+      "$comment": "Phase 4 L04 (design 2.2): execute-action paths that open a dialog (the action carries opensDialog: true). Never an Appendix B list 1 opener (Create World, Create Terrain, Save World As, Pack Project, Publish, Login): the owner clicks those. Main lists the allow-listed openers; File > Options... is the D14 opener (World Editor and Resource Manager; the WE path is [unverified] until the first L04 run, and the handler-side allow list must list it too). F4 C1 (2026-12-01): no dialog opener is on execute_action.allow_list (DEC-100, MODAL_HAZARD), so no path here plans a scripted open; the main session opens such dialogs by hand (DEC-113 item 1) and L04's p4-l04-hand-* steps walk them (--main-hand). No row or walk names the openers of withheld (D4): 29 chars, sha256 fe8afd286f35bcfe, withheld (D4): 20 chars, sha256 507d1016b408a604 or withheld (D4): 24 chars, sha256 2dd06412fd1566a7 (E05 class names only), so none is listed; they take L04 --hand-title once the sitting names the control and the title.",
       "paths": [["File", "Options..."]]
     }
   },
@@ -1192,5 +1357,12 @@
   "diag": {
     "$comment": "W8 (DEC-076 OD-6): wb_diag set names, filled only from P-W8-07 evidence; separate from probe_mut.diag_set_allow_list.",
     "set_allow_list": []
+  },
+  "scope_exclusions": {
+    "$comment": "DEC-125 item 2 (2026-12-18): a CLI switch with no reader in the Workbench or game client image (server-only or wiki-only) is excluded as not a Workbench feature. Each row cites its no-reader finding as evidence; the owner signs the exclusions. A row whose switch a game script reads is not covered.",
+    "cli_switch_no_workbench_reader": {
+      "disposition": "excluded-policy",
+      "ruling": "DEC-125"
+    }
   }
 }

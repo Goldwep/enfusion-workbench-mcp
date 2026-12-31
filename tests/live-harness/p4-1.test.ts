@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { REPO_ROOT } from "../../scripts/live/paths.js";
 import { checkPlan } from "../../scripts/live/dry-run.js";
 import {
   CLOSE_COMMAND,
@@ -26,12 +29,16 @@ import {
   runEntries,
   runPlant,
   runRollback,
+  sittingBuild,
   type OfflineIo,
   type WalkerEntry,
 } from "../../scripts/live/p4-1.js";
 import { loadPolicy } from "../../scripts/live/policy.js";
 import { PROBE_MUT_SESSIONS, validateQueue } from "../../scripts/live/preflight.js";
 import { VANILLA_CONF as TRAIN2_VANILLA } from "../live/train2.live.js";
+
+// A real walker run passes the census build (audit A277); read it the way the sitting does.
+const CENSUS_BUILD = readCurrentBuild(join(REPO_ROOT, "data", "census"));
 
 const IN = {
   laneId: "p4-1",
@@ -178,6 +185,8 @@ describe("P4-1 composed commands", () => {
     expect(r.script).toBe(WALKERS.L01);
     expect(r.argv).toEqual([
       "--really",
+      "--build",
+      CENSUS_BUILD,
       "--id",
       "p4-1",
       "--sandbox",
@@ -200,6 +209,35 @@ describe("P4-1 composed commands", () => {
     if ("refusal" in e) throw new Error(e.refusal);
     expect(e.argv).toContain("mode=edit,selection=entity");
     expect(e.argv).toContain(join(IN.sittingDir, "edit-entity"));
+  });
+
+  it("passes current-build.json only when ledger.meta.json agrees (audit: unchecked --build)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "emcp-p41-build-"));
+    try {
+      const meta = (tag: string) =>
+        writeFileSync(join(dir, "ledger.meta.json"), JSON.stringify({ build: { tag } }));
+      writeFileSync(join(dir, "current-build.json"), JSON.stringify({ tag: "1.9.0.42" }));
+      meta("1.9.0.42");
+      expect(sittingBuild(dir)).toEqual({ build: "1.9.0.42" });
+      const ok = composeArgs("n-01-l01", { ...IN, censusRoot: dir });
+      if ("refusal" in ok) throw new Error(ok.refusal);
+      expect(ok.argv.slice(0, 3)).toEqual(["--really", "--build", "1.9.0.42"]);
+      meta("1.9.0.43");
+      expect(sittingBuild(dir)).toMatchObject({ refusal: expect.stringContaining("1.9.0.43") });
+      expect(composeArgs("n-01-l01", { ...IN, censusRoot: dir })).toHaveProperty("refusal");
+      // a dry run needs no build
+      expect(composeArgs("n-01-l01", { ...IN, really: false, censusRoot: dir })).not.toHaveProperty(
+        "refusal",
+      );
+      // a half-written ledger.meta.json refuses instead of throwing
+      writeFileSync(join(dir, "ledger.meta.json"), "{ \"build\": ");
+      expect(sittingBuild(dir)).toMatchObject({ refusal: expect.stringContaining("ledger.meta.json") });
+      expect(composeArgs("n-01-l01", { ...IN, censusRoot: dir })).toHaveProperty("refusal");
+      rmSync(join(dir, "current-build.json"));
+      expect(sittingBuild(dir)).toHaveProperty("refusal");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("refuses hand entries, unknown steps and a missing lane", () => {

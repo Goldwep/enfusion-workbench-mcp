@@ -14,6 +14,7 @@
     "cursor",
     "limit",
     "fields",
+    "limits",
     "confirm",
     "index",
     "toIndex",
@@ -93,6 +94,12 @@
           "type": "string",
           "required": false,
           "note": "columns; schema adds widget,limits,enum"
+        },
+        {
+          "key": "limits",
+          "type": "bool",
+          "required": false,
+          "note": "read GetLimits (default false)"
         }
       ],
       "response": [
@@ -193,6 +200,12 @@
           "type": "string",
           "required": true,
           "note": "dotted; X[Class] ok; #i. child node"
+        },
+        {
+          "key": "limits",
+          "type": "bool",
+          "required": false,
+          "note": "read GetLimits (default false)"
         }
       ],
       "response": [

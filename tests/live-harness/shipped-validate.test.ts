@@ -13,11 +13,12 @@ import { join } from "node:path";
 import { loadContract, regVKeys } from "../../src/manifest/contract.js";
 import { checkedDescription } from "../../src/manifest/generate.js";
 import { actionFindings, denyFindings } from "../../scripts/enforce-lint.js";
+import { withoutTraceMarks } from "../handler-source.js";
 
 const DIR = join("mod", "Scripts", "WorkbenchGame", "EnfusionMCP");
 const FILE = join(DIR, "EMCP_WB_Validate.c");
 const LINT_PATH = FILE.replace(/\\/g, "/");
-const src = readFileSync(FILE, "utf-8");
+const src = withoutTraceMarks(readFileSync(FILE, "utf-8"));
 const contract = loadContract(join("contracts", "EMCP_WB_Validate.json"));
 const meta = readFileSync(join(DIR, "EMCP_WB_Meta.c"), "utf-8");
 
@@ -171,7 +172,7 @@ describe("material: BI's five checks (ValidateMaterialPlugin.c, MaterialValidato
 
   it("CheckTextures runs only when TextureHazard finds nothing, else the skip is reported", () => {
     expect(body).toMatch(
-      /string hazard = TextureHazard\(mat\);\s*if \(hazard == ""\)\s*utils\.CheckTextures\(mat, report\);/,
+      /string hazard = TextureHazard\(mat\);\s*if \(hazard == ""\)\s*\{?\s*utils\.CheckTextures\(mat, report\);/,
     );
     expect(body).toMatch(/if \(hazard != ""\)\s*resp\.reports\.Insert\(SKIPPED \+/);
   });

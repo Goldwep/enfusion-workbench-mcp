@@ -27,16 +27,20 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { loadAliases } from "../../src/census/census-config.js";
 import { loadDiagCatalog, type DiagEntry } from "../../src/census/diag-catalog.js";
-import { escapeSegment } from "../../src/census/ids.js";
 import { computeCoverage, renderCoverageText } from "../../src/census/coverage.js";
 import { ledgerMissing, loadLedger, type LoadedLedger } from "../../src/census/ledger-io.js";
 import {
   DEFAULT_LIMIT,
+  callLine,
   childrenIds,
   describe,
   find,
   parentChain,
   redact,
+  rowIdFromPath,
+  toolActionFor,
+  toolCall,
+  withCallLine,
   type FindFilters,
 } from "../../src/census/query-engine.js";
 import type { Row } from "../../src/census/schemas.js";
@@ -45,7 +49,6 @@ import {
   howto,
   loadReach,
   scanProject,
-  type HowtoResult,
 } from "../../src/tools/wb-census.js";
 import { PATH_KINDS } from "../../src/census/vocab.js";
 import {
@@ -70,109 +73,6 @@ const USAGE = [
 ].join("\n");
 
 const COMMANDS = ["find", "describe", "status", "children", "path", "howto", "scan-project"];
-
-// ── Diag and setting rows: the id from a path, and the concrete tool call ───────
-
-/** E06's section name for values on the Workbench root key (`ROOT_SECTION` in e06-settings-store.ts). */
-export const SETTINGS_ROOT_SECTION = "Arma Reforger Workbench";
-
-/** wb_diag's `menu` must be one plain name (no space, quote or '='), at most 128 characters. */
-const DIAG_MENU_NAME = /^[^\s"=]{1,128}$/;
-
-/** howto's answer cap (plan 4.7). */
-const HOWTO_MAX = 600;
-
-function unescapeSegment(s: string): string {
-  return s.replace(/^%23/, "#").replace(/%2F/g, "/").replace(/%25/g, "%");
-}
-
-/**
- * A diag menu path or a settings section and key written as a path ("Render/Sky",
- * "Render > Sky", "String Editor/legacyOptionsLoaded") names one row: the `diag:` or
- * `setting:` id built from it. Returns that id when exactly one such row exists (exact case
- * first, then case-insensitive), else the text unchanged. Anything else is left to howto.
- */
-export function rowIdFromPath(ledger: LoadedLedger, text: string): string {
-  const t = text.trim();
-  if (ledger.byId.has(t)) return t;
-  const prefixed = /^(diag|setting):(.*)$/i.exec(t);
-  const path = (prefixed ? prefixed[2] : t).replace(/\s*>\s*/g, "/").replace(/^\/+|\/+$/g, "");
-  if (!path.includes("/") || /["']/.test(path)) return text;
-  const cut = path.lastIndexOf("/");
-  const settingId = `setting:${escapeSegment(path.slice(0, cut))}/${escapeSegment(path.slice(cut + 1))}`;
-  const wanted = prefixed
-    ? [prefixed[1].toLowerCase() === "diag" ? `diag:${path}` : settingId]
-    : [`diag:${path}`, settingId];
-  const exact = [...new Set(wanted)].filter((id) => ledger.byId.has(id));
-  if (exact.length === 1) return exact[0];
-  if (exact.length > 1) return text;
-  const lower = new Set(wanted.map((w) => w.toLowerCase()));
-  const loose = ledger.rows.filter((r) => lower.has(r.id.toLowerCase())).map((r) => r.id);
-  return loose.length === 1 ? loose[0] : text;
-}
-
-/** The section and key `wb_settings get` takes for a `setting:<section>/<key>` row id. */
-export function settingsArgs(id: string): { section: string; key: string } | undefined {
-  const m = /^setting:([^/]+)\/(.+)$/.exec(id);
-  if (!m) return undefined;
-  const section = unescapeSegment(m[1]);
-  const key = unescapeSegment(m[2]);
-  // wb_settings: the first registry segment is the ini section, the rest joins the key.
-  const segs = section === SETTINGS_ROOT_SECTION ? [] : section.split("/");
-  return segs.length === 0
-    ? { section: "General", key }
-    : { section: segs[0], key: [...segs.slice(1), key].join("/") };
-}
-
-/**
- * The concrete call for a diag or setting row howto answered with wb_diag or wb_settings:
- * `select` by menuId (catalogued menu) or by the menu name, `get` by the catalog's script
- * name, and `wb_settings get` by section and key. Undefined when no valid call can be built
- * (a menu name with a space and no catalog id, a gated action, another tool).
- */
-export function toolCall(
-  row: Row,
-  h: Pick<HowtoResult, "tool" | "action">,
-  catalog: readonly DiagEntry[] = [],
-): Record<string, unknown> | undefined {
-  if (h.tool === "wb_diag" && row.id.startsWith("diag:")) {
-    const path = row.id.slice("diag:".length).toLowerCase();
-    const e = catalog.find((c) => c.path.toLowerCase() === path);
-    if (h.action === "select") {
-      if (e && e.kind === "menu" && e.id !== null) return { action: "select", menuId: e.id };
-      const name = row.label ?? row.id.slice(row.id.lastIndexOf("/") + 1);
-      return DIAG_MENU_NAME.test(name) ? { action: "select", menu: name } : undefined;
-    }
-    if (h.action === "get" && e && e.kind !== "menu") {
-      return { action: "get", names: [e.enumName] };
-    }
-    return undefined;
-  }
-  if (h.tool === "wb_settings" && h.action === "get") {
-    const a = settingsArgs(row.id);
-    return a ? { action: "get", section: a.section, key: a.key } : undefined;
-  }
-  return undefined;
-}
-
-/** `Call: <tool> <json args>`. */
-export function callLine(tool: string, call: Record<string, unknown>): string {
-  return `Call: ${tool} ${JSON.stringify(call)}`;
-}
-
-/** Puts the call line after the `Use:` line and keeps the answer within the cap (drops `Also:` lines first). */
-export function withCallLine(text: string, line: string, max = HOWTO_MAX): string {
-  const lines = text.split("\n");
-  const at = lines.findIndex((l) => l.startsWith("Use: "));
-  lines.splice(at < 0 ? 1 : at + 1, 0, line);
-  while (lines.join("\n").length > max) {
-    const also = lines.map((l) => l.startsWith("Also: ")).lastIndexOf(true);
-    if (also < 0) break;
-    lines.splice(also, 1);
-  }
-  const out = lines.join("\n");
-  return out.length > max ? out.slice(0, max - 1) + "…" : out;
-}
 
 function loadCatalogEntries(root: string): DiagEntry[] {
   try {
@@ -485,11 +385,15 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
     lines.push(...describeLines(d.row, d.parentChain, d.childrenIds, values.children === "all"));
     // describe names the dedicated tool too, so a reader who stops here still gets the call.
     if (d.row.id.startsWith("diag:") || d.row.id.startsWith("setting:")) {
-      const h = howto(ledger, aliases, d.row.id, { reach: loadReach(paths.root) });
-      if (h.tool && h.action) {
+      const reach = loadReach(paths.root);
+      const h = howto(ledger, aliases, d.row.id, { reach });
+      // howto leaves tool/action unset for a blocked row, so read the dedicated tool from the row.
+      const t = toolActionFor(d.row, reach);
+      if (t && t.action && t.drivable === false && t.blocker) {
+        lines.push(redact(`use: ${t.tool} ${t.action} (not drivable yet: ${t.blocker})`));
+      } else if (h.tool && h.action) {
         const call = toolCall(d.row, h, loadCatalogEntries(paths.root));
-        const how = h.drivable === false && h.blocker ? ` (not drivable yet: ${h.blocker})` : "";
-        lines.push(redact(`use: ${h.tool} ${h.action}${how}`));
+        lines.push(redact(`use: ${h.tool} ${h.action}`));
         if (call) lines.push(redact(callLine(h.tool, call)));
       }
     }

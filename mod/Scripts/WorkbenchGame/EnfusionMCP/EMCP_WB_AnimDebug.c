@@ -31,7 +31,7 @@
  * "CODE: text | next: step" (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_AnimDebug.json.
  */
 
-class EMCP_WB_AnimDebugRequest : JsonApiStruct
+class EMCP_WB_AnimDebugRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! every action: entity:<ref> of a play-mode entity (id:<hex> | name:<name> | index:<i>)
@@ -82,7 +82,7 @@ class EMCP_WB_AnimDebugRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_AnimDebugResponse : JsonApiStruct
+class EMCP_WB_AnimDebugResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -728,9 +728,11 @@ class EMCP_WB_AnimDebug : NetApiHandler
 			why = VarTypesWhy(req.names, req.varTypes);
 		if (why != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_AnimDebug.Vars#981c68aa|then");
 			Refuse(resp, INVALID_ARGUMENT, why, "pass names and varTypes (int|float|bool), one type per name");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_AnimDebug.Vars#981c68aa|else");
 		IEntity ent = Runtime(req, resp, resp.warnings);
 		if (!ent)
 			return;

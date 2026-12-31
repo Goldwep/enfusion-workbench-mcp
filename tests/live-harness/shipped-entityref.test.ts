@@ -7,9 +7,10 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ERROR_CODES, normalizeEntityId } from "../../src/manifest/vocabulary.js";
+import { withoutTraceMarks } from "../handler-source.js";
 
 const DIR = join("mod", "Scripts", "WorkbenchGame", "EnfusionMCP");
-const src = readFileSync(join(DIR, "EMCP_WB_EntityRef.c"), "utf-8");
+const src = withoutTraceMarks(readFileSync(join(DIR, "EMCP_WB_EntityRef.c"), "utf-8"));
 
 /** Source with comments removed, so a word in a comment never counts as a call. */
 function code(s: string): string {
@@ -80,7 +81,7 @@ describe("EMCP_WB_EntityRef", () => {
     expect([...code(src).matchAll(/ID_BY_FIND/g)]).toHaveLength(2);
     const body = method(src, "ResolveId");
     expect(body).toMatch(
-      /if \(ID_BY_FIND\)\s*return ResolveIdByFind\(api, norm, res\);\s*return ResolveIdByScan\(api, norm, res\);/,
+      /if \(ID_BY_FIND\)\s*\{?\s*return ResolveIdByFind\(api, norm, res\);\s*\}?\s*return ResolveIdByScan\(api, norm, res\);/,
     );
   });
 

@@ -62,9 +62,9 @@ setLayer: Move to a layer
 | `radius` | number | no |  |
 | `mins` | string | no | "x y z" box corner |
 | `maxs` | string | no | "x y z" box corner |
-| `prefab` | string | no | class name or {GUID}path |
-| `coords` | string | no | "x y z" |
-| `angles` | string | no | "x y z" |
+| `prefab` | string | no | class name or {GUID}path (no bare path) |
+| `coords` | string | no | x y z; parent-local, else world |
+| `angles` | string | no | x y z; parent-local, else world |
 | `placement` | boolean | no | CreateEntityExt with trace |
 | `cloneChildren` | boolean | no | default true |
 | `entities` | array<string> | no | refs as entity; max 200 |
@@ -80,12 +80,12 @@ Ledger rows whose `mcp` links name `mcp:action/wb_entity.<action>`. A row that l
 | `children` | 2 | T5 2 | `mcp:action/wb_entity.children`, `mcp:handler-action/EMCP_WB_Entity.children` |
 | `clone` | 3 | T5 3 | `api:WorldEditorAPI.CreateClonedEntity/4`, `mcp:action/wb_entity.clone`, `mcp:handler-action/EMCP_WB_Entity.clone` |
 | `create` | 7 | T5 7 | `api:WorldEditorAPI.BeginEntityAction/3`, `api:WorldEditorAPI.CreateEntity/6`, `api:WorldEditorAPI.CreateEntityExt/7` |
-| `delete` | 5 | T5 5 | `api:WorldEditorAPI.DeleteEntities/1`, `api:WorldEditorAPI.DeleteEntity/1`, `mcp:action/wb_entity.delete` |
+| `delete` | 5 | T3 1, T5 4 | `api:WorldEditorAPI.DeleteEntities/1`, `api:WorldEditorAPI.DeleteEntity/1`, `mcp:action/wb_entity.delete` |
 | `get` | 5 | T5 5 | `api:WorldEditorAPI.EntityToSource/1`, `api:WorldEditorAPI.GetEntityNiceName/1`, `api:WorldEditorAPI.GetEntitySubsceneLayer/2` |
 | `list` | 6 | T5 6 | `api:WorldEditorAPI.FindEntityByName/1`, `api:WorldEditorAPI.GetEditorEntity/1`, `api:WorldEditorAPI.GetEditorEntityCount/0` |
-| `parent` | 7 | T5 7 | `api:WorldEditorAPI.ParentEntities/3`, `api:WorldEditorAPI.ParentEntity/3`, `mcp:action/wb_entity.parent` |
+| `parent` | 7 | T1 2, T5 5 | `api:WorldEditorAPI.ParentEntities/3`, `api:WorldEditorAPI.ParentEntity/3`, `mcp:action/wb_entity.parent` |
 | `query` | 2 | T5 2 | `mcp:action/wb_entity.query`, `mcp:handler-action/EMCP_WB_Entity.query` |
-| `rename` | 6 | T5 6 | `api:WorldEditorAPI.RenameEntity/2`, `mcp:action/wb_entity.rename`, `mcp:handler-action/EMCP_WB_Entity.rename` |
-| `setLayer` | 6 | T5 6 | `api:WorldEditorAPI.SetEntitySubsceneLayer/3`, `mcp:action/wb_entity.setLayer`, `mcp:handler-action/EMCP_WB_Entity.setLayer` |
+| `rename` | 6 | T1 2, T5 4 | `api:WorldEditorAPI.RenameEntity/2`, `mcp:action/wb_entity.rename`, `mcp:handler-action/EMCP_WB_Entity.rename` |
+| `setLayer` | 6 | T1 2, T5 4 | `api:WorldEditorAPI.SetEntitySubsceneLayer/3`, `mcp:action/wb_entity.setLayer`, `mcp:handler-action/EMCP_WB_Entity.setLayer` |
 | `transform` | 3 | T5 3 | `api:WorldEditorAPI.SetVariableValue/4`, `mcp:action/wb_entity.transform`, `mcp:handler-action/EMCP_WB_Entity.transform` |
-| `unparent` | 6 | T5 6 | `api:WorldEditorAPI.RemoveEntityFromParent/1`, `mcp:action/wb_entity.unparent`, `mcp:handler-action/EMCP_WB_Entity.unparent` |
+| `unparent` | 6 | T1 2, T5 4 | `api:WorldEditorAPI.RemoveEntityFromParent/1`, `mcp:action/wb_entity.unparent`, `mcp:handler-action/EMCP_WB_Entity.unparent` |

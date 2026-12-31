@@ -4,7 +4,7 @@
 
 ## What it is
 
-Module NavmeshGeneratorMain: api 7, cli 8, diag 1, file 2, schema 5, ui 46. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module NavmeshGeneratorMain: api 7, cli 8, diag 1, file 2, schema 5, ui 46. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
@@ -24,9 +24,9 @@ Surfaces:
 | api | 6 | 1 | 0 | 0 | 0 | 0 | 7 |
 | cli | 5 | 1 | 2 | 0 | 0 | 0 | 8 |
 | diag | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| file | 1 | 0 | 1 | 0 | 0 | 0 | 2 |
+| file | 1 | 0 | 0 | 1 | 0 | 0 | 2 |
 | schema | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| ui | 32 | 2 | 12 | 0 | 0 | 0 | 46 |
+| ui | 30 | 8 | 8 | 0 | 0 | 0 | 46 |
 
 ## By kind
 
@@ -65,7 +65,7 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| cli:-autogenerate | T2/T5 | candidate: cli | [wb_cli_run.navmeshBake](../tools/wb_cli_run.md) drive, [wb_cli_run.navmeshGenerate](../tools/wb_cli_run.md) drive |
+| cli:-autogenerate | T2/T5 | candidate: cli | [wb_cli_run.navmeshBake](../tools/wb_cli_run.md) drive |
 | cli:-gamesystem | T1/T5 | candidate: cli | none |
 | cli:-lognavmeshgen | T2/T5 | candidate: cli | none |
 | cli:cli-switch/CLI%2Fserver: -disableNavmeshStreaming [projects] | T0/T5 | candidate: cli, file-format | none |
@@ -78,9 +78,9 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:NavmeshGeneratorMain/control/#Maximize-Restore | T2/T5 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/control/#Minimize-Restore | T2/T5 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/control/Close | T2/T5 | candidate: gui-automation | none |
+| ui:NavmeshGeneratorMain/control/#Maximize-Restore | T1/T5 | candidate: gui-automation | none |
+| ui:NavmeshGeneratorMain/control/#Minimize-Restore | T1/T5 | candidate: gui-automation | none |
+| ui:NavmeshGeneratorMain/control/Close | T1/T5 | candidate: gui-automation | none |
 
 ### diag-option (1)
 
@@ -95,18 +95,18 @@ Surfaces:
 | ui:NavmeshGeneratorMain/dialog/Dialog: Generator area | T0/T3 | candidate: gui-automation | none |
 | ui:NavmeshGeneratorMain/dialog/Dialog: Recast params | T0/T3 | candidate: gui-automation | none |
 | ui:NavmeshGeneratorMain/dialog/Navmesh sub-tool: query filter | T0/T3 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorAreaDialog | T0/T3 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorChangePolyDialog | T0/T3 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorChooseFileDialog | T0/T3 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorConnectDialog | T0/T3 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorQueryFilterDialog | T0/T3 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorRecastDialog | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 61 chars, sha256 bde2161bad8a522f | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 67 chars, sha256 ea7c1698ddc6f558 | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 67 chars, sha256 0b66b853dce1b8b4 | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 64 chars, sha256 1fda08feb84f84ab | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 68 chars, sha256 2177959a9f72755a | T0/T3 | candidate: gui-automation | none |
+| withheld (D4): 63 chars, sha256 efe6ecf794702009 | T0/T3 | candidate: gui-automation | none |
 
 ### file-type (2)
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| file:.nmn | T2/T3 | candidate: file-format | [navmesh.header](../tools/navmesh.md) read, [navmesh.status](../tools/navmesh.md) read, [navmesh.tiles](../tools/navmesh.md) read |
+| file:.nmn | T3/T3 | candidate: file-format | [navmesh.header](../tools/navmesh.md) read, [navmesh.status](../tools/navmesh.md) read, [navmesh.tiles](../tools/navmesh.md) read |
 | file:file-type/Navmesh files config | T0/T3 | candidate: file-format | none |
 
 ### menu (1)
@@ -164,8 +164,8 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:NavmeshGeneratorMain/region/#SystemMenuBar | T0/T2 | candidate: gui-automation | none |
-| ui:NavmeshGeneratorMain/region/@TitleBar.1 | T0/T2 | candidate: gui-automation | none |
+| ui:NavmeshGeneratorMain/region/#SystemMenuBar | T1/T2 | candidate: gui-automation | none |
+| ui:NavmeshGeneratorMain/region/@TitleBar.1 | T1/T2 | candidate: gui-automation | none |
 
 ### shortcut (8)
 
@@ -201,17 +201,17 @@ Surfaces:
 
 | id | tier | path | tool actions |
 | --- | --- | --- | --- |
-| ui:NavmeshGeneratorMain/window/Arma Reforger Workbench | T2/T3 | candidate: gui-automation | none |
+| ui:NavmeshGeneratorMain/window/Arma Reforger Workbench | T1/T3 | candidate: gui-automation | none |
 
-## Below target (61)
+## Below target (60)
 
-- T0 to T2: 9
+- T0 to T2: 7
 - T0 to T3: 19
 - T0 to T5: 22
-- T1 to T2: 1
-- T1 to T5: 3
-- T2 to T3: 2
-- T2 to T5: 5
+- T1 to T2: 3
+- T1 to T3: 1
+- T1 to T5: 6
+- T2 to T5: 2
 
 | id | tier | path |
 | --- | --- | --- |
@@ -231,25 +231,24 @@ Surfaces:
 | cli:cli-switch/CLI: -logNavmeshGen | T0/T5 | candidate: cli |
 | cli:cli-switch/CLI: -saveDir | T0/T5 | candidate: cli |
 | diag:diag-option/Diag menu: AI > Navmesh | T0/T2 | candidate: gui-automation, net-api-handler |
-| file:.nmn | T2/T3 | candidate: file-format |
 | file:file-type/Navmesh files config | T0/T3 | candidate: file-format |
 | schema:property/Entity flag OnFilteredNavmesh | T0/T2 | candidate: file-format, plugin-run |
 | schema:property/Navmesh Tool: Autosave when done | T0/T2 | candidate: gui-automation |
 | schema:property/Navmesh Tool: Navmesh selector | T0/T2 | candidate: gui-automation |
 | schema:property/Navmesh Tool: Show | T0/T2 | candidate: gui-automation |
 | schema:property/Navmesh Tool: Vertical Offset | T0/T2 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/control/#Maximize-Restore | T2/T5 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/control/#Minimize-Restore | T2/T5 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/control/Close | T2/T5 | candidate: gui-automation |
+| ui:NavmeshGeneratorMain/control/#Maximize-Restore | T1/T5 | candidate: gui-automation |
+| ui:NavmeshGeneratorMain/control/#Minimize-Restore | T1/T5 | candidate: gui-automation |
+| ui:NavmeshGeneratorMain/control/Close | T1/T5 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/dialog/Dialog: Generator area | T0/T3 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/dialog/Dialog: Recast params | T0/T3 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/dialog/Navmesh sub-tool: query filter | T0/T3 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorAreaDialog | T0/T3 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorChangePolyDialog | T0/T3 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorChooseFileDialog | T0/T3 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorConnectDialog | T0/T3 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorQueryFilterDialog | T0/T3 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/dialog/nm::NavmeshGeneratorRecastDialog | T0/T3 | candidate: gui-automation |
+| withheld (D4): 61 chars, sha256 bde2161bad8a522f | T0/T3 | candidate: gui-automation |
+| withheld (D4): 67 chars, sha256 ea7c1698ddc6f558 | T0/T3 | candidate: gui-automation |
+| withheld (D4): 67 chars, sha256 0b66b853dce1b8b4 | T0/T3 | candidate: gui-automation |
+| withheld (D4): 64 chars, sha256 1fda08feb84f84ab | T0/T3 | candidate: gui-automation |
+| withheld (D4): 68 chars, sha256 2177959a9f72755a | T0/T3 | candidate: gui-automation |
+| withheld (D4): 63 chars, sha256 efe6ecf794702009 | T0/T3 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/menu/Navmesh Generator actions (8) | T0/T3 | candidate: execute-action |
 | ui:NavmeshGeneratorMain/module/Navmesh Generator module window | T1/T5 | candidate: cli, net-api-handler |
 | ui:NavmeshGeneratorMain/module/NavmeshGeneratorMain | T1/T5 | candidate: builtin-net-handler, net-api-handler |
@@ -261,8 +260,8 @@ Surfaces:
 | ui:NavmeshGeneratorMain/property-group/NavmeshWorldComponent: WorldSettings (NavmeshWorldParams) | T0/T3 | candidate: file-format |
 | ui:NavmeshGeneratorMain/property-group/Physics layer presets "...NoNavmesh" | T0/T3 | candidate: file-format |
 | ui:NavmeshGeneratorMain/property-group/SCR_AIWorld navmesh-related entity properties | T0/T3 | candidate: file-format |
-| ui:NavmeshGeneratorMain/region/#SystemMenuBar | T0/T2 | candidate: gui-automation |
-| ui:NavmeshGeneratorMain/region/@TitleBar.1 | T0/T2 | candidate: gui-automation |
+| ui:NavmeshGeneratorMain/region/#SystemMenuBar | T1/T2 | candidate: gui-automation |
+| ui:NavmeshGeneratorMain/region/@TitleBar.1 | T1/T2 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/tool/Navmesh Tool: Connect | T0/T5 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/tool/Navmesh Tool: Disconnect | T0/T5 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/tool/Navmesh Tool: Generate | T0/T5 | candidate: gui-automation |
@@ -275,24 +274,20 @@ Surfaces:
 | ui:NavmeshGeneratorMain/tool/Navmesh sub-tool: diff | T0/T5 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/tool/Navmesh sub-tool: path testing | T0/T5 | candidate: gui-automation |
 | ui:NavmeshGeneratorMain/tool/World Editor toolbar: Navmesh Tool | T0/T5 | candidate: execute-action, gui-automation |
+| ui:NavmeshGeneratorMain/window/Arma Reforger Workbench | T1/T3 | candidate: gui-automation |
 
-1 more: wb_census find with module=NavmeshGeneratorMain.
-
-## Dispositions (14)
+## Dispositions (11)
 
 | id | kind | why | evidence |
 | --- | --- | --- | --- |
-| api:NavmeshGeneratorMain | absent-in-build | absent-in-build: class NavmeshGeneratorMain absent from the 1.9.0.37 E02 index; Page_CLI.html lists no NavmeshGeneratorMain (wb_cli_run.navmeshGeneratorPresence); session 019 -wbModule=NavmeshGeneratorMain opened a plain Workbench (proposal docs/v2/inbox/w5/remainder.jsonl; last seen 1.8.0.13; E02 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
+| api:NavmeshGeneratorMain | absent-in-build | only the script class is gone: NavmeshGeneratorMain is not in the script API of 1.9.0.42 (data/census/observations/E02/1.9.0.42.jsonl, last seen 1.8.0.13). The Workbench module of the same name still exists on 1.9.0.42 and runs with -wbModule=NavmeshGeneratorMain -run (EV-F4-CLI-001, EV-DEC126-003) | EV-DEC126-003 |
 | api:class/Navmesh custom links | duplicate-of | G3 frontier: mirrors the recon_resolution duplicate-of already recorded under EV-s001-003 | EV-P4-exit-001 |
-| cli:-autogenerate | blocked | blocked:P-W5-01 (CLI navmesh bake on 1.9: -autogenerate under -wbModule=WorldEditor on the tiny world); kill -> absent-in-build, bake re-points W8 Navmesh Tool (DEC-087 ruling 3) | EV-P6-BK2-003 |
-| cli:-lognavmeshgen | blocked | blocked:P-W5-01 (CLI navmesh bake on 1.9: -autogenerate under -wbModule=WorldEditor on the tiny world); kill -> absent-in-build, bake re-points W8 Navmesh Tool; wiki: always on (DEC-087 ruling 3) | EV-P6-BK2-003 |
-| cli:cli-switch/CLI: -autogenerate | blocked | blocked:P-W5-01 (CLI navmesh bake on 1.9: -autogenerate under -wbModule=WorldEditor on the tiny world); kill -> absent-in-build, bake re-points W8 Navmesh Tool (DEC-087 ruling 3) | EV-P6-BK2-003 |
-| cli:cli-switch/CLI: -logNavmeshGen | blocked | blocked:P-W5-01 (CLI navmesh bake on 1.9: -autogenerate under -wbModule=WorldEditor on the tiny world); kill -> absent-in-build, bake re-points W8 Navmesh Tool; wiki: always on (DEC-087 ruling 3) | EV-P6-BK2-003 |
-| cli:cli-switch/CLI: -saveDir | blocked | blocked:P-W5-01 (CLI navmesh bake on 1.9: -autogenerate under -wbModule=WorldEditor on the tiny world); kill -> absent-in-build, bake re-points W8 Navmesh Tool (DEC-087 ruling 3) | EV-P6-BK2-003 |
-| ui:NavmeshGeneratorMain/control/#Maximize-Restore | absent-in-build | absent-in-build: class NavmeshGeneratorMain absent from the 1.9.0.37 E02 index; Page_CLI.html lists no NavmeshGeneratorMain (wb_cli_run.navmeshGeneratorPresence); session 019 -wbModule=NavmeshGeneratorMain opened a plain Workbench (proposal docs/v2/inbox/w5/remainder.jsonl; last seen 1.8.0.13; L01 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
-| ui:NavmeshGeneratorMain/control/#Minimize-Restore | absent-in-build | absent-in-build: class NavmeshGeneratorMain absent from the 1.9.0.37 E02 index; Page_CLI.html lists no NavmeshGeneratorMain (wb_cli_run.navmeshGeneratorPresence); session 019 -wbModule=NavmeshGeneratorMain opened a plain Workbench (proposal docs/v2/inbox/w5/remainder.jsonl; last seen 1.8.0.13; L01 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
-| ui:NavmeshGeneratorMain/control/Close | absent-in-build | absent-in-build: class NavmeshGeneratorMain absent from the 1.9.0.37 E02 index; Page_CLI.html lists no NavmeshGeneratorMain (wb_cli_run.navmeshGeneratorPresence); session 019 -wbModule=NavmeshGeneratorMain opened a plain Workbench (proposal docs/v2/inbox/w5/remainder.jsonl; last seen 1.8.0.13; L01 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
-| ui:NavmeshGeneratorMain/region/#SystemMenuBar | absent-in-build | absent-in-build: class NavmeshGeneratorMain absent from the 1.9.0.37 E02 index; Page_CLI.html lists no NavmeshGeneratorMain (wb_cli_run.navmeshGeneratorPresence); session 019 -wbModule=NavmeshGeneratorMain opened a plain Workbench (proposal docs/v2/inbox/w5/remainder.jsonl; last seen 1.8.0.13; L01 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
-| ui:NavmeshGeneratorMain/region/@TitleBar.1 | absent-in-build | absent-in-build: class NavmeshGeneratorMain absent from the 1.9.0.37 E02 index; Page_CLI.html lists no NavmeshGeneratorMain (wb_cli_run.navmeshGeneratorPresence); session 019 -wbModule=NavmeshGeneratorMain opened a plain Workbench (proposal docs/v2/inbox/w5/remainder.jsonl; last seen 1.8.0.13; L01 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
-| ui:NavmeshGeneratorMain/tool/Navmesh Tool: Generate | blocked | blocked:P-W5-01 (CLI navmesh bake on 1.9: -autogenerate under -wbModule=WorldEditor on the tiny world); kill -> absent-in-build, bake re-points W8 Navmesh Tool (DEC-087 ruling 3) | EV-P6-BK2-003 |
-| ui:NavmeshGeneratorMain/window/Arma Reforger Workbench | absent-in-build | absent-in-build: class NavmeshGeneratorMain absent from the 1.9.0.37 E02 index; Page_CLI.html lists no NavmeshGeneratorMain (wb_cli_run.navmeshGeneratorPresence); session 019 -wbModule=NavmeshGeneratorMain opened a plain Workbench (proposal docs/v2/inbox/w5/remainder.jsonl; last seen 1.8.0.13; L01+L03+L07 ran on 1.9.0.37: data/census/observations/<E>/1.9.0.37.jsonl, row not observed) | EV-P6-BK1-001 |
+| cli:-gamesystem | excluded-policy | DEC-125 item 2: the Workbench image holds the string GameSystem only at a non-command-line reference (FUN_140b1bb80); no command-line lookup and no script read. The 1.9.0.42 Page_CLI still lists it under WorldEditor NavmeshGeneration, but this build does not read it (documentation-only) (EV-DEC125-002). | EV-DEC125-002 |
+| cli:cli-switch/CLI%2Fserver: -disableNavmeshStreaming [projects] | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-002 | EV-LB-001 |
+| ui:NavmeshGeneratorMain/module/Navmesh Generator module window | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:NavmeshGeneratorMain/tool/Navmesh Tool: Connect | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:NavmeshGeneratorMain/tool/Navmesh Tool: Disconnect | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:NavmeshGeneratorMain/tool/Navmesh Tool: Save | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:NavmeshGeneratorMain/tool/Navmesh Tool: Save As | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:NavmeshGeneratorMain/tool/Navmesh Tool: Stop Generation | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-003 | EV-LB-001 |
+| ui:NavmeshGeneratorMain/tool/World Editor toolbar: Navmesh Tool | duplicate-of | mirrors recon_resolution duplicate-of recorded under EV-F4D7-001 | EV-LB-001 |

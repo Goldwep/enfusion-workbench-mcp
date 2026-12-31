@@ -10,6 +10,7 @@ import type { Config } from "../config.js";
 import { loadAliases } from "../census/census-config.js";
 import { computeCoverage } from "../census/coverage.js";
 import {
+  allShardFiles,
   DEFAULT_CENSUS_ROOT,
   censusPaths,
   ledgerMissing,
@@ -20,21 +21,27 @@ import {
 import {
   DEFAULT_LIMIT,
   MAX_LIMIT,
+  callLine,
   describe as describeRow,
   find,
+  HOWTO_MAX,
   linkedTools,
   NO_REACH,
   parseTask,
   preferredPath,
   redact,
   resolveTask,
+  rowIdFromPath,
   rowsLinkedTo,
+  selfTool,
   toolActionFor,
+  toolCall,
+  withCallLine,
   type FindFilters,
   type ReachContext,
   type ToolAction,
 } from "../census/query-engine.js";
-import { loadDiagCatalog } from "../census/diag-catalog.js";
+import { loadDiagCatalog, type DiagEntry } from "../census/diag-catalog.js";
 import { readCurrentBuild, loadLocatorRecords } from "../gui/locators.js";
 import { loadAllowListFile, runRefusal } from "./wb-menu.js";
 import { allowListOf } from "./wb-plugin.js";
@@ -53,10 +60,14 @@ interface Census {
   ledger: LoadedLedger;
   aliases: Alias[];
   reach: ReachContext;
+  /** Diag Menu catalog entries; empty when the catalog is absent or unreadable. */
+  diagEntries: DiagEntry[];
 }
 
 interface MetaEnumerators {
   done: string[];
+  /** One-time imports that ran at an earlier build and are not re-run per build (E01). */
+  one_time?: string[];
   pending: string[];
 }
 
@@ -74,7 +85,7 @@ const cache = new Map<string, { signature: string; census: Census }>();
 function signatureOf(paths: CensusPaths): string {
   const build = readCurrentBuild(paths.root);
   const files = [
-    ...Object.values(paths.shards),
+    ...allShardFiles(paths),
     paths.meta,
     paths.aliases,
     join(paths.root, "policy.json"),
@@ -104,9 +115,18 @@ function loadCensus(root: string): Census | null {
     ledger: loadLedger(paths),
     aliases: loadAliases(paths),
     reach: loadReach(paths.root),
+    diagEntries: loadDiagEntries(paths.root),
   };
   cache.set(paths.root, { signature, census });
   return census;
+}
+
+function loadDiagEntries(root: string): DiagEntry[] {
+  try {
+    return loadDiagCatalog(join(root, "diag-catalog.json"))?.entries ?? [];
+  } catch {
+    return [];
+  }
 }
 
 function stringsOf(v: unknown): string[] {
@@ -339,6 +359,8 @@ function formatStatus(ledger: LoadedLedger, filters: FindFilters): string {
   lines.push(`Shards: ${coverage.shards.map((s) => `${s.name} ${s.rows}`).join(", ") || "none"}`);
   lines.push(`Enumerators done: ${enumerators.done.join(", ") || "none"}`);
   lines.push(`Enumerators pending: ${enumerators.pending.join(", ") || "none"}`);
+  if (enumerators.one_time?.length)
+    lines.push(`One-time imports (not re-run per build): ${enumerators.one_time.join(", ")}`);
   lines.push(
     "A row's absence means only that no done enumerator saw it at this build; the ledger is not complete until the pending ones land.",
   );
@@ -383,7 +405,7 @@ function formatStatus(ledger: LoadedLedger, filters: FindFilters): string {
 // ── howto ─────────────────────────────────────────────────────────────────────
 
 /** Longest `howto` answer, in characters. */
-export const HOWTO_MAX_CHARS = 600;
+export const HOWTO_MAX_CHARS = HOWTO_MAX;
 
 /** Rows listed for an ambiguous task or a reverse lookup, at most. */
 const HOWTO_LIST = 3;
@@ -592,18 +614,25 @@ function ambiguousAnswer(tied: readonly Row[], count: number, reach: ReachContex
   };
 }
 
-/** Answer for a `tool` or `tool.action` target: the rows linked to it, and what the tool accepts. */
+/**
+ * Answer for a `tool` or `tool.action` target: the rows linked to it, and what the tool accepts.
+ * When the target is the exact id of the tool's or action's own row, the answer opens like any
+ * row answer (the row id on line 1, then its `Use:` line) before the reverse lines.
+ */
 function reverseAnswer(
   ledger: LoadedLedger,
   reg: RegisteredActions,
   tool: string,
   action: string | undefined,
+  target: string,
 ): HowtoResult {
   const hits = rowsLinkedTo(ledger, tool, action);
   const name = action ? `${tool}.${action}` : tool;
   const known = knownActions(reg, ledger, tool);
   const own = ledger.byId.get(action ? `mcp:action/${tool}.${action}` : `mcp:tool/${tool}`);
+  const self = own && own.id === target ? selfTool(own) : null;
   const lines = [
+    ...(own && self ? [own.id, useLine(self)] : []),
     hits.length > 0
       ? `${name}: ${hits.length} row${hits.length !== 1 ? "s" : ""} link it`
       : `${name}: no row links to it`,
@@ -638,6 +667,7 @@ function reverseAnswer(
   return {
     found: hits.length > 0 || own !== undefined,
     ...(own ? { id: own.id } : {}),
+    ...(self ? { via: "self" as const } : {}),
     text: capText(redact(lines.join("\n"))),
     tool,
     action,
@@ -670,7 +700,7 @@ export function howto(
       linkedTools(ledger).has(asTool[1]) ||
       ledger.byId.has(`mcp:tool/${asTool[1]}`))
   ) {
-    return reverseAnswer(ledger, reg, asTool[1], asTool[2]);
+    return reverseAnswer(ledger, reg, asTool[1], asTool[2], text);
   }
   let row = text ? describeRow(ledger, aliases, text).row : undefined;
   let candidates: Row[] = row ? [row] : [];
@@ -955,7 +985,17 @@ export function registerWbCensus(
         if (action === "howto") {
           const target = (id ?? query ?? "").trim();
           if (!target) return errorText("Error querying census: howto needs an id or a name.");
-          return textOf(howto(ledger, aliases, target, { reach: census.reach }).text);
+          const h = howto(ledger, aliases, rowIdFromPath(ledger, target), {
+            reach: census.reach,
+          });
+          const row = h.id ? ledger.byId.get(h.id) : undefined;
+          const call =
+            row && h.tool && !h.ambiguous ? toolCall(row, h, census.diagEntries) : undefined;
+          return textOf(
+            call && h.tool
+              ? withCallLine(h.text, redact(callLine(h.tool, call)), HOWTO_MAX_CHARS)
+              : h.text,
+          );
         }
 
         if (action === "scanProject") {
@@ -972,7 +1012,9 @@ export function registerWbCensus(
               "Error querying census: describe needs an id, e.g. api:WorldEditorAPI.",
             );
           }
-          const d = describeRow(ledger, aliases, target, { wording: true });
+          const d = describeRow(ledger, aliases, rowIdFromPath(ledger, target), {
+            wording: true,
+          });
           if (!d.row && d.tied) {
             const lines = [
               `Ambiguous: ${d.tiedCount} rows fit "${redact(target)}" equally well; name the owner or the module.`,
@@ -986,7 +1028,21 @@ export function registerWbCensus(
             lines.push("Use find to search by name; ids look like api:<Class>.<Method>/<arity>.");
             return textOf(lines.join("\n"));
           }
-          return textOf(formatDescribe(d.row, d.alias, d.parentChain, d.childrenIds));
+          const out = [formatDescribe(d.row, d.alias, d.parentChain, d.childrenIds)];
+          // As the CLI describe does: a diag or setting row names its dedicated tool and call.
+          if (d.row.id.startsWith("diag:") || d.row.id.startsWith("setting:")) {
+            const h = howto(ledger, aliases, d.row.id, { reach: census.reach });
+            // howto leaves tool/action unset for a blocked row, so read the dedicated tool from the row.
+            const t = toolActionFor(d.row, census.reach);
+            if (t && t.action && t.drivable === false && t.blocker) {
+              out.push(redact(`use: ${t.tool} ${t.action} (not drivable yet: ${t.blocker})`));
+            } else if (h.tool && h.action) {
+              out.push(redact(`use: ${h.tool} ${h.action}`));
+              const c = toolCall(d.row, h, census.diagEntries);
+              if (c) out.push(redact(callLine(h.tool, c)));
+            }
+          }
+          return textOf(out.join("\n"));
         }
 
         // find

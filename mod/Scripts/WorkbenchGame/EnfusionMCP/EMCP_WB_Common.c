@@ -151,3 +151,69 @@ class EMCP_WB_Common
 		return r;
 	}
 }
+
+//------------------------------------------------------------------------------------------------
+//! Branch trace of one NET API call (FINISH-PLAN.md section 10; PROOF-RULES.md 2.5, "a trace
+//! record"). A guard that a pointer chain names records the side that ran with one line,
+//! EMCP_WB_Trace.Mark("<Class>.<Method>#<first 8 hex of the SHA-256 of the guard's trimmed line>|then")
+//! or "|else"; a loop guard marks "then" when its body runs. Each entry is recorded once per call,
+//! in first-run order. Marks only record: no handler reads them, so a handler answers the same with
+//! or without them.
+class EMCP_WB_Trace
+{
+	protected static ref array<string> s_aMarks;
+	protected static ref set<string> s_Seen;
+
+	//------------------------------------------------------------------------------------------------
+	//! Starts the trace of a new call (EMCP_WB_TracedRequest, built by the engine per call).
+	static void Begin()
+	{
+		s_aMarks = {};
+		s_Seen = new set<string>();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The trace of the current call, created when no call began one.
+	static array<string> Current()
+	{
+		if (!s_aMarks)
+			Begin();
+		return s_aMarks;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Records one guard side.
+	static void Mark(string entry)
+	{
+		if (!s_aMarks)
+			Begin();
+		if (s_Seen.Contains(entry))
+			return;
+		s_Seen.Insert(entry);
+		s_aMarks.Insert(entry);
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Base of every handler request: building it starts the call's trace (EMCP_WB_Trace).
+class EMCP_WB_TracedRequest : JsonApiStruct
+{
+	void EMCP_WB_TracedRequest()
+	{
+		EMCP_WB_Trace.Begin();
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Base of every handler response: answers the call's trace as `trace`, the guard sides that ran
+//! (EMCP_WB_Trace.Mark entries). Additive: a client that does not read it ignores it.
+class EMCP_WB_TracedResponse : JsonApiStruct
+{
+	ref array<string> trace;
+
+	void EMCP_WB_TracedResponse()
+	{
+		trace = EMCP_WB_Trace.Current();
+		RegV("trace");
+	}
+}

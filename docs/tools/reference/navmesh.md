@@ -34,9 +34,9 @@ Ledger rows whose `mcp` links name `mcp:action/navmesh.<action>`. A row that lin
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `config` | 2 | T2 1, T5 1 | `file:.conf`, `mcp:action/navmesh.config` |
-| `header` | 3 | T2 2, T5 1 | `file:.nmn`, `file:.ntile`, `mcp:action/navmesh.header` |
-| `overrideConfig` | 2 | T2 1, T3 1 | `file:.conf`, `mcp:action/navmesh.overrideConfig` |
-| `projects` | 2 | T2 1, T5 1 | `file:.gproj`, `mcp:action/navmesh.projects` |
-| `status` | 3 | T2 2, T5 1 | `file:.conf`, `file:.nmn`, `mcp:action/navmesh.status` |
-| `tiles` | 2 | T2 1, T5 1 | `file:.nmn`, `mcp:action/navmesh.tiles` |
+| `config` | 2 | T3 1, T5 1 | `file:.conf`, `mcp:action/navmesh.config` |
+| `header` | 3 | T2 1, T3 1, T5 1 | `file:.nmn`, `file:.ntile`, `mcp:action/navmesh.header` |
+| `overrideConfig` | 2 | T3 2 | `file:.conf`, `mcp:action/navmesh.overrideConfig` |
+| `projects` | 2 | T3 1, T5 1 | `file:.gproj`, `mcp:action/navmesh.projects` |
+| `status` | 3 | T3 2, T5 1 | `file:.conf`, `file:.nmn`, `mcp:action/navmesh.status` |
+| `tiles` | 2 | T3 1, T5 1 | `file:.nmn`, `mcp:action/navmesh.tiles` |

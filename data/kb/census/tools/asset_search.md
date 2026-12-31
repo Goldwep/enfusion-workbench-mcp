@@ -1,6 +1,6 @@
 # Tool: asset_search
 
-Search for base game assets (prefabs, models, textures, scripts, configs) by name.
+Search for base game assets by name: prefabs, models, textures, scripts, configs, materials, layouts, worlds and layers, audio projects, particles, behaviour trees, imagesets, animation resources and physics materials (sound samples such as .wav are not indexed).
 
 Row: mcp:tool/asset_search. Tier T2/T5.
 
@@ -8,7 +8,7 @@ Row: mcp:tool/asset_search. Tier T2/T5.
 
 | action | risk | what |
 | --- | --- | --- |
-| run | mutating | Search for base game assets (prefabs, models, textures, scripts, configs) by name. |
+| run | mutating | Search for base game assets by name: prefabs, models, textures, scripts, configs, materials, layouts, worlds and layers, audio projects, particles, behaviour trees, imagesets, animation resources and physics materials (sound samples such as .wav are not indexed). |
 
 ## Rows linked to this tool (8)
 

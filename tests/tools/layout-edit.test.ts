@@ -1052,14 +1052,17 @@ describe.skipIf(open.skip !== undefined)(`vanilla .layout files${skipNote}`, () 
     expect(off).toEqual([]);
   });
 
-  it("edits and undoes every file it accepts back to the same bytes, and refuses the rest", () => {
+  it("edits and undoes every file it accepts back to the same bytes, and refuses the rest", async () => {
     const work = mkdtempSync(join(tmpdir(), "layout-corpus-"));
     try {
       const cfg = { projectPath: work, gamePath: "", dataDir: "" } as Config;
       const target = join(work, "t.layout");
       const stats = { accepted: 0, refused: 0, emptyBlock: 0, dup: 0, wrap: 0, set: 0 };
       const off: string[] = [];
+      let n = 0;
       for (const f of files) {
+        // Yield now and then: a long synchronous block starves the vitest worker RPC under load.
+        if (++n % 50 === 0) await new Promise((res) => setImmediate(res));
         const buf = corpus.read(f);
         writeFileSync(target, buf);
         const go = (a: Record<string, unknown>): ActionOk | ActionError =>

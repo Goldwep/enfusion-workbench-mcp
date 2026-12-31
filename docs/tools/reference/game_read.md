@@ -22,4 +22,4 @@ Ledger rows whose `mcp` links name `mcp:action/game_read.<action>`. A row that l
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 4 | T2 4 | `file:.c`, `file:.conf`, `file:.et` |
+| `run` | 4 | T3 4 | `file:.c`, `file:.conf`, `file:.et` |

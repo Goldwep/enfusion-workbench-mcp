@@ -5,10 +5,10 @@
  *       [--phase 0|1|2|4|release] [--data <dir>]
  *
  * default    writes docs/v2/COVERAGE.md (the only writer of that file): gate
- *            table, tier histogram, the three numbers per dimension, module
+ *            table, criteria 1 to 4 counts, tier histogram, the three numbers per dimension, module
  *            and kind, headline (shard core) and all shards, pending items
- * --summary  prints the G1-G9 one-liners, then the tier histogram and the
- *            three numbers, and writes nothing (re-orientation routine 13.3)
+ * --summary  prints the G1-G9 and G11 one-liners, the criteria 1 to 4 counts,
+ *            then the tier histogram and the three numbers, and writes nothing (re-orientation routine 13.3)
  * --check    writes nothing; exit 1 when the file on disk would change
  * --json     prints {ok, command, build, coverage, gates}
  *
@@ -31,6 +31,7 @@ import {
   type CensusPaths,
 } from "../../src/census/ledger-io.js";
 import { SHARDS } from "../../src/census/vocab.js";
+import { shardFilesOnDisk } from "../../src/census/ledger-io.js";
 import {
   EXIT_FAIL,
   EXIT_OK,
@@ -86,12 +87,18 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
       branch: "stable",
       ui_language: "unknown",
     };
-    const enumerators = (meta?.enumerators as { done: string[]; pending: string[] }) ?? {
+    const enumerators = (meta?.enumerators as {
+      done: string[];
+      one_time?: string[];
+      pending: string[];
+    }) ?? {
       done: [],
       pending: [],
     };
     const shardText = SHARDS.map((s) =>
-      existsSync(paths.shards[s]) ? readFileSync(paths.shards[s], "utf-8") : "",
+      shardFilesOnDisk(paths, s)
+        .map((f) => readFileSync(f, "utf-8"))
+        .join(""),
     ).join("");
     const coverage = computeCoverage({
       rows: ledger.rows,
@@ -99,6 +106,7 @@ export function run(argv: string[], io: Io = PROCESS_IO): number {
       enumerators,
       unverifiedRefs: (meta?.unverified_refs as Record<string, number>) ?? {},
       ledgerSha: sha256(shardText),
+      pooled: (meta?.pointers as { pooled?: { n: number; failures: number } } | undefined)?.pooled,
     });
     const gates = runGates(paths, { phase });
 

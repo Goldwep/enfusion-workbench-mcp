@@ -13,15 +13,16 @@ import { join } from "node:path";
 import { loadContract, regVKeys } from "../../src/manifest/contract.js";
 import { checkedDescription } from "../../src/manifest/generate.js";
 import { actionFindings, denyFindings } from "../../scripts/enforce-lint.js";
+import { withoutTraceMarks } from "../handler-source.js";
 
 const DIR = join("mod", "Scripts", "WorkbenchGame", "EnfusionMCP");
 const FILE = join(DIR, "EMCP_WB_Anim.c");
 const LINT_PATH = FILE.replace(/\\/g, "/");
 const CONTRACT_FILE = join("contracts", "EMCP_WB_Anim.json");
-const src = readFileSync(FILE, "utf-8");
+const src = withoutTraceMarks(readFileSync(FILE, "utf-8"));
 const contract = loadContract(CONTRACT_FILE);
 const rawContract = JSON.parse(readFileSync(CONTRACT_FILE, "utf-8")) as Record<string, unknown>;
-const other = (name: string) => readFileSync(join(DIR, `EMCP_WB_${name}.c`), "utf-8");
+const other = (name: string) => withoutTraceMarks(readFileSync(join(DIR, `EMCP_WB_${name}.c`), "utf-8"));
 
 /** Source with comments removed, so a word in a comment never counts as a call. */
 function code(s: string): string {
@@ -48,8 +49,9 @@ const METHOD: Record<string, string> = {
   check: "Check",
   txaExport: "TxaExport",
   txaEdit: "TxaEdit",
+  aeRead: "AeRead",
 };
-const READS = ["txaProfiles", "txaChannels", "txaRead"];
+const READS = ["txaProfiles", "txaChannels", "txaRead", "aeRead"];
 const WRITES = ["txaExport", "txaEdit"];
 const TXA = ["txaProfiles", "txaChannels", "txaRead", "txaExport", "txaEdit"];
 
@@ -324,6 +326,24 @@ describe("engine calls are the spec's (section 2.1)", () => {
       "EMCP_WB_Container.CheckText(dataType, req.values.Get(f), why)",
       "exporter.TrackGetCustomProperty(req.propName)",
     ],
+    aeRead: [
+      "CleanPath(req.path, clean, why)",
+      "IsAe(clean)",
+      "Workbench.GetAbsolutePath(clean, absolute, true)",
+      "Resource.Load(resourceName)",
+      "BaseContainerTools.LoadContainer(resourceName)",
+      "holder.GetResource()",
+      "loadedObject.ToBaseContainer()",
+      "root.GetClassName()",
+      "root.GetNumVars()",
+      "root.GetVarName(v)",
+      "root.GetDataVarType(v)",
+      "root.Get(varName, names)",
+      "root.GetObjectArray(varName)",
+      "EventText(n, items.Get(n))",
+      "AeValueText(root, varName, dataType, resp.warnings)",
+      "Workbench.GetResourceName(clean)",
+    ],
   };
   for (const [a, calls] of Object.entries(CALLS)) {
     it(a, () => {
@@ -356,6 +376,130 @@ describe("engine calls are the spec's (section 2.1)", () => {
       .find((a) => a.name === "txaExport")
       ?.params.find((p) => p.key === "keyData");
     expect(keyData?.type).toBe("array<string>");
+  });
+});
+
+describe("aeRead: the .ae engine-accept read (criterion 7, FINISH-PLAN A9)", () => {
+  it("tries Resource.Load first, LoadContainer only when it found nothing, and refuses ENGINE_FALSE on neither", () => {
+    const body = method(src, "AeRead");
+    const first = body.indexOf("Resource holder = Resource.Load(resourceName);");
+    const fallback = body.indexOf("holder = BaseContainerTools.LoadContainer(resourceName);");
+    const refuse = body.search(/Answer\(resp, "error", ENGINE_FALSE, "neither Resource\.Load nor/);
+    const read = body.indexOf("holder.GetResource()");
+    expect(first).toBeGreaterThan(0);
+    expect(fallback).toBeGreaterThan(first);
+    expect(body.slice(first, fallback)).toContain("if (!holder || !holder.IsValid())");
+    expect(refuse).toBeGreaterThan(fallback);
+    expect(read).toBeGreaterThan(refuse);
+    expect(src).toContain('static const string ENGINE_FALSE = "ENGINE_FALSE";');
+  });
+
+  it("takes only a .ae, checks the path before any load, and keeps a {GUID} prefix", () => {
+    const body = method(src, "AeRead");
+    const clean = body.indexOf("CleanPath(req.path, clean, why)");
+    const ext = body.indexOf("if (!IsAe(clean))");
+    const load = body.indexOf("Resource.Load(");
+    expect(clean).toBeGreaterThan(0);
+    expect(ext).toBeGreaterThan(clean);
+    expect(load).toBeGreaterThan(ext);
+    expect(body).toContain("resourceText = req.path.Substring(0, guidEnd + 1) + clean;");
+    expect(src).toContain('static const string AE_SUFFIX = ".ae";');
+  });
+
+  it("resolves a bare path to its {GUID}path before the load and answers the name it loaded", () => {
+    const body = method(src, "AeRead");
+    const resolve = body.indexOf("Workbench.GetResourceName(clean)");
+    expect(resolve).toBeGreaterThan(0);
+    expect(resolve).toBeLessThan(body.indexOf("Resource.Load("));
+    expect(body).toContain("resp.resource = resourceText;");
+    expect(body).toContain("may answer from its cache");
+    expect(src).toMatch(/RegV\("resource"\);/);
+    expect(contract.response).toContain("resource");
+  });
+
+  // Delta audit (handlers): a {GUID} that is not the path's own would load another resource.
+  it("refuses a {GUID} the resource database does not hold for the path, before any load", () => {
+    const body = method(src, "AeRead");
+    const keep = body.indexOf("resourceText = req.path.Substring(0, guidEnd + 1) + clean;");
+    const lookup = body.indexOf("Workbench.GetResourceName(clean)", keep);
+    const compare = body.indexOf("if (askedGuid != heldGuid)", lookup);
+    const refuse = body.indexOf('Answer(resp, "error", INVALID_ARGUMENT, "the GUID of "', compare);
+    expect(keep).toBeGreaterThan(0);
+    expect(lookup).toBeGreaterThan(keep);
+    expect(compare).toBeGreaterThan(lookup);
+    expect(refuse).toBeGreaterThan(compare);
+    expect(refuse).toBeLessThan(body.indexOf("Resource.Load("));
+    expect(body).toContain("askedGuid.ToLower();");
+    expect(body).toContain("heldGuid.ToLower();");
+    expect(body).toMatch(/the request's GUID is not checked against it/);
+  });
+
+  // A warning, never a refusal: what GetResourceName answers for a loaded .ae is unproven live, and a
+  // refusal on a non-empty non-.ae name could break the aeRead that works (review of the delta fix).
+  it("warns, without refusing, when the resource actually loaded is not a .ae", () => {
+    const body = method(src, "AeRead");
+    const name = body.indexOf("ResourceName loadedName = loadedObject.GetResourceName();");
+    const path = body.indexOf("loadedPath = loadedName.GetPath();", name);
+    const check = body.indexOf("else if (!IsAe(loadedPath))", path);
+    const warn = body.indexOf('resp.warnings.Insert(resp.loader + " loaded "', check);
+    expect(name).toBeGreaterThan(body.indexOf("BaseResourceObject loadedObject = holder.GetResource();"));
+    expect(path).toBeGreaterThan(name);
+    expect(check).toBeGreaterThan(path);
+    expect(warn).toBeGreaterThan(check);
+    expect(warn).toBeLessThan(body.indexOf("resp.result = true;"));
+    expect(body).not.toContain('Answer(resp, "error", INVALID_ARGUMENT, resp.loader + " loaded "');
+    expect(contract.actions.find((a) => a.name === "aeRead")?.refuses).not.toMatch(/non-\.ae/);
+    const api = readFileSync(join("data", "api", "enfusion-classes.json"), "utf-8");
+    expect(api).toContain("proto external ResourceName GetResourceName ()");
+    expect(api).toContain("proto external string GetPath ()");
+    expect(contract.actions.find((a) => a.name === "aeRead")?.refuses).toMatch(/INVALID_ARGUMENT/);
+  });
+
+  it("sets result only after the root container is read", () => {
+    const body = method(src, "AeRead");
+    const root = body.indexOf("BaseContainer root = loadedObject.ToBaseContainer();");
+    const set = body.indexOf("resp.result = true;");
+    expect(root).toBeGreaterThan(0);
+    expect(set).toBeGreaterThan(body.indexOf("if (!root)", root));
+    expect(body.indexOf("resp.result = true;", set + 1)).toBe(-1);
+  });
+
+  it("a root var it cannot read answers <TYPE> with a warning; a single object answers its class", () => {
+    const body = method(src, "AeValueText");
+    expect(body).toContain("root.GetObject(varName)");
+    expect(body).toContain("child.GetClassName()");
+    expect(body).toContain("EMCP_WB_Container.ReadValueText(root, varName, dataType)");
+    expect(body).toMatch(/warnings\.Insert\(varName \+ " is a " \+ typeName/);
+  });
+
+  it("is read-only: no guard, no module, no write, no TxaExporter", () => {
+    const body = method(src, "AeRead");
+    for (const call of [
+      "ProjectRefused",
+      "GetModule",
+      "Save",
+      "Register",
+      "Rebuild",
+      "TxaExporter",
+      "OpenIn",
+      ".Set(",
+      "WriteFromText",
+    ])
+      expect(body, call).not.toContain(call);
+  });
+
+  it("every engine call it relies on is in the scraped API index", () => {
+    const api = readFileSync(join("data", "api", "enfusion-classes.json"), "utf-8");
+    for (const sig of [
+      "static proto ref Resource Load (ResourceName name)",
+      "static proto ref Resource LoadContainer (ResourceName resourceName)",
+      "proto external BaseResourceObject GetResource ()",
+      "proto external BaseContainer ToBaseContainer ()",
+      "proto external ref BaseContainerList GetObjectArray (string varName)",
+      "proto external BaseContainer GetObject (string varName)",
+      "static proto ResourceName GetResourceName (string path)",
+    ])
+      expect(api, sig).toContain(sig);
   });
 });
 
@@ -506,6 +650,7 @@ describe("paging (txaRead)", () => {
 });
 
 // Ledger rows this file covers through its dispatch test ("dispatches every contract action"):
+// census:mcp:handler-action/EMCP_WB_Anim.aeRead
 // census:mcp:handler-action/EMCP_WB_Anim.check
 // census:mcp:handler-action/EMCP_WB_Anim.txaChannels
 // census:mcp:handler-action/EMCP_WB_Anim.txaEdit

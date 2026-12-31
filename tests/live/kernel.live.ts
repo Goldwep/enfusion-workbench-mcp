@@ -39,7 +39,7 @@
  *
  * Usage:
  *   npx --no tsx tests/live/kernel.live.ts [--out <plan.json>] [--outline <file>]
- *   npx --no tsx tests/live/kernel.live.ts --really --id <lane id> --sandbox <dir>
+ *   npx --no tsx tests/live/kernel.live.ts --really --id <lane id> --sandbox <dir> --build <tag>
  *       [--run-dir <dir>] [--from <step> | --only <step>] [--owner-present] [--port 5775]
  *       [--evidence-dir <dir>]
  *
@@ -71,6 +71,9 @@ import {
 import { isWorkbenchRunning, reloadScripts } from "../../src/workbench/native.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
 import { HANDLER_FOLDER, probePackTarget } from "../../scripts/live/launch.js";
@@ -585,6 +588,7 @@ export function buildSteps(): StepDef[] {
           .then((x) => (ended = x));
         // Poll until the call ends (the owner's close, or the engine's about-120 s reset).
         const seen = new Map<number, WatchReport["modals"][number]>();
+        const seenNew = new Map<number, WatchReport["newWindows"][number]>();
         let polls = 0;
         let told = false;
         const cap = TIMEOUTS.modal + TIMEOUTS.watchEveryMs * 5;
@@ -594,7 +598,20 @@ export function buildSteps(): StepDef[] {
           polls++;
           if (!w.ok) continue;
           for (const m of w.modals) seen.set(m.hwnd, m);
-          if (!told && w.modals.some(isProbeModal)) {
+          // The watchdog lists a new unowned window that is not dialog-like under newWindows, not
+          // modals (src/gui/modal-watchdog.ts detectModals). On 1.9.0.42 the probe's
+          // Workbench.Dialog is such a window, so both lists are read.
+          // An untitled tooltip window is the pointer resting on a control (the hand's own
+          // pointer on the close button): never a dialog, so it is left out.
+          for (const n of w.newWindows) {
+            if (n.title === "" && /tooltip/i.test(n.className)) continue;
+            seenNew.set(n.hwnd, n);
+          }
+          if (
+            !told &&
+            (w.modals.some(isProbeModal) ||
+              w.newWindows.some((n) => n.title === PROBE_MODAL_TITLE))
+          ) {
             told = true;
             ctx.deps.log(
               `OWNER: the "${PROBE_MODAL_TITLE}" dialog is up. Close it by hand; the battery presses nothing.`,
@@ -603,9 +620,20 @@ export function buildSteps(): StepDef[] {
         }
         const callEnded = await call;
         const modals = [...seen.values()];
-        const others = modals.filter((m) => !isProbeModal(m));
+        const newWindows = [...seenNew.values()].filter((n) => !seen.has(n.hwnd));
+        const probeAsNew = newWindows.filter((n) => n.title === PROBE_MODAL_TITLE);
+        const others = [
+          ...modals.filter((m) => !isProbeModal(m)),
+          ...newWindows.filter((n) => n.title !== PROBE_MODAL_TITLE),
+        ];
         const evidence: Record<string, unknown> = {
           modals,
+          newWindows,
+          sightedAs: modals.some(isProbeModal)
+            ? "modal"
+            : probeAsNew.length > 0
+              ? "new-window"
+              : "not-seen",
           decisions: modals.map((m) => m.decision),
           policyWouldAnswer: modals.some((m) => m.decision.decision === "answer"),
           pressed: false,
@@ -628,7 +656,7 @@ export function buildSteps(): StepDef[] {
             { ...evidence, windows: after },
           );
         }
-        return { status: modals.length === 1 ? "pass" : "fail", evidence };
+        return { status: modals.length + probeAsNew.length === 1 ? "pass" : "fail", evidence };
       },
     },
     {
@@ -899,7 +927,7 @@ export async function runBattery(
         exit: EXIT.handoff,
         records,
         stoppedAt: s.id,
-        message: `${s.id} needs the owner at the machine: resume with kernel.live.ts --really --id <lane id> --sandbox <sandbox> --run-dir <run> --only ${s.id} --owner-present once the owner is there`,
+        message: `${s.id} needs the owner at the machine: resume with kernel.live.ts --really --id <lane id> --sandbox <sandbox> --run-dir <run> --build <tag> --only ${s.id} --owner-present once the owner is there`,
       };
     }
     deps.log(`step ${s.id}: ${s.title}`);
@@ -1128,6 +1156,13 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
     say(toPlaceholders(`refused: --run-dir ${outside} (plan 5.3)`, ph));
     return EXIT.refused;
   }
+  const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
+  // An evidence record without a build cannot be tied to the Tools build that answered (A277).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
+    return EXIT.usage;
+  }
   const deps = over.deps ?? realDeps({ port, lane, leasePath: o["lease-path"] });
   if (!over.deps) lane.startHeartbeat();
   try {
@@ -1135,9 +1170,9 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       runDir,
       sandboxDir: resolve(o.sandbox),
       ownerPresent: args.flags.has("owner-present"),
-      evidenceDir: o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR,
+      evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
     });
     for (const rec of r.records) say(`${rec.step}: ${rec.status}`);
     if (r.message)

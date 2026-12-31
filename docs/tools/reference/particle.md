@@ -44,20 +44,20 @@ Ledger rows whose `mcp` links name `mcp:action/particle.<action>`. A row that li
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `addEmitter` | 2 | T2 1, T3 1 | `file:.ptc`, `mcp:action/particle.addEmitter` |
-| `catalog` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.catalog` |
-| `cloneEmitter` | 2 | T2 1, T3 1 | `file:.ptc`, `mcp:action/particle.cloneEmitter` |
-| `copyEmitter` | 2 | T2 1, T3 1 | `file:.ptc`, `mcp:action/particle.copyEmitter` |
-| `create` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.create` |
-| `curves` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.curves` |
-| `diff` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.diff` |
-| `emitter` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.emitter` |
-| `emitters` | 3 | T1 1, T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.emitters`, `ui:ParticleEditor/control/Effect Panel/Emitters` |
-| `inspect` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.inspect` |
-| `moveEmitter` | 2 | T2 1, T3 1 | `file:.ptc`, `mcp:action/particle.moveEmitter` |
-| `refs` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.refs` |
-| `removeEmitter` | 2 | T2 1, T3 1 | `file:.ptc`, `mcp:action/particle.removeEmitter` |
-| `renameEmitter` | 2 | T2 1, T3 1 | `file:.ptc`, `mcp:action/particle.renameEmitter` |
-| `set` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.set` |
-| `setCurve` | 2 | T2 1, T3 1 | `file:.ptc`, `mcp:action/particle.setCurve` |
-| `validate` | 2 | T2 1, T5 1 | `file:.ptc`, `mcp:action/particle.validate` |
+| `addEmitter` | 2 | T3 2 | `file:.ptc`, `mcp:action/particle.addEmitter` |
+| `catalog` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.catalog` |
+| `cloneEmitter` | 2 | T3 2 | `file:.ptc`, `mcp:action/particle.cloneEmitter` |
+| `copyEmitter` | 2 | T3 2 | `file:.ptc`, `mcp:action/particle.copyEmitter` |
+| `create` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.create` |
+| `curves` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.curves` |
+| `diff` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.diff` |
+| `emitter` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.emitter` |
+| `emitters` | 3 | T1 1, T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.emitters`, `ui:ParticleEditor/control/Effect Panel/Emitters` |
+| `inspect` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.inspect` |
+| `moveEmitter` | 2 | T3 2 | `file:.ptc`, `mcp:action/particle.moveEmitter` |
+| `refs` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.refs` |
+| `removeEmitter` | 2 | T3 2 | `file:.ptc`, `mcp:action/particle.removeEmitter` |
+| `renameEmitter` | 2 | T3 2 | `file:.ptc`, `mcp:action/particle.renameEmitter` |
+| `set` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.set` |
+| `setCurve` | 2 | T3 2 | `file:.ptc`, `mcp:action/particle.setCurve` |
+| `validate` | 2 | T3 1, T5 1 | `file:.ptc`, `mcp:action/particle.validate` |

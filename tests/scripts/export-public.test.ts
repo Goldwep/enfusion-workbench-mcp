@@ -1,21 +1,27 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync, chmodSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import {
   DEFAULT_TRANSFORMS,
   applyTransforms,
+  collectWithheld,
   filterEntries,
+  findWithheldIds,
   globToRegExp,
   loadExportAllow,
   parseExportArgs,
   redactE05Ledger,
   runExport,
   transformsFor,
+  withheldField,
   withheldQuote,
   withheldRef,
+  withholdIds,
+  redactWiki,
   type ExportOptions,
   type TreeEntry,
 } from "../../scripts/export-public.js";
@@ -75,6 +81,24 @@ const EXCLUDED = [
   "data/census/evidence/e1.json",
   "data/census/observations/E05-gui/o.json",
   "data/labels/menu-labels.json",
+];
+
+// FINISH-PLAN R11 / audit A286: 1.x root files with stale claims, kept out of the public export.
+const ROOT_LEFTOVER_GLOBS = [
+  "RECIPE_ARCHITECTURE.txt",
+  "RECIPE_SYSTEM_OVERVIEW.md",
+  "RELEASE_NOTES_v0.6.*.md",
+  "TODO.md",
+  "UPGRADE_IDEAS.md",
+];
+const ROOT_LEFTOVERS = [
+  "RECIPE_ARCHITECTURE.txt",
+  "RECIPE_SYSTEM_OVERVIEW.md",
+  "RELEASE_NOTES_v0.6.3.md",
+  "RELEASE_NOTES_v0.6.4.md",
+  "RELEASE_NOTES_v0.6.5.md",
+  "TODO.md",
+  "UPGRADE_IDEAS.md",
 ];
 
 const INCLUDED = [
@@ -169,9 +193,9 @@ describe("filterEntries", () => {
     const allow = loadExportAllow(
       join(dirname(fileURLToPath(import.meta.url)), "../../scripts/export-allow.json"),
     );
-    expect(allow.exclude).toEqual([...ALLOW.exclude, "docs/v2/**"]);
+    expect(allow.exclude).toEqual([...ALLOW.exclude, "docs/v2/**", ...ROOT_LEFTOVER_GLOBS]);
     expect(allow.excludeTags).toEqual(["executable-derived"]);
-    const entries: TreeEntry[] = Object.keys(FILES).map((path) => ({
+    const entries: TreeEntry[] = [...Object.keys(FILES), ...ROOT_LEFTOVERS].map((path) => ({
       mode: "100644",
       type: "blob",
       oid: "0".repeat(40),
@@ -181,6 +205,79 @@ describe("filterEntries", () => {
     expect(included.map((e) => e.path)).toContain(".githooks/pre-push");
     expect(included.map((e) => e.path)).not.toContain("docs/v2/STATE.md");
     expect(included.map((e) => e.path)).not.toContain("docs/v2/PLAN.md");
+    // R11 / A286: the 1.x root leftovers stay out; the live root docs still ship.
+    for (const p of ROOT_LEFTOVERS) expect(included.map((e) => e.path)).not.toContain(p);
+    expect(included.map((e) => e.path)).toContain("README.md");
+  });
+
+  it("keeps executable-derived output, pointers, generators and E05 code out (D4 default; W16)", () => {
+    const allow = loadExportAllow(
+      join(dirname(fileURLToPath(import.meta.url)), "../../scripts/export-allow.json"),
+    );
+    const derived = [
+      "data/census/observations/E20/1.9.0.42.jsonl",
+      "data/census/pointers/exe-cli/1.9.0.42.jsonl",
+      "data/census/pointers/exe-ui/1.9.0.42.jsonl",
+      "data/census/pointers/exe-future/1.9.0.42.jsonl",
+      "data/census/pointers/entries/1.9.0.42.json",
+      "data/census/pointers/entries/exe/1.9.0.42.jsonl",
+      "scripts/census/enumerators/e20-exe-cli-parsers.ts",
+      "tests/census/e20-exe-cli-parsers.test.ts",
+      "scripts/census/enumerators/e05-code-xref.ts",
+      "scripts/census/enumerators/e05-executable-tables.ts",
+      "src/census/exe-tables.ts",
+      "tests/census/e05-code-xref.test.ts",
+      "tests/census/e05-executable-tables.test.ts",
+    ];
+    const kept = [
+      "data/census/pointers/repo/1.9.0.42.jsonl",
+      "data/census/pointers/script/1.9.0.42.jsonl",
+      "data/census/observations/E02/1.9.0.42.jsonl",
+    ];
+    const entries: TreeEntry[] = [...derived, ...kept].map((path) => ({
+      mode: "100644",
+      type: "blob",
+      oid: "0".repeat(40),
+      path,
+    }));
+    const { included, excluded } = filterEntries(entries, allow);
+    expect(included.map((e) => e.path)).toEqual(kept);
+    for (const p of derived) {
+      expect(excluded.find((x) => x.path === p)?.reason).toBe("tagged executable-derived");
+    }
+  });
+});
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const IN_WORK_TREE = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: ROOT }).status === 0;
+
+describe.skipIf(!IN_WORK_TREE)("the exported file list", () => {
+  it("holds every file its scripts and tests import", () => {
+    const paths = execFileSync("git", ["ls-files", "-z", "-co", "--exclude-standard"], {
+      cwd: ROOT,
+      encoding: "utf-8",
+      maxBuffer: 64 * 1024 * 1024,
+    })
+      .split("\0")
+      .filter((p) => p !== "" && existsSync(join(ROOT, p)));
+    const allow = loadExportAllow(join(ROOT, "scripts/export-allow.json"));
+    const entries = paths.map((path) => ({ mode: "100644", type: "blob", oid: "", path }));
+    const shipped = new Set(filterEntries(entries, allow).included.map((e) => e.path));
+    const unresolved: string[] = [];
+    let checked = 0;
+    for (const file of shipped) {
+      if (!/^(?:src|scripts|tests)\/.*\.ts$/.test(file)) continue;
+      const { importedFiles } = ts.preProcessFile(readFileSync(join(ROOT, file), "utf-8"));
+      for (const { fileName } of importedFiles) {
+        if (!fileName.startsWith(".")) continue;
+        checked++;
+        const target = posix.join(posix.dirname(file), fileName.replace(/\?.*$/, ""));
+        const candidates = [target, target.replace(/\.js$/, ".ts"), target.replace(/\.mjs$/, ".d.mts")];
+        if (!candidates.some((c) => shipped.has(c))) unresolved.push(`${file} -> ${fileName}`);
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+    expect(unresolved).toEqual([]);
   });
 });
 
@@ -224,6 +321,14 @@ function ledgerRow(id: string, sources: Record<string, unknown>[], extra = {}): 
     ...extra,
   });
 }
+
+const E05_ONLY = {
+  build: "1.9.0.42",
+  confidence: "medium",
+  enumerator: "E05",
+  quote: "-onlyExe",
+  ref: EXE_REF,
+};
 
 const E07 = {
   build: "1.8.0.13",
@@ -290,6 +395,56 @@ describe("redact-e05 export transform", () => {
     expect(r.text.split("\n")[1]).toBe(LEDGER.split("\n")[1]);
   });
 
+  it("withholds E20 quotes and exe refs the same way", () => {
+    const E20_REF = "exe" + ":0x2ec78dc";
+    const e20 = { build: "1.9.0.42", confidence: "medium", enumerator: "E20", quote: "zqab", ref: E20_REF };
+    const text =
+      ledgerRow("cli:-zqab", [e20, E07], {
+        tier_evidence: [
+          { ref: "E20@1.9.0.42", tier: "T0" },
+          { ref: E20_REF, tier: "T1" },
+          { ref: "E20@1.9.0.42", tier: "T2" },
+        ],
+        unverified: [],
+      }) + "\n";
+    const r = redactE05Ledger(text);
+    expect(r.changed).toBe(1);
+    const row = JSON.parse(r.text.trim());
+    expect(row.sources[0]).toEqual({
+      ...e20,
+      quote: withheldQuote("zqab"),
+      ref: withheldRef(E20_REF),
+    });
+    expect(row.sources[0].quote).toMatch(/^withheld \(D2\): 4 chars, sha256 [0-9a-f]{16}$/);
+    expect(row.sources[1]).toEqual(E07);
+    expect(row.tier_evidence[1].ref).toBe(row.sources[0].ref);
+    expect(r.text).not.toMatch(/exe:0x/);
+    expect(r.text).not.toContain('"quote":"zqab"');
+    expect(rowSchema.safeParse(row).success).toBe(true);
+    expect(redactE05Ledger(r.text)).toEqual({ text: r.text, changed: 0 });
+  });
+
+  it("withholds the id and label of a row whose every source is E05 or E20 (D4 default)", () => {
+    const row = ledgerRow("cli:-onlyexe", [E05_ONLY], {
+      label: "-onlyExe",
+      what: "cli switch '-onlyExe' in none",
+      tier_evidence: [{ ref: "E05@1.9.0.42", tier: "T0" }],
+      unverified: [],
+    });
+    const r = redactE05Ledger(row + "\n");
+    expect(r.changed).toBe(1);
+    const out = JSON.parse(r.text.trim());
+    expect(out.id).toMatch(/^withheld \(D4\): /);
+    expect(out.label).toMatch(/^withheld \(D4\): /);
+    expect(out.what).not.toContain("-onlyExe");
+    expect(r.text).not.toContain("cli:-onlyexe");
+    expect(r.text).not.toContain('"-onlyExe"');
+    expect(rowSchema.safeParse(out).success).toBe(true);
+    // Mixed with a non-exe source, the id and label stay.
+    const mixed = ledgerRow("cli:-mixed", [E05_ONLY, E07], { label: "-mixed", what: "cli switch '-mixed'", tier_evidence: [], unverified: [] });
+    expect(JSON.parse(redactE05Ledger(mixed + "\n").text.trim()).id).toBe("cli:-mixed");
+  });
+
   it("is deterministic and idempotent, and keeps CRLF line endings", () => {
     const crlf = LEDGER.replace(/\n/g, "\r\n");
     const a = redactE05Ledger(crlf);
@@ -309,8 +464,9 @@ describe("redact-e05 export transform", () => {
     const body = Buffer.from(LEDGER, "utf-8");
     expect(transformsFor("data/census/ledger.jsonl", allow)).toEqual(["redact-e05"]);
     expect(transformsFor("data/census/ledger.diag.jsonl", allow)).toEqual(["redact-e05"]);
-    expect(transformsFor("data/census/state.jsonl", allow)).toEqual([]);
-    expect(applyTransforms("docs/x.jsonl", body, allow).body).toBe(body);
+    expect(transformsFor("data/census/state.jsonl", allow)).toEqual(["withhold-ids"]);
+    expect(transformsFor("data/census/observations/L01/1.jsonl", allow)).toEqual([]);
+    expect(applyTransforms("src/x.jsonl", body, allow).body).toBe(body);
     const t = applyTransforms("data/census/ledger.jsonl", body, allow);
     expect(t.records).toEqual([
       { path: "data/census/ledger.jsonl", transform: "redact-e05", changed: 1 },
@@ -332,7 +488,130 @@ describe("redact-e05 export transform", () => {
     );
     expect(shipped.transforms).toEqual({
       "redact-e05": ["data/census/ledger*.jsonl", "data/census/observations/E04/*.jsonl"],
+      "withhold-ids": [
+        "data/census/state.jsonl",
+        "data/census/*.json",
+        "data/kb/census/**",
+        "docs/**",
+      ],
+      "redact-wiki": ["data/wiki/**"],
     });
+  });
+});
+
+describe("withhold-ids: ids and names known only from the executable (D4 default)", () => {
+  const exe = (quote: string): Record<string, unknown> => ({ ...E05_ONLY, quote });
+  const none = { tier_evidence: [], unverified: [] };
+  const DIALOG = "ui:none/dialog/ZqPlantedDialog";
+  const DOCK = "ui:DialogueEditor/dock/#zqDock";
+  const SAVE = "ui:Shared/shortcut/Zq Editor/Save";
+  const CHILD = "ui:none/control/Zq/Save";
+  // Starts with a withheld id, and is a row of its own with another source.
+  const KEPT = "ui:Shared/shortcut/Zq Editor/Save All";
+  const row = (id: string, sources: Record<string, unknown>[], extra: object): string =>
+    ledgerRow(id, sources, { dim: "ui", ...none, ...extra });
+  const SOURCE = [
+    row(DIALOG, [exe(RTTI)], {
+      kind: "dialog",
+      label: undefined,
+      class_name: "ZqPlantedDialog",
+      what: "dialog 'ZqPlantedDialog' (no label; ZqPlantedDialog) in none",
+      disposition: { kind: "duplicate-of", evidence: "EV-s1-001", ref: DOCK, why: "the form holds ZqPlantedDialog" },
+    }),
+    row(DOCK, [exe("zqDock")], {
+      kind: "dock",
+      module: "DialogueEditor",
+      label: undefined,
+      object_name: "zqDock",
+      parent: DIALOG,
+      what: `dock '#zqDock' (no label) in DialogueEditor under ${DIALOG}`,
+    }),
+    row(SAVE, [exe("Zq Editor>Save")], { kind: "shortcut", label: "Save", what: "shortcut 'Save' in Shared" }),
+    row(KEPT, [E07], { kind: "shortcut", label: "Save All", what: "Save all files" }),
+    row(CHILD, [E07], {
+      kind: "control",
+      label: "Save",
+      parent: DIALOG,
+      disposition: { kind: "subsumed-by", evidence: "EV-s1-001", ref: DOCK, why: "the dock zqDock holds it; Save stays" },
+    }),
+  ].join("\n");
+  const NAMES = [DIALOG, DOCK, "ZqPlantedDialog", "zqDock"];
+  const withheld = collectWithheld([SOURCE]);
+
+  it("leaves no name of a withheld row in the ledger, and every reference resolves", () => {
+    const out = redactE05Ledger(SOURCE, withheld).text;
+    for (const n of NAMES) expect(out).not.toContain(n);
+    const rows = out.split("\n").map((l) => JSON.parse(l));
+    for (const o of rows) expect(rowSchema.safeParse(o).error).toBeUndefined();
+    const ids = new Set(rows.map((o) => o.id));
+    for (const o of rows) {
+      if (o.parent) expect(ids).toContain(o.parent);
+      if (o.disposition) expect(ids).toContain(o.disposition.ref);
+    }
+    expect(rows[0].class_name).toBe(withheldField("ZqPlantedDialog"));
+    expect(rows[1].parent).toBe(rows[0].id);
+    expect(rows[1].module).toBe("DialogueEditor");
+    expect(rows[2].what).toBe(`shortcut '${withheldField("Save")}' in Shared`);
+    // Rows with another source keep their own id and names.
+    expect(rows[3]).toEqual(JSON.parse(SOURCE.split("\n")[3]));
+    expect([rows[4].id, rows[4].label]).toEqual([CHILD, "Save"]);
+    expect(rows[4].disposition.why).toBe(`the dock ${withheldField("zqDock")} holds it; Save stays`);
+    expect(redactE05Ledger(out)).toEqual({ text: out, changed: 0 });
+  });
+
+  it("rewrites state patches, KB pages and docs with the ledger's stand-ins", () => {
+    const text = [
+      JSON.stringify({ seq: 1, id: SAVE, op: "set", fields: { notes: 'the label "Save"' } }),
+      JSON.stringify({ seq: 2, id: KEPT, op: "set", fields: { notes: `not ${SAVE}` } }),
+      `| ${DOCK} | T0/T3 |`,
+      `- dock zqDock (${DOCK})`,
+      `- shortcut Save (${SAVE}), not Save in (${KEPT}) or ${CHILD}`,
+      "- Save, with no id",
+      "- the exclusive name ZqPlantedDialog, with no id",
+    ].join("\r\n");
+    const r = withholdIds(text, withheld);
+    expect(r.changed).toBe(6);
+    const lines = r.text.split("\r\n");
+    const [save, dock] = [withheldField(SAVE), withheldField(DOCK)];
+    expect(JSON.parse(lines[0])).toMatchObject({
+      id: save,
+      fields: { notes: `the label "${withheldField("Save")}"` },
+    });
+    expect(JSON.parse(lines[1])).toMatchObject({ id: KEPT, fields: { notes: `not ${save}` } });
+    expect(lines[2]).toBe(`| ${dock} | T0/T3 |`);
+    expect(lines[3]).toBe(`- dock ${withheldField("zqDock")} (${dock})`);
+    const word = withheldField("Save");
+    expect(lines[4]).toBe(`- shortcut ${word} (${save}), not ${word} in (${KEPT}) or ${CHILD}`);
+    expect(lines[5]).toBe("- Save, with no id");
+    expect(lines[6]).not.toContain("ZqPlantedDialog");
+    expect(withholdIds(r.text, withheld)).toEqual({ text: r.text, changed: 0 });
+    expect(() => withholdIds(text)).toThrow(/not collected/);
+  });
+
+  it("lets the scan find a withheld id and pass a kept id that starts with one", () => {
+    expect(findWithheldIds(`x ${SAVE}; ${KEPT}; ZqPlantedDialog`, withheld)).toEqual([
+      { index: 2, text: SAVE },
+    ]);
+  });
+});
+
+describe("redact-wiki export transform (W18)", () => {
+  it("replaces e-mail addresses and Steam ids with a stable stand-in and is idempotent", () => {
+    // Synthetic, and assembled here so that this exported file carries no such identifier.
+    const mails = [["planted", "example.com"], ["planted.two", "example.co.uk"]].map((m) => m.join("@"));
+    const steam = ["1", "2"].map((d) => "7656119" + d.repeat(10));
+    const text = `mail ${mails[0]} and ${mails[1]}, steam ${steam[0]} and ${steam[1]}, keep 12345`;
+    const r = redactWiki(text);
+    expect(r.changed).toBe(4);
+    for (const id of [...mails, ...steam]) expect(r.text).not.toContain(id);
+    expect(r.text).toContain("withheld (W18): ");
+    expect(r.text).toContain("keep 12345");
+    expect(redactWiki(r.text)).toEqual({ text: r.text, changed: 0 });
+    expect(redactWiki("no identities here")).toEqual({ text: "no identities here", changed: 0 });
+  });
+
+  it("holds no Steam id in this file, which ships as it is", () => {
+    expect(readFileSync(fileURLToPath(import.meta.url), "utf-8")).not.toMatch(/7656119\d{10}/);
   });
 });
 

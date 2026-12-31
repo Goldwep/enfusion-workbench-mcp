@@ -11,7 +11,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_Reload"
  */
 
-class EMCP_WB_ReloadRequest : JsonApiStruct
+class EMCP_WB_ReloadRequest : EMCP_WB_TracedRequest
 {
 	string target;
 
@@ -21,7 +21,7 @@ class EMCP_WB_ReloadRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ReloadResponse : JsonApiStruct
+class EMCP_WB_ReloadResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;

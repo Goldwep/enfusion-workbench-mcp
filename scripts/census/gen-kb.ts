@@ -109,9 +109,18 @@ function pathOf(r: Row): string {
   return ps.length === 0 ? "none" : `candidate: ${ps.join(", ")}`;
 }
 
-/** The tool actions linked on a row (row.mcp), as links to the tool pages where one exists. */
-function actionLinks(r: Row, tools: ReadonlySet<string>): string {
-  const links = sorted(r.mcp, (m) => m.action).map((m) => {
+/** A tool action the tool no longer has: its row stays in the ledger as `absent-in-build`. */
+function isRemovedAction(r: Row): boolean {
+  return r.kind === "mcp-action" && r.disposition?.kind === "absent-in-build";
+}
+
+/**
+ * The tool actions linked on a row (row.mcp), as links to the tool pages where one exists.
+ * Removed actions are left out.
+ */
+function actionLinks(r: Row, tools: ReadonlySet<string>, removed: ReadonlySet<string>): string {
+  const current = r.mcp.filter((m) => !removed.has(m.action));
+  const links = sorted(current, (m) => m.action).map((m) => {
     const name = m.action.slice("mcp:action/".length);
     const tool = name.slice(0, name.lastIndexOf("."));
     return tools.has(tool) ? `[${name}](../tools/${tool}.md) ${m.role}` : `${name} ${m.role}`;
@@ -125,6 +134,7 @@ function modulePage(
   tools: ReadonlySet<string> = new Set(),
   handFile: string | null = null,
   handTitle = "",
+  removed: ReadonlySet<string> = new Set(),
 ): string {
   const counted = rows.filter((r) => !r.aggregate);
   const L = [`# Census: ${module}`, ""];
@@ -180,7 +190,7 @@ function modulePage(
     );
     for (const r of ofKind.slice(0, KIND_LIST_CAP)) {
       L.push(
-        `| ${cell(r.id)} | ${r.tier}/${r.target_tier} | ${cell(pathOf(r))} | ${actionLinks(r, tools)} |`,
+        `| ${cell(r.id)} | ${r.tier}/${r.target_tier} | ${cell(pathOf(r))} | ${actionLinks(r, tools, removed)} |`,
       );
     }
     if (ofKind.length > KIND_LIST_CAP) {
@@ -262,22 +272,36 @@ function toolPage(
   tool: string,
   row: Row,
   actions: Row[],
+  removed: Row[],
   linked: Row[],
   defects: KnownDefect[],
 ): string {
+  const names = sorted(removed, (x) => x.id).map((a) =>
+    cell(a.id.slice(a.id.lastIndexOf(".") + 1)),
+  );
   const L = [`# Tool: ${tool}`, "", cell(row.what ?? "(no description in the source)"), ""];
+  // The description comes from the observation that first recorded it, which can predate a removal.
+  const stale = names.filter((n) => new RegExp(`\\b${n}\\b`).test(row.what ?? ""));
+  if (stale.length > 0) {
+    L.push(
+      `This description predates the removal of ${stale.join(", ")}; the table below is current.`,
+      "",
+    );
+  }
   L.push(`Row: ${row.id}. Tier ${row.tier}/${row.target_tier}.`, "");
   L.push(`## Actions (${actions.length})`, "", "| action | risk | what |", "| --- | --- | --- |");
   for (const a of sorted(actions, (x) => x.id)) {
     const name = a.id.slice(a.id.lastIndexOf(".") + 1);
     L.push(`| ${cell(name)} | ${a.risk ?? "not assigned"} | ${cell(a.what ?? "")} |`);
   }
+  if (names.length > 0) L.push("", `Removed, no longer accepted: ${names.join(", ")}.`);
+  const gone = new Set(removed.map((a) => a.id));
   L.push("", `## Rows linked to this tool (${linked.length})`, "");
   if (linked.length === 0) L.push("(none linked yet)");
   for (const r of linked.slice(0, 50))
     L.push(
       `- ${cell(r.id)} (${r.mcp
-        .filter((m) => m.action.startsWith(`mcp:action/${tool}.`))
+        .filter((m) => m.action.startsWith(`mcp:action/${tool}.`) && !gone.has(m.action))
         .map((m) => `${m.action.slice(m.action.lastIndexOf(".") + 1)} ${m.role}`)
         .join(", ")})`,
     );
@@ -300,6 +324,7 @@ export function generatePages(
 ): Map<string, string> {
   const pages = new Map<string, string>();
   const tools = new Set(ledger.rows.map(toolOf).filter((t): t is string => t !== null));
+  const removed = new Set(ledger.rows.filter(isRemovedAction).map((r) => r.id));
   const handFor = (module: string): string | null =>
     Object.entries(HAND_PAGE_MODULES).find(([file, m]) => m === module && hand.has(file))?.[0] ??
     null;
@@ -326,6 +351,9 @@ export function generatePages(
           "none",
           rows.filter((r) => r.kind === kind),
           tools,
+          null,
+          "",
+          removed,
         ).replace(/^# Census: none\n/, `# Census: no module, kind ${kind}\n`);
         pages.set(`modules/none/${kind}.md`, page.split("](../tools/").join("](../../tools/"));
       }
@@ -334,7 +362,7 @@ export function generatePages(
     const hf = handFor(m);
     pages.set(
       `modules/${m}.md`,
-      modulePage(m, rows, tools, hf, hf ? handTitle(hf, hand.get(hf) as string) : ""),
+      modulePage(m, rows, tools, hf, hf ? handTitle(hf, hand.get(hf) as string) : "", removed),
     );
     index.push(`- [${m}](modules/${m}.md): ${rows.filter((r) => !r.aggregate).length} rows`);
   }
@@ -349,14 +377,18 @@ export function generatePages(
   for (const t of sorted(toolRows, (r) => r.id)) {
     const tool = toolOf(t) as string;
     const prefix = `mcp:action/${tool}.`;
-    const actions = ledger.rows.filter((r) => r.id.startsWith(prefix));
-    const linked = ledger.rows.filter((r) => r.mcp.some((m) => m.action.startsWith(prefix)));
+    const known = ledger.rows.filter((r) => r.id.startsWith(prefix));
+    const actions = known.filter((r) => !removed.has(r.id));
+    const linked = ledger.rows.filter((r) =>
+      r.mcp.some((m) => m.action.startsWith(prefix) && !removed.has(m.action)),
+    );
     pages.set(
       `tools/${tool}.md`,
       toolPage(
         tool,
         t,
         actions,
+        known.filter((r) => removed.has(r.id)),
         sorted(linked, (r) => r.id),
         defects,
       ),

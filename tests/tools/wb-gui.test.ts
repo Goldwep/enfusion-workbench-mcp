@@ -25,10 +25,15 @@ import {
   runGui,
   type GuiDeps,
 } from "../../src/tools/wb-gui.js";
-import { fakeRunner, node, win } from "../gui/fake-runner.js";
+import { fakeRunner, node, win as fakeWin } from "../gui/fake-runner.js";
 import { captureTool, textOf } from "./_tool-harness.js";
 
 const BUILD = "1.9.0.37";
+const WB_EXE = "C:\\Tools\\Workbench\\ArmaReforgerWorkbenchSteamDiag.exe";
+/** A Workbench window (A206) of the census build (A207) unless the test says otherwise. */
+function win(p: Partial<WindowInfo> & { hwnd: number }): WindowInfo {
+  return fakeWin({ image: WB_EXE, fileVersion: `${BUILD} (stable)`, ...p });
+}
 const CLS = "Qt683QWindowIcon";
 const MAIN = win({ hwnd: 11, title: "World Editor", className: CLS });
 const TREE = node({
@@ -832,5 +837,88 @@ describe("the deny list source", () => {
     expect(denyLabels(POLICY_FILE)).toEqual(
       expect.arrayContaining(["Exit", "Pack Project", "Publish", "Login"]),
     );
+  });
+});
+
+describe("A206: the pid must be an ArmaReforgerWorkbench*.exe process", () => {
+  const other = (p: Partial<WindowInfo> = {}) => ({
+    image: "C:\\Program Files\\Other\\notepad.exe",
+    ...p,
+  });
+  const NON_WB = [
+    { ...MAIN, ...other() },
+    { ...DLG, ...other() },
+  ];
+  it.each([
+    [{ action: "tree", pid: 100, windowTitle: "World Editor" }],
+    [{ action: "tree", pid: 100, hwnd: 11 }],
+    [{ action: "find", pid: 100, className: CLS, windowTitle: "World Editor", query: "grid" }],
+    [{ action: "screenshot", pid: 100, windowTitle: "World Editor" }],
+    [{ action: "context", pid: 100 }],
+    [{ action: "modals", pid: 100 }],
+    [{ action: "read", pid: 100, rowId: R.grid.id }],
+    [{ action: "toggle", pid: 100, rowId: R.log.id, confirm: true }],
+    [{ action: "dismiss", pid: 100, dialog: "Open" }],
+  ])(
+    "%j on another program's pid is INVALID_ARGUMENT; nothing walked, captured or driven",
+    async (args) => {
+      const { d, calls } = setup({ windows: NON_WB });
+      const r = await runGui(args, d);
+      expect(r).toMatchObject({ ok: false, code: "INVALID_ARGUMENT" });
+      expect(!r.ok && r.message).toMatch(/pid 100 is not an ArmaReforgerWorkbench\*\.exe process/);
+      expect(calls.filter((c) => c.kind !== "list")).toEqual([]);
+    },
+  );
+  it("an unreadable image (null) is refused: cannot tell is not the Workbench", async () => {
+    const { d, calls } = setup({ windows: [{ ...MAIN, image: null }] });
+    const r = await runGui({ action: "read", pid: 100, rowId: R.grid.id }, d);
+    expect(r).toMatchObject({ ok: false, code: "INVALID_ARGUMENT" });
+    expect(drives(calls)).toEqual([]);
+  });
+});
+
+describe("A207: the running build against the census build", () => {
+  it("read on a newer running build answers current:false and names both builds", async () => {
+    const { d } = setup({ windows: [{ ...MAIN, fileVersion: "1.9.0.42 (stable)" }] });
+    const r = await runGui({ action: "read", pid: 100, rowId: R.grid.id }, d);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(r.ok && r.readback).toMatchObject({
+      build: BUILD,
+      current: false,
+      runningBuild: "1.9.0.42",
+    });
+    expect(r.ok && r.warnings.join(" ")).toMatch(/1\.9\.0\.42.*1\.9\.0\.37/);
+  });
+  it("read on the census build stays current:true", async () => {
+    const { d } = setup();
+    const r = await runGui({ action: "read", pid: 100, rowId: R.grid.id }, d);
+    expect(r.ok && r.readback).toMatchObject({ current: true, runningBuild: BUILD });
+  });
+  it.each([
+    [
+      "a newer build",
+      "1.9.0.42",
+      /census build is 1\.9\.0\.37 but the running Workbench is 1\.9\.0\.42/,
+    ],
+    ["an unread version", null, /running Workbench is of an unread version/],
+  ])("a drive on %s is NO_LOCATOR naming both builds; nothing is driven", async (_l, ver, rx) => {
+    const { d, calls } = setup({ windows: [{ ...MAIN, fileVersion: ver }] });
+    for (const confirm of [true, false]) {
+      const r = await runGui({ action: "toggle", pid: 100, rowId: R.log.id, confirm }, d);
+      expect(r).toMatchObject({ ok: false, code: "NO_LOCATOR" });
+      expect(!r.ok && r.message).toMatch(rx);
+    }
+    expect(drives(calls)).toEqual([]);
+  });
+  it("dismiss does not depend on a locator: a newer running build still dismisses", async () => {
+    const { d, state } = setup({
+      windows: [
+        { ...MAIN, fileVersion: "1.9.0.42" },
+        { ...DLG, fileVersion: "1.9.0.42" },
+      ],
+      onAct: () => void (state.windows = [{ ...MAIN, fileVersion: "1.9.0.42" }]),
+    });
+    const r = await runGui({ action: "dismiss", pid: 100, dialog: "Open" }, d);
+    expect(r.ok && r.readback).toMatchObject({ pressed: "Cancel", dismissed: true });
   });
 });

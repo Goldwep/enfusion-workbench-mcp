@@ -1,16 +1,17 @@
-import { describe, it, expect } from "vitest";
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { appendFileSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { format } from "prettier";
 import { buildLedger } from "../../src/census/build-ledger.js";
 import { runGates } from "../../src/census/gates.js";
-import { loadLedger } from "../../src/census/ledger-io.js";
+import { loadLedger, shardPartFileName, splitShardText } from "../../src/census/ledger-io.js";
 import type { Row } from "../../src/census/schemas.js";
 import { foldProbes } from "../../src/census/state.js";
 import { KINDS, MODULES } from "../../src/census/vocab.js";
 import { run as runAlias } from "../../scripts/census/alias.js";
 import { run as runBuild } from "../../scripts/census/build.js";
 import { run as runDispose } from "../../scripts/census/dispose.js";
+import { readLedgerCliRows } from "../../scripts/census/live/L13-cli.js";
 import { run as runPromote } from "../../scripts/census/promote.js";
 import { run as runValidate } from "../../scripts/census/validate.js";
 import {
@@ -29,6 +30,17 @@ import {
   writeRepoFile,
   type Fixture,
 } from "./helpers.js";
+
+/** Shard part cap in bytes for the build under test; undefined keeps the shipped 40 MB cap. */
+const shardCap = vi.hoisted(() => ({ bytes: undefined as number | undefined }));
+vi.mock("../../src/census/ledger-io.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../src/census/ledger-io.js")>();
+  return {
+    ...real,
+    splitShardText: (text: string, maxBytes: number | undefined = shardCap.bytes) =>
+      real.splitShardText(text, maxBytes),
+  };
+});
 
 const BUILD = "1.0.0.1";
 const METHOD = "api:WorldEditorAPI.GetSelectedEntity/1";
@@ -433,6 +445,34 @@ describe("tier rules", () => {
     });
   });
 
+  it("keeps the other policy defaults when a state verdict refutes one of them", () => {
+    const fx = makeCensus(BUILD);
+    writeObservations(fx, "E07", BUILD, [
+      uiItem("WorldEditor", "toolbar-button", ["Toolbar", "Reset View"]),
+    ]);
+    writeEvidence(fx, "EV-s1-001");
+    const id = "ui:WorldEditor/toolbar-button/Toolbar/Reset View";
+    const before = rowOf(fx, id) as Row;
+    expect(before.paths.map((p) => [p.path, p.status])).toEqual([
+      ["execute-action", "candidate"],
+      ["gui-automation", "candidate"],
+    ]);
+    const r = runIn(fx, runPromote, [
+      id,
+      "--evidence",
+      "EV-s1-001",
+      "--path",
+      "execute-action=refuted",
+    ]);
+    expect(r.code).toBe(0);
+    const after = rowOf(fx, id) as Row;
+    expect(after.paths.map((p) => [p.path, p.status])).toEqual([
+      ["execute-action", "refuted"],
+      ["gui-automation", "candidate"],
+    ]);
+    expect(after.paths[1].reason).toMatch(/^Policy default/);
+  });
+
   it("still reports two measured enumerators that disagree on the module", () => {
     const fx = makeCensus(BUILD);
     writeObservations(fx, "E02", BUILD, [apiClass("Foo", { module: "WorldEditor" })]);
@@ -662,6 +702,110 @@ describe("observation containment", () => {
     const rows = buildLedger(fx.paths).rows;
     expect(rows.map((r) => r.id)).toEqual(["ui:WorldEditor/menu/File"]);
     expect(rows[0].sources.map((s) => s.enumerator)).toEqual(["E07", "L02"]);
+  });
+});
+
+describe("shard splitting (W17)", () => {
+  it("splits only whole lines over the cap and joins back byte for byte", () => {
+    const text = '{"id":"a"}\n{"id":"b"}\n{"id":"c"}\n';
+    expect(splitShardText(text, 1000)).toEqual([text]);
+    const parts = splitShardText(text, 24);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.join("")).toBe(text);
+    for (const p of parts) expect(Buffer.byteLength(p, "utf-8")).toBeLessThanOrEqual(24);
+  });
+
+  it("names numbered parts ledger.<shard>.<n>.jsonl", () => {
+    expect(shardPartFileName("schema", 2)).toBe("ledger.schema.2.jsonl");
+  });
+
+  describe("on disk, with a cap that puts every row in its own part", () => {
+    afterEach(() => {
+      shardCap.bytes = undefined;
+    });
+
+    // Eleven rows, so part 10 sorts before part 2 by name but not by number.
+    const SWITCHES = [..."abcdefghijk"].map((c) => `sw${c}`);
+    const IDS = SWITCHES.map((s) => `cli:-${s}`);
+    const PARTS = IDS.map((_, i) => `ledger.${i + 1}.jsonl`);
+
+    /** A census of eleven cli-switch rows (core shard), built in one file. */
+    function switchCensus(): Fixture {
+      const fx = makeCensus(BUILD);
+      writeObservations(
+        fx,
+        "E01",
+        BUILD,
+        SWITCHES.map((s) => ({
+          dim: "cli",
+          kind: "cli-switch",
+          module: "none",
+          key: { switch: s },
+          origin: "vanilla",
+          ref: "<repo>/docs/v2/recon/world-editor.md#L12",
+          quote: `-${s}`,
+          confidence: "low",
+          recon_coverage: "none",
+        })),
+      );
+      expect(build(fx).code).toBe(0);
+      return fx;
+    }
+    const coreFiles = (fx: Fixture): string[] =>
+      readdirSync(fx.root)
+        .filter((f) => /^ledger(\.\d+)?\.jsonl$/.test(f))
+        .sort((a, b) => Number(a.split(".")[1]) - Number(b.split(".")[1]));
+    const g1 = (fx: Fixture) =>
+      runIn(fx, runValidate, ["--gate", "G1", "--baseline-state", join(fx.root, "state.jsonl")]);
+
+    it("writes the parts, removes the obsolete single file, and goes back when the shard fits", () => {
+      const fx = switchCensus();
+      const single = readFileSync(join(fx.root, "ledger.jsonl"), "utf-8");
+      expect(coreFiles(fx)).toEqual(["ledger.jsonl"]);
+
+      shardCap.bytes = 1;
+      const stale = runIn(fx, runBuild, ["--check"]);
+      expect(stale.code).toBe(1);
+      expect(stale.stdout).toContain("ledger.jsonl: obsolete file (run build.ts)");
+      expect(stale.stdout).toContain("ledger.11.jsonl: missing");
+      expect(build(fx).code).toBe(0);
+      expect(coreFiles(fx)).toEqual(PARTS);
+      expect(PARTS.map((f) => readFileSync(join(fx.root, f), "utf-8")).join("")).toBe(single);
+      const meta = JSON.parse(readFileSync(join(fx.root, "ledger.meta.json"), "utf-8"));
+      expect(meta.shards[0].files.map((f: { file: string }) => f.file)).toEqual(PARTS);
+      expect(runIn(fx, runBuild, ["--check"]).code).toBe(0);
+
+      shardCap.bytes = undefined;
+      expect(build(fx).code).toBe(0);
+      expect(coreFiles(fx)).toEqual(["ledger.jsonl"]);
+      expect(readFileSync(join(fx.root, "ledger.jsonl"), "utf-8")).toBe(single);
+    });
+
+    it("loads numbered parts in part order, and L13 reads the same rows", () => {
+      const fx = switchCensus();
+      shardCap.bytes = 1;
+      build(fx);
+      expect(loadLedger(fx.paths).rows.map((r) => r.id)).toEqual(IDS);
+      expect(readLedgerCliRows(fx.root).map((r) => r.id)).toEqual(IDS);
+    });
+
+    it("G1 names an obsolete shard file left beside its parts", () => {
+      const fx = switchCensus();
+      const single = readFileSync(join(fx.root, "ledger.jsonl"), "utf-8");
+      shardCap.bytes = 1;
+      build(fx);
+      expect(g1(fx).stdout).toContain("G1  PASS");
+      writeFileSync(join(fx.root, "ledger.jsonl"), single);
+      const v = g1(fx);
+      expect(v.code).toBe(1);
+      expect(v.stdout).toContain("ledger.jsonl is an obsolete shard file (run build.ts)");
+      expect(() => loadLedger(fx.paths)).toThrow("duplicate id");
+    });
+  });
+
+  it("L13 refuses a census folder that does not exist", () => {
+    const fx = makeCensus(BUILD);
+    expect(() => readLedgerCliRows(join(fx.root, "absent"))).toThrow("no census folder");
   });
 });
 
@@ -1130,6 +1274,139 @@ describe("dispositions", () => {
     expect(added).toHaveLength(2);
     expect(added.every((l) => JSON.parse(l).evidence === "EV-s1-001")).toBe(true);
     expect(buildLedger(fx.paths).problems).toEqual([]);
+  });
+
+  it("clears a disposition in a batch only when the row keeps a G9 exit (C13)", () => {
+    const fx = tracerCensus();
+    build(fx);
+    const file = join(fx.root, "batch.jsonl");
+    const batch = (items: object[]): ReturnType<typeof runIn> => {
+      writeFileSync(file, items.map((x) => JSON.stringify(x)).join("\n") + "\n");
+      return runIn(fx, runDispose, ["--batch", file, "--evidence", "EV-s1-001"]);
+    };
+    const clear = { id: METHOD, clear: ["disposition"], why: "probe answered drivable" };
+    expect(buildLedger(fx.paths).rows.find((r) => r.id === METHOD)?.provisional).toBe(false);
+
+    const none = batch([clear]);
+    expect(none.code).toBe(1);
+    expect(none.stderr).toContain("carries no disposition to clear");
+
+    expect(batch([{ id: METHOD, as: "subsumed-by:api:WorldEditorAPI", why: "test" }]).code).toBe(0);
+    build(fx);
+    const before = readFileSync(fx.paths.state, "utf-8");
+    const noExit = batch([clear]);
+    expect(noExit.code).toBe(1);
+    expect(noExit.stderr).toContain("no G9 exit");
+    expect(batch([{ ...clear, clear: ["work_item"] }]).stderr).toContain('["disposition"] only');
+    expect(batch([{ id: METHOD, clear: ["disposition"] }]).stderr).toContain("needs why");
+    expect(readFileSync(fx.paths.state, "utf-8")).toBe(before);
+
+    expect(batch([{ id: METHOD, work_item: "W6", reason: "wave 6 drives it" }, clear]).code).toBe(
+      0,
+    );
+    const added = readFileSync(fx.paths.state, "utf-8").slice(before.length).trim().split("\n");
+    expect(added.map((l) => JSON.parse(l).op)).toEqual(["set", "clear", "set"]);
+    const built = buildLedger(fx.paths);
+    expect(built.problems).toEqual([]);
+    const row = built.rows.find((r) => r.id === METHOD);
+    expect(row?.disposition).toBeUndefined();
+    expect(row?.work_item).toBe("W6");
+    expect(row?.notes).toContain("subsumed-by:api:WorldEditorAPI cleared: probe answered drivable");
+  });
+
+  it("clears a disposition with no work item when the row is at its target tier", () => {
+    const fx = tracerCensus();
+    build(fx);
+    const file = join(fx.root, "batch.jsonl");
+    const batch = (items: object[]): ReturnType<typeof runIn> => {
+      writeFileSync(file, items.map((x) => JSON.stringify(x)).join("\n") + "\n");
+      return runIn(fx, runDispose, ["--batch", file, "--evidence", "EV-s1-001"]);
+    };
+    expect(batch([{ id: METHOD, as: "absent-in-build", why: "test" }]).code).toBe(0);
+    build(fx);
+    const tier = buildLedger(fx.paths).rows.find((r) => r.id === METHOD)?.tier as string;
+    const over = ["--target-override", tier, "--reason", "test", "--evidence", "EV-s1-001"];
+    expect(runIn(fx, runDispose, [METHOD, ...over]).code).toBe(0);
+    build(fx);
+    const at = batch([{ id: METHOD, clear: ["disposition"], why: "the live read sees it" }]);
+    expect(at.stderr).toBe("");
+    expect(at.code).toBe(0);
+    const row = buildLedger(fx.paths).rows.find((r) => r.id === METHOD);
+    expect(row?.disposition).toBeUndefined();
+    expect(row?.work_item).toBeUndefined();
+  });
+
+  it("refuses a second clear, or a clear after an as line, of one row in a batch", () => {
+    const fx = tracerCensus();
+    build(fx);
+    const file = join(fx.root, "batch.jsonl");
+    const batch = (items: object[]): ReturnType<typeof runIn> => {
+      writeFileSync(file, items.map((x) => JSON.stringify(x)).join("\n") + "\n");
+      return runIn(fx, runDispose, ["--batch", file, "--evidence", "EV-s1-001"]);
+    };
+    const as = { id: METHOD, as: "subsumed-by:api:WorldEditorAPI", why: "test" };
+    const wi = { id: METHOD, work_item: "W6", reason: "wave 6 drives it" };
+    expect(batch([as, wi]).code).toBe(0);
+    build(fx);
+    const before = readFileSync(fx.paths.state, "utf-8");
+    const clear = (why: string) => ({ id: METHOD, clear: ["disposition"], why });
+    const twice = batch([clear("first"), clear("second")]);
+    expect(twice.code).toBe(1);
+    expect(twice.stderr).toContain("cleared twice in this batch");
+    const asThenClear = batch([{ ...as, as: "not-automatable" }, clear("first")]);
+    expect(asThenClear.code).toBe(1);
+    expect(asThenClear.stderr).toContain("given a disposition by an earlier line");
+    expect(readFileSync(fx.paths.state, "utf-8")).toBe(before);
+    // A clear followed by a new disposition is fine.
+    expect(batch([clear("re-route"), { ...as, as: "not-automatable" }]).code).toBe(0);
+  });
+
+  it("clears a provisional row's disposition only when it keeps a G6 exit", () => {
+    const ID = "api:Foo";
+    const disposed = (): {
+      fx: Fixture;
+      batch: (items: object[]) => ReturnType<typeof runIn>;
+    } => {
+      const fx = makeCensus(BUILD);
+      writeEvidence(fx, "EV-s1-001");
+      writeObservations(fx, "E01", BUILD, [
+        { ...apiClass("Foo"), ref: "<repo>/docs/v2/recon/world-editor.md#L3", confidence: "high" },
+      ]);
+      const file = join(fx.root, "batch.jsonl");
+      const batch = (items: object[]): ReturnType<typeof runIn> => {
+        writeFileSync(file, items.map((x) => JSON.stringify(x)).join("\n") + "\n");
+        return runIn(fx, runDispose, ["--batch", file, "--evidence", "EV-s1-001"]);
+      };
+      build(fx);
+      expect(batch([{ id: ID, as: "not-automatable", why: "test" }]).code).toBe(0);
+      build(fx);
+      expect(buildLedger(fx.paths).rows.find((r) => r.id === ID)?.provisional).toBe(true);
+      return { fx, batch };
+    };
+    const clear = { id: ID, clear: ["disposition"], why: "re-routed" };
+    const { fx, batch } = disposed();
+    const before = readFileSync(fx.paths.state, "utf-8");
+    const noExit = batch([clear]);
+    expect(noExit.code).toBe(1);
+    expect(noExit.stderr).toContain("no G6 exit");
+    expect(readFileSync(fx.paths.state, "utf-8")).toBe(before);
+    const resolution = { id: ID, recon_resolution: { kind: "out-of-scope", ref: "plan 1.4" } };
+    expect(batch([resolution, clear]).code).toBe(0);
+    build(fx);
+    const g6 = runGates(fx.paths, { gates: ["G6"], phase: "4" }).gates[0];
+    expect(g6.offenders.filter((o) => o.id === ID)).toEqual([]);
+    // A recon resolution already in state is an exit for a later batch's clear.
+    expect(batch([{ id: ID, as: "not-automatable", why: "again" }]).code).toBe(0);
+    build(fx);
+    expect(batch([clear]).code).toBe(0);
+    // A work item set by an earlier line of the same batch is an exit too.
+    const other = disposed();
+    const wi = { id: ID, work_item: "W6", reason: "wave 6 drives it" };
+    expect(other.batch([wi, clear]).code).toBe(0);
+    build(other.fx);
+    const row = buildLedger(other.fx.paths).rows.find((r) => r.id === ID);
+    expect(row?.disposition).toBeUndefined();
+    expect(row?.work_item).toBe("W6");
   });
 
   /** The tracer census with one recon probe open, and a writer for batch files. */
@@ -1778,5 +2055,51 @@ describe("carry-over with an own-build file (DEC-059)", () => {
     expect(t2(fx, METHOD)).toBe(`E02@${OLD} carried to ${NEW}`);
     expect(carryMeta(fx)).toEqual({ E02: { carried: 1, own_build: 1 } });
     expect(built.observations.every((a) => a.build === OLD || a.build === NEW)).toBe(true);
+  });
+});
+
+describe("one-time imports (E01) and the pending list", () => {
+  const OLD = "1.0.0.0";
+  const NEW = "1.0.0.1";
+
+  function enumerators(fx: Fixture): { done: string[]; one_time?: string[]; pending: string[] } {
+    return buildLedger(fx.paths).meta.enumerators as {
+      done: string[];
+      one_time?: string[];
+      pending: string[];
+    };
+  }
+
+  it("a one-time import with a file at an earlier build is listed one_time, not pending", () => {
+    const fx = makeCensus(NEW);
+    writeObservations(fx, "E01", OLD, []);
+    const e = enumerators(fx);
+    expect(e.one_time).toEqual(["E01"]);
+    expect(e.pending).not.toContain("E01");
+    expect(e.done).not.toContain("E01");
+  });
+
+  it("a one-time import that never ran stays pending", () => {
+    const fx = makeCensus(NEW);
+    const e = enumerators(fx);
+    expect(e.pending).toContain("E01");
+    expect(e).not.toHaveProperty("one_time");
+  });
+
+  it("an enumerator not marked one_time with a file at an earlier build only stays pending", () => {
+    const fx = makeCensus(NEW);
+    writeObservations(fx, "E02", OLD, [apiClass("WorldEditorAPI")]);
+    expect(enumerators(fx).pending).toContain("E02");
+  });
+
+  it("refuses one_time on an enumerator that observes the build", () => {
+    const fx = makeCensus(NEW);
+    const file = join(fx.root, "universes.json");
+    const u = JSON.parse(readFileSync(file, "utf-8")) as {
+      enumerators: Record<string, Record<string, unknown>>;
+    };
+    u.enumerators.E02.one_time = true;
+    writeFileSync(file, JSON.stringify(u, null, 2) + "\n");
+    expect(() => buildLedger(fx.paths)).toThrow(/one_time is only valid with observes_build false/);
   });
 });

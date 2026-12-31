@@ -456,38 +456,51 @@ describe("WorkbenchClient socket lifecycle", () => {
   it("decodes buffered data when the socket closes without an 'end' event", async () => {
     const { sockets, restore } = captureClientSockets();
     const held: Socket[] = [];
+    // Each answer is written only once the test has armed the client socket's
+    // 'data' listener, so the data can never arrive before it is watched.
+    const answers: (() => void)[] = [];
     const server = createServer({ allowHalfOpen: true }, (socket) => {
       held.push(socket);
       socket.on("error", () => {});
       socket.on("data", () => {}); // keep the readable flowing so EOF → 'end' fires
       socket.on("end", () => {
-        socket.write(okResponse()); // no end/FIN — server keeps the socket open
+        answers.push(() => socket.write(okResponse())); // no end/FIN — server keeps the socket open
       });
     });
     const port = listen(server);
     try {
       const client = new WorkbenchClient("127.0.0.1", port);
       const pending = client.call<{ value: number }>("X", {}, { skipAutoLaunch: true });
-      // Wait for the client socket to receive the data, then drop it locally
-      // → 'close' (hadError=false) fires with no preceding 'end'.
+      // A fresh client's first mutating call pings once for the build stamp
+      // (DEC-116): socket 0 is that Ping, socket 1 is X. Wait for each to
+      // receive its data, then drop it locally → 'close' (hadError=false)
+      // fires with no preceding 'end'.
       await new Promise<void>((r) => {
+        let armed = 0;
         const poll = () => {
-          const sock = sockets[0];
-          if (sock) {
+          const sock = sockets[armed];
+          const answer = answers[armed];
+          if (sock && answer) {
+            const last = armed === 1;
+            armed++;
             sock.once("data", () =>
               setImmediate(() => {
                 sock.destroy();
-                r();
+                if (last) r();
               }),
             );
-          } else {
-            setTimeout(poll, 5);
+            answer();
+            if (last) return;
           }
+          setTimeout(poll, 5);
         };
         poll();
       });
       const result = await pending;
       expect(result.value).toBe(42);
+      expect(sockets).toHaveLength(2);
+      // The Ping was decoded on the same no-'end' path: its answer carries no stamp.
+      expect(client.lastBuildCheck?.status).toBe("absent");
     } finally {
       restore();
       for (const s of held) s.destroy();

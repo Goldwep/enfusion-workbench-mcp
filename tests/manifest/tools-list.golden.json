@@ -1,0 +1,906 @@
+{
+ "note": "Recorded tools/list under ENFUSION_TOOLSET=all (sha256 prefixes of canonical JSON). Regenerate with UPDATE_TOOLS_GOLDEN=1; see tests/manifest/tools-list-parity.test.ts.",
+ "count": 150,
+ "tools": [
+  {
+   "tool": "animation_find_unused_clips",
+   "schema": "7de30bed2e444d8e",
+   "description": "3ded453eda8e51cf",
+   "full": "9e61b253c2a59d2e"
+  },
+  {
+   "tool": "animation_graph",
+   "schema": "6a6c12f880765140",
+   "description": "f6df90e0d08d5b0c",
+   "full": "38ea3c988c3524f2"
+  },
+  {
+   "tool": "animation_set",
+   "schema": "194538f3b2439927",
+   "description": "6413deed66c913d3",
+   "full": "a515c9da05838fbf"
+  },
+  {
+   "tool": "animation_workspace",
+   "schema": "ec6edd25637a8613",
+   "description": "8b1716a76426ea3d",
+   "full": "444afd64d8ce61c6"
+  },
+  {
+   "tool": "api_search",
+   "schema": "d64c9c94a627497b",
+   "description": "9b078b988db93e81",
+   "full": "e43ce732e9efd3de"
+  },
+  {
+   "tool": "asset_orphan_scan",
+   "schema": "3ac9c8ea189a2e67",
+   "description": "f07d095cdddf22ea",
+   "full": "ce486173559df1b6"
+  },
+  {
+   "tool": "asset_search",
+   "schema": "834d5c7dd4624da2",
+   "description": "68c90ba9e7dcbd2e",
+   "full": "3113a283dc2099a0"
+  },
+  {
+   "tool": "audio",
+   "schema": "14d88ba4dbbd87ea",
+   "description": "77fd07108e06e0a1",
+   "full": "fae70320dc7a63ab"
+  },
+  {
+   "tool": "behavior_tree",
+   "schema": "e583918bf85089dd",
+   "description": "3105beae6a184d9b",
+   "full": "48b706e666c6b186"
+  },
+  {
+   "tool": "building_setup",
+   "schema": "a350f50ecf89a1ea",
+   "description": "eb1ecb3411594778",
+   "full": "04e5d0dfd5dd75cf"
+  },
+  {
+   "tool": "component_search",
+   "schema": "7685255939c13af8",
+   "description": "037e6ee6ed657a6f",
+   "full": "adb4c7154ba18367"
+  },
+  {
+   "tool": "config_create",
+   "schema": "cc915935b80730bb",
+   "description": "5b3b43ae6ba17591",
+   "full": "4938511b5d819f9c"
+  },
+  {
+   "tool": "config_edit",
+   "schema": "4fccc4354c71034b",
+   "description": "0af635b4ccb9797d",
+   "full": "2b138a433ef1083a"
+  },
+  {
+   "tool": "faction_create",
+   "schema": "7823695ea3ddc803",
+   "description": "91e1a4476ba1b6a2",
+   "full": "50c2fef2fc492d7e"
+  },
+  {
+   "tool": "faction_list_units",
+   "schema": "6b61f353153f4326",
+   "description": "4235d39b086282fc",
+   "full": "48d55b65d68835f0"
+  },
+  {
+   "tool": "find_broken_refs",
+   "schema": "796f70099d1047b3",
+   "description": "97add744e81879e8",
+   "full": "1b98481f79f50984"
+  },
+  {
+   "tool": "find_references",
+   "schema": "164e4162da11b160",
+   "description": "a1b435e70f033bd7",
+   "full": "3b6ca8245da728a7"
+  },
+  {
+   "tool": "find_unused_resources",
+   "schema": "b1d0e8c4aade165a",
+   "description": "78eefb147f4db72a",
+   "full": "2784cfef5b376f70"
+  },
+  {
+   "tool": "game_browse",
+   "schema": "6d8460085e73d831",
+   "description": "ebd0506a2bc9ed27",
+   "full": "bead75b5433fd8f4"
+  },
+  {
+   "tool": "game_duplicate",
+   "schema": "b908105746e38f56",
+   "description": "481cb77bef25cda9",
+   "full": "84b06c8dc158824a"
+  },
+  {
+   "tool": "game_read",
+   "schema": "f7dbee885ee67cec",
+   "description": "95d00af578231875",
+   "full": "777d83895fd27859"
+  },
+  {
+   "tool": "gm_spawn_list_export",
+   "schema": "5801c22a29586aa6",
+   "description": "33d204223afae9de",
+   "full": "4e2fea3b32cc4571"
+  },
+  {
+   "tool": "imageset",
+   "schema": "c01cd952bd8effe2",
+   "description": "d84f7abdb0287243",
+   "full": "8735bc3ce32fb914"
+  },
+  {
+   "tool": "inheritance_chain",
+   "schema": "752d042848596c48",
+   "description": "5384cdeaf3c49409",
+   "full": "c1a2116bcb3a293d"
+  },
+  {
+   "tool": "layout_create",
+   "schema": "b92179be117c35a5",
+   "description": "20f427c291e3fe96",
+   "full": "fda8959d17028aff"
+  },
+  {
+   "tool": "layout_edit",
+   "schema": "889f6efd62afa27d",
+   "description": "95cbd65d3860c50d",
+   "full": "fdfaa2b58157f53b"
+  },
+  {
+   "tool": "list_dependencies",
+   "schema": "734b817b85b1b230",
+   "description": "879b8e20d248e049",
+   "full": "74120902e781c286"
+  },
+  {
+   "tool": "list_resources",
+   "schema": "141a84943b92b016",
+   "description": "85527f6abe6b3572",
+   "full": "747021d6496e1734"
+  },
+  {
+   "tool": "logs_filter",
+   "schema": "968abc031d21a32f",
+   "description": "c603c8eaa6b293b9",
+   "full": "e5a9ffc95c13da09"
+  },
+  {
+   "tool": "logs_list",
+   "schema": "c4f93e19d6e92057",
+   "description": "49640090ac61b081",
+   "full": "037a25601df89256"
+  },
+  {
+   "tool": "logs_summarize_errors",
+   "schema": "b263a7fbc6cee56f",
+   "description": "ddee91a8831f8783",
+   "full": "373e20d888b94cbe"
+  },
+  {
+   "tool": "logs_tail",
+   "schema": "2040ce3e62f2c47b",
+   "description": "d2fe0adeffbe2a80",
+   "full": "b00f9aaf6a4688fa"
+  },
+  {
+   "tool": "material_diff",
+   "schema": "25c0ecf446cf206a",
+   "description": "8034e82b7c60ce75",
+   "full": "a93bb07cc717b8e4"
+  },
+  {
+   "tool": "material_find_unused_textures",
+   "schema": "4340f98b9e23718d",
+   "description": "9ef1eeb3a911ac03",
+   "full": "ba4c76e24a59f280"
+  },
+  {
+   "tool": "material_inspect",
+   "schema": "87e42497925773dd",
+   "description": "aab041e56e9be533",
+   "full": "325d3c901b755942"
+  },
+  {
+   "tool": "meta_file",
+   "schema": "177d1fef8337be24",
+   "description": "7f414a9ad975e454",
+   "full": "7da3dcc88827b52c"
+  },
+  {
+   "tool": "mod",
+   "schema": "7d5ad14c7272057f",
+   "description": "633db958ae5ec58a",
+   "full": "6eb184dcc33053f4"
+  },
+  {
+   "tool": "navmesh",
+   "schema": "e70352201d876195",
+   "description": "53b97dafbd383f2e",
+   "full": "3cc6ae93bdc6736e"
+  },
+  {
+   "tool": "particle",
+   "schema": "ef135d25c8ec8cbe",
+   "description": "c63c80de439cbc72",
+   "full": "01bb22e29dcc9600"
+  },
+  {
+   "tool": "particle_inspect",
+   "schema": "2b82b1bb4c7c066d",
+   "description": "3dda71fa16d5eeb7",
+   "full": "5ab771b8c82c9b02"
+  },
+  {
+   "tool": "prefab",
+   "schema": "035284385ddb18a7",
+   "description": "9f08988256c64bbd",
+   "full": "19419235bff229e5"
+  },
+  {
+   "tool": "procanim",
+   "schema": "0e98d592bf1e4495",
+   "description": "dafd66fe2874ae4e",
+   "full": "478eb40e33cacd79"
+  },
+  {
+   "tool": "project",
+   "schema": "a8aa8956a26b3e3b",
+   "description": "0ab69ea5e5a611bd",
+   "full": "2f629806ae3bc84a"
+  },
+  {
+   "tool": "project_index_status",
+   "schema": "7a014b717a77aac9",
+   "description": "c50e429d52a5eca7",
+   "full": "6a0dfd17b62b52a9"
+  },
+  {
+   "tool": "project_settings",
+   "schema": "395ee3b8a88c06e5",
+   "description": "8be02f34a4926778",
+   "full": "302a107e0420c49d"
+  },
+  {
+   "tool": "project_validate",
+   "schema": "d3cf42cf0c8bd826",
+   "description": "b72caf7b5c0d1ace",
+   "full": "a06a754154b61ba1"
+  },
+  {
+   "tool": "refactor_merge_duplicate_guids",
+   "schema": "f2ad75ee72d6cd96",
+   "description": "25c6aeaa43f31308",
+   "full": "277f26cd9af5fa5c"
+  },
+  {
+   "tool": "refactor_move_resource_path",
+   "schema": "70c1734429cd2cef",
+   "description": "e45e645bc88efcdf",
+   "full": "6a7a45f7ebe4ad6c"
+  },
+  {
+   "tool": "refactor_normalize_dependencies",
+   "schema": "ce94f89f913cb8c0",
+   "description": "948b2bb49cfbe1a1",
+   "full": "845a1566550db586"
+  },
+  {
+   "tool": "refactor_remove_unused",
+   "schema": "b282796d22429001",
+   "description": "c5a9b87fa4ba512a",
+   "full": "df4fed962bb24e72"
+  },
+  {
+   "tool": "refactor_rename_project_id",
+   "schema": "2a8b1b277b293496",
+   "description": "c3300ab59e25c733",
+   "full": "c40c3e4d129112a8"
+  },
+  {
+   "tool": "refactor_replace_guid",
+   "schema": "1ee62012b61474ec",
+   "description": "5ad98946b035587b",
+   "full": "dc1d1f9e367e3d05"
+  },
+  {
+   "tool": "resolve_guid",
+   "schema": "1538776c516420f4",
+   "description": "a372e08adfd80dc9",
+   "full": "32eb8cf48968c54b"
+  },
+  {
+   "tool": "scenario_apply_template",
+   "schema": "fec9bda886bf3b0a",
+   "description": "ad6beb4a86258523",
+   "full": "6f2702430038f72a"
+  },
+  {
+   "tool": "scenario_clone_area",
+   "schema": "5819124958d4d5ec",
+   "description": "a98fa4a78dca9715",
+   "full": "4256e81824daaecc"
+  },
+  {
+   "tool": "scenario_create",
+   "schema": "156b89cf80929f81",
+   "description": "ed509a427f3b70f0",
+   "full": "80994bd7a8d5ada2"
+  },
+  {
+   "tool": "scenario_create_conflict",
+   "schema": "b8c8200d45ab844d",
+   "description": "1fd44e9fd56f60a7",
+   "full": "c98cad447a24006a"
+  },
+  {
+   "tool": "scenario_diff",
+   "schema": "1205b747195cdd14",
+   "description": "d6b6e54d1ed745a9",
+   "full": "8dce9c6731971b0c"
+  },
+  {
+   "tool": "scenario_inspect",
+   "schema": "61fe43ed9dc78417",
+   "description": "990d9c1673ff337d",
+   "full": "ff544ef6aa47bedf"
+  },
+  {
+   "tool": "script_analyze",
+   "schema": "e7a748620aa444f7",
+   "description": "e55e46fcad3487fe",
+   "full": "66b99301efc18f21"
+  },
+  {
+   "tool": "script_class_hierarchy",
+   "schema": "38b455b1f600a8f0",
+   "description": "43d905e46688951b",
+   "full": "69ae0a5e48490020"
+  },
+  {
+   "tool": "script_create",
+   "schema": "d0724f9d76813848",
+   "description": "d02d3c95e0240b29",
+   "full": "5f2dea2cbd3d4e02"
+  },
+  {
+   "tool": "script_extract_interface",
+   "schema": "42482b8376e9a95c",
+   "description": "9ccdba96f277dbcc",
+   "full": "67e701b5510aff19"
+  },
+  {
+   "tool": "script_find_rpc_handlers",
+   "schema": "dff521a53aad6161",
+   "description": "8547434f45e1e164",
+   "full": "e6990b61037fe089"
+  },
+  {
+   "tool": "script_format",
+   "schema": "4809f0e14c178c74",
+   "description": "c2da7116e74a22b2",
+   "full": "833148037b8c71d5"
+  },
+  {
+   "tool": "script_lint",
+   "schema": "8965874b9479d5e3",
+   "description": "8100b3c1d5b02b58",
+   "full": "dbf84bc3d025a286"
+  },
+  {
+   "tool": "script_lsp",
+   "schema": "3997d8e3bc7f0a8b",
+   "description": "3326e0378f4a4e6c",
+   "full": "2515f51da945b915"
+  },
+  {
+   "tool": "script_overrides",
+   "schema": "a9d76260fa5fff09",
+   "description": "110dd2128dbf2b7f",
+   "full": "3606c0a84949706f"
+  },
+  {
+   "tool": "server_config",
+   "schema": "1b5f82c89c6a22d8",
+   "description": "e74ff48112b018ed",
+   "full": "601c115aaaec60e5"
+  },
+  {
+   "tool": "server_health_probe",
+   "schema": "f752a988fee4b6da",
+   "description": "9f871f756d2d078c",
+   "full": "30352a65e96dcb2f"
+  },
+  {
+   "tool": "server_launch",
+   "schema": "df207e230dfbad37",
+   "description": "eac35f174e5dc9cf",
+   "full": "62131156ac7aa6ef"
+  },
+  {
+   "tool": "server_mod_list",
+   "schema": "1d6dcc7765c41bed",
+   "description": "4208e1684f3c0ef8",
+   "full": "ab7b13a180663ee2"
+  },
+  {
+   "tool": "server_scenario_picker",
+   "schema": "71b8ab85e28838b0",
+   "description": "fa2b7fd0c4ea7db0",
+   "full": "4503e2580265f1ff"
+  },
+  {
+   "tool": "server_stop",
+   "schema": "8d8dfd531f39a6d5",
+   "description": "e5466f956bd16c3d",
+   "full": "3f664499431f253f"
+  },
+  {
+   "tool": "server_validate_config",
+   "schema": "d0e352f77f500c60",
+   "description": "9a99c3b5e5dfdb34",
+   "full": "7725f85413ee49b8"
+  },
+  {
+   "tool": "string_table",
+   "schema": "4a1e46820d46c7f3",
+   "description": "d6d8a76c57dd0573",
+   "full": "8d974740b72c3a1a"
+  },
+  {
+   "tool": "terrain_inspect",
+   "schema": "34d3f704e55c4712",
+   "description": "8d337f0378982797",
+   "full": "786888a879da3471"
+  },
+  {
+   "tool": "terrain_navmesh_status",
+   "schema": "a63a088be63cf897",
+   "description": "aedfb9d38d5e5d23",
+   "full": "0567e8f055fa77f1"
+  },
+  {
+   "tool": "terrain_road_export_graph",
+   "schema": "ce34cc883349379c",
+   "description": "7922acbdfa96dde8",
+   "full": "3608e3ce59fa114e"
+  },
+  {
+   "tool": "ui_extract_strings",
+   "schema": "fe1b4cd89ad3fad0",
+   "description": "92f5878ae58f62e3",
+   "full": "3c0040cc4af2412c"
+  },
+  {
+   "tool": "ui_layout_inspect",
+   "schema": "b0c31f89e85f2d92",
+   "description": "fc5b96a02b8ac014",
+   "full": "eb94a80208742435"
+  },
+  {
+   "tool": "ui_layout_validate",
+   "schema": "b0c31f89e85f2d92",
+   "description": "56a69f601da81526",
+   "full": "14c81994a796ba97"
+  },
+  {
+   "tool": "ui_localization_audit",
+   "schema": "2dc4735f66232d87",
+   "description": "48a3744d6c53686b",
+   "full": "0fc1805cbe905543"
+  },
+  {
+   "tool": "ui_styles_inspect",
+   "schema": "c5c9d099c0c60d9f",
+   "description": "2667af89c4d49f23",
+   "full": "7342acee17d17ac1"
+  },
+  {
+   "tool": "wb_anim",
+   "schema": "4d66b042c7699bad",
+   "description": "8e37b6bf3047e132",
+   "full": "3baa2356b72f09ac"
+  },
+  {
+   "tool": "wb_anim_debug",
+   "schema": "032dbf3f58338660",
+   "description": "9a9b2aaa7e67d1e4",
+   "full": "bd0fb99b97df081c"
+  },
+  {
+   "tool": "wb_audio",
+   "schema": "542b8517099f2ae9",
+   "description": "4230aed2686f9922",
+   "full": "484d28717d96e3ee"
+  },
+  {
+   "tool": "wb_bi",
+   "schema": "759ab843ddc9e4fc",
+   "description": "320cdc93f8df27d4",
+   "full": "d46a2b521738e0a1"
+  },
+  {
+   "tool": "wb_build_data",
+   "schema": "c7d3e933e8f08c46",
+   "description": "0789575be7ed8c92",
+   "full": "3fde3feac2bf3a07"
+  },
+  {
+   "tool": "wb_census",
+   "schema": "29bdbb277a904245",
+   "description": "6ff2db3764a44f37",
+   "full": "1904dba96df41287"
+  },
+  {
+   "tool": "wb_cleanup",
+   "schema": "7102c4e58d23caab",
+   "description": "030e2ead54208039",
+   "full": "18e0afd540ab4245"
+  },
+  {
+   "tool": "wb_cli_run",
+   "schema": "efb9526bcc91d3c2",
+   "description": "61277d31b180dd00",
+   "full": "a3a8c2d343fd8686"
+  },
+  {
+   "tool": "wb_clipboard",
+   "schema": "925c4fc2f933371d",
+   "description": "99e3c22a01f8a08e",
+   "full": "4f311b57eb0dd105"
+  },
+  {
+   "tool": "wb_component",
+   "schema": "5c834a0d77fce02b",
+   "description": "4ae44590eeef3a25",
+   "full": "b70b24e80aa486f4"
+  },
+  {
+   "tool": "wb_connect",
+   "schema": "7a014b717a77aac9",
+   "description": "78d3553870b09d0f",
+   "full": "754d668a500a9d81"
+  },
+  {
+   "tool": "wb_container",
+   "schema": "8951b3e7b1cb3f97",
+   "description": "40699de62f6dd63c",
+   "full": "bd589978955afe7c"
+  },
+  {
+   "tool": "wb_diag",
+   "schema": "042064fd506a2cdf",
+   "description": "5421ed454a95e995",
+   "full": "9bf3cdaa7d618827"
+  },
+  {
+   "tool": "wb_diagnose",
+   "schema": "7a014b717a77aac9",
+   "description": "83e3c8c342734697",
+   "full": "d2eb0827a01f1b8e"
+  },
+  {
+   "tool": "wb_entity",
+   "schema": "2a78f59289f7e092",
+   "description": "233ba0dbed5ed8a7",
+   "full": "d5a413e3dc67a171"
+  },
+  {
+   "tool": "wb_entity_create",
+   "schema": "293128ad8b6d1e0b",
+   "description": "eb9563008cc9cf4f",
+   "full": "3328ed154259e950"
+  },
+  {
+   "tool": "wb_entity_delete",
+   "schema": "f0faaf462713db11",
+   "description": "1eb3746788de85f5",
+   "full": "db9d2ddb21e2508b"
+  },
+  {
+   "tool": "wb_entity_duplicate",
+   "schema": "e8877b2e9f3bbb27",
+   "description": "a12792f7260463c0",
+   "full": "cdfc98e77ba5d6a5"
+  },
+  {
+   "tool": "wb_entity_inspect",
+   "schema": "03e1b3faa1ad57d9",
+   "description": "9858829669b78fc8",
+   "full": "86486bf418f70e58"
+  },
+  {
+   "tool": "wb_entity_list",
+   "schema": "15f341befeed1cde",
+   "description": "98eb0dd695ed9601",
+   "full": "c4f480dba29499e9"
+  },
+  {
+   "tool": "wb_entity_modify",
+   "schema": "009ac8c1ee7e807e",
+   "description": "066aad437b82996f",
+   "full": "5086622af6c35965"
+  },
+  {
+   "tool": "wb_entity_select",
+   "schema": "fdf69aab6aac61c9",
+   "description": "27faaf82cf71ba18",
+   "full": "119b78e10b95ca9e"
+  },
+  {
+   "tool": "wb_execute_action",
+   "schema": "e6e38911c9d1af86",
+   "description": "9cc237a52e711b73",
+   "full": "82afed22f879b38a"
+  },
+  {
+   "tool": "wb_generator",
+   "schema": "192c483cf72d07d7",
+   "description": "eea5c5de09144a7d",
+   "full": "83e60feeeed8f486"
+  },
+  {
+   "tool": "wb_gui",
+   "schema": "50b372975afc1c2b",
+   "description": "bf6c5689980ffa64",
+   "full": "3e6ba87e49cc0fe4"
+  },
+  {
+   "tool": "wb_knowledge",
+   "schema": "782b77a37c98574f",
+   "description": "4a5a916e13223632",
+   "full": "ff1cdb45cf5853c0"
+  },
+  {
+   "tool": "wb_launch",
+   "schema": "ff35f9a1225f80a8",
+   "description": "dda57d0e4069585b",
+   "full": "b04f8fcf0cc365c3"
+  },
+  {
+   "tool": "wb_layers",
+   "schema": "0a40ea7316b1988b",
+   "description": "0c3b3b32f80eece1",
+   "full": "9a2b4f87b87e4c22"
+  },
+  {
+   "tool": "wb_link",
+   "schema": "6109c30770c85fb7",
+   "description": "219c71f72bc7dd32",
+   "full": "e5d70988126e427a"
+  },
+  {
+   "tool": "wb_localization",
+   "schema": "61345a42b39372c6",
+   "description": "880ab8ce486bb297",
+   "full": "842f5bb25d445f13"
+  },
+  {
+   "tool": "wb_menu",
+   "schema": "56bb583c6d2cac73",
+   "description": "df687e9b83f8102f",
+   "full": "b08ba8d4778a2551"
+  },
+  {
+   "tool": "wb_meta",
+   "schema": "b502f2b2b4253e5e",
+   "description": "cbdda54cd6c25e6a",
+   "full": "459ce3a26fc88b51"
+  },
+  {
+   "tool": "wb_module",
+   "schema": "ab4d986788b41381",
+   "description": "594758c6eb305e95",
+   "full": "a4ed967b08026964"
+  },
+  {
+   "tool": "wb_navmesh",
+   "schema": "a136e4b62e35b7c0",
+   "description": "7666576877ac71c1",
+   "full": "a8ba7e193b3a63fd"
+  },
+  {
+   "tool": "wb_open_resource",
+   "schema": "0f02abd77878e5b0",
+   "description": "e3d7c9f83d783386",
+   "full": "8cb8ca0c22f2212e"
+  },
+  {
+   "tool": "wb_particle",
+   "schema": "97c56f577a7fb696",
+   "description": "c2ccbce1221eca04",
+   "full": "15437ccacec5253d"
+  },
+  {
+   "tool": "wb_play",
+   "schema": "a8dcda0163f57335",
+   "description": "d4df009acbc75d41",
+   "full": "d179053b062d9b81"
+  },
+  {
+   "tool": "wb_plugin",
+   "schema": "af183497d64a3a5a",
+   "description": "2acac914847ba421",
+   "full": "20fd6a7584961ee2"
+  },
+  {
+   "tool": "wb_prefabs",
+   "schema": "5d306114bf2822fe",
+   "description": "a9005a525a244898",
+   "full": "3d19b3707194263b"
+  },
+  {
+   "tool": "wb_projects",
+   "schema": "62db1ffcab971f93",
+   "description": "6a7d97dc069bf48f",
+   "full": "e00f3815e74f8e3f"
+  },
+  {
+   "tool": "wb_reload",
+   "schema": "3722a177aeb5f077",
+   "description": "1746b6c9fac086c7",
+   "full": "a416eaa7f361c81c"
+  },
+  {
+   "tool": "wb_resources",
+   "schema": "70fb37faf005e3b7",
+   "description": "2b89cbadf62a85e7",
+   "full": "d17b3ddeb4317596"
+  },
+  {
+   "tool": "wb_save",
+   "schema": "728171d47cc7d573",
+   "description": "aa99edb82221b746",
+   "full": "9054f58e81f1d104"
+  },
+  {
+   "tool": "wb_script_editor",
+   "schema": "998c7b5967c5280e",
+   "description": "b350ff21ffd8ecbe",
+   "full": "a16e3fbae826d99d"
+  },
+  {
+   "tool": "wb_scripts",
+   "schema": "1b9e31a4d63d131e",
+   "description": "f58f2345bd5a821a",
+   "full": "7e2d59e3f9995807"
+  },
+  {
+   "tool": "wb_settings",
+   "schema": "61405f53aa7fcbb4",
+   "description": "d1d2209de1543c0e",
+   "full": "b467171590fa3cf5"
+  },
+  {
+   "tool": "wb_shape",
+   "schema": "526d080ceb1e8fdc",
+   "description": "660e6cc56dccebf7",
+   "full": "38df953e5bac259a"
+  },
+  {
+   "tool": "wb_state",
+   "schema": "7a014b717a77aac9",
+   "description": "39db1800a0667084",
+   "full": "a4f94729a7bf02ea"
+  },
+  {
+   "tool": "wb_stop",
+   "schema": "7a014b717a77aac9",
+   "description": "beb694e4e84e181d",
+   "full": "e7b9f818eb3d4808"
+  },
+  {
+   "tool": "wb_terrain",
+   "schema": "a91c89e2fa90481e",
+   "description": "937f62e5f1c129ce",
+   "full": "f0178dca08947ad9"
+  },
+  {
+   "tool": "wb_terrain_edit",
+   "schema": "44000aaa36363637",
+   "description": "3c93b1ba0e56747e",
+   "full": "9ce80202920ce648"
+  },
+  {
+   "tool": "wb_undo_redo",
+   "schema": "dd0ce45b68f85dac",
+   "description": "df0562f5ff0ed250",
+   "full": "6409d108467d6c6c"
+  },
+  {
+   "tool": "wb_validate",
+   "schema": "047c6c6c0bce6152",
+   "description": "7a86e6698d524ee4",
+   "full": "14a797b8c676053e"
+  },
+  {
+   "tool": "wb_validate_scripts",
+   "schema": "c0d09d2b053355f8",
+   "description": "66b36f98273058e3",
+   "full": "188dea3d16de62d9"
+  },
+  {
+   "tool": "wb_view",
+   "schema": "a203cde7b8890246",
+   "description": "4599d36c6bb62934",
+   "full": "cd05b5f12fd02694"
+  },
+  {
+   "tool": "wb_world",
+   "schema": "edaec6bdeefed4f7",
+   "description": "bfdf365942bb889b",
+   "full": "7c6eb848027b1101"
+  },
+  {
+   "tool": "wb_world_tools",
+   "schema": "f643b76b1d359237",
+   "description": "3ff2c3c1a405a3f0",
+   "full": "699fe62ccdc7327f"
+  },
+  {
+   "tool": "weapon_pose_lint",
+   "schema": "3bdbbf1c364843ae",
+   "description": "f66b0eff038ea0ce",
+   "full": "9e2fbc91c03e28dd"
+  },
+  {
+   "tool": "wiki_read",
+   "schema": "8c37a747c3601a0f",
+   "description": "12e0b2118136bb96",
+   "full": "2a8f8d75cc196709"
+  },
+  {
+   "tool": "wiki_search",
+   "schema": "6b6a5ff3c75f28b2",
+   "description": "e97c8790203918c2",
+   "full": "ed89c5168338afbc"
+  },
+  {
+   "tool": "workshop_check_deps",
+   "schema": "9f1d094bca4431b2",
+   "description": "8993410ab083d11d",
+   "full": "7547ae0e1e731ca9"
+  },
+  {
+   "tool": "workshop_info",
+   "schema": "aa9f058a99f6b062",
+   "description": "317645d27e5e89cd",
+   "full": "4c109d10a3f26cf7"
+  },
+  {
+   "tool": "workshop_validate_manifest",
+   "schema": "c97bf964fd22a8b5",
+   "description": "1673b7cb90793cf0",
+   "full": "048fef70b5329070"
+  },
+  {
+   "tool": "world_compose_summary",
+   "schema": "988be807134f4403",
+   "description": "de7afe39537b8c7f",
+   "full": "b5c38e51149d2688"
+  },
+  {
+   "tool": "world_diff",
+   "schema": "86a6edb91e8d17e0",
+   "description": "3c6a2020bdfee919",
+   "full": "25cb42adada2f44d"
+  },
+  {
+   "tool": "world_validate_refs",
+   "schema": "2883768b91e11e3a",
+   "description": "ad624dcb59784884",
+   "full": "733405cd7aacf22b"
+  }
+ ]
+}

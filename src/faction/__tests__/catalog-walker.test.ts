@@ -27,15 +27,15 @@ function entityWithFaction(rootType: string, key: string, name?: string): string
   const nameLine = name ? ` m_sDisplayName "${name}"` : "";
   return [
     `${rootType} {`,
-    ` components {`,
-    `  SCR_EditableEntityComponent {`,
+    " components {",
+    "  SCR_EditableEntityComponent {",
     nameLine,
-    `  }`,
-    `  SCR_FactionAffiliationComponent {`,
+    "  }",
+    "  SCR_FactionAffiliationComponent {",
     `   "faction affiliation" "${key}"`,
-    `  }`,
-    ` }`,
-    `}`,
+    "  }",
+    " }",
+    "}",
   ]
     .filter((l) => l.length > 0)
     .join("\n");
@@ -44,16 +44,16 @@ function entityWithFaction(rootType: string, key: string, name?: string): string
 describe("extractFactionKey", () => {
   it("returns the key when present", () => {
     const node = parse(
-      `SCR_FactionAffiliationComponent { "faction affiliation" "US" }`,
+      "SCR_FactionAffiliationComponent { \"faction affiliation\" \"US\" }",
     );
     expect(extractFactionKey(node)).toBe("US");
   });
 
   it("returns null when the key is absent or empty", () => {
-    const node = parse(`SCR_FactionAffiliationComponent { }`);
+    const node = parse("SCR_FactionAffiliationComponent { }");
     expect(extractFactionKey(node)).toBeNull();
     const empty = parse(
-      `SCR_FactionAffiliationComponent { "faction affiliation" "" }`,
+      "SCR_FactionAffiliationComponent { \"faction affiliation\" \"\" }",
     );
     expect(extractFactionKey(empty)).toBeNull();
   });
@@ -63,18 +63,18 @@ describe("extractDisplayName", () => {
   it("finds m_sDisplayName nested in a component", () => {
     const node = parse(
       [
-        `GenericEntity {`,
-        ` components {`,
-        `  SCR_EditableEntityComponent { m_sDisplayName "M1A2 Abrams" }`,
-        ` }`,
-        `}`,
+        "GenericEntity {",
+        " components {",
+        "  SCR_EditableEntityComponent { m_sDisplayName \"M1A2 Abrams\" }",
+        " }",
+        "}",
       ].join("\n"),
     );
     expect(extractDisplayName(node, "Tank.et")).toBe("M1A2 Abrams");
   });
 
   it("falls back to the file basename when no name is found", () => {
-    const node = parse(`GenericEntity { }`);
+    const node = parse("GenericEntity { }");
     expect(extractDisplayName(node, "Prefabs/Vehicles/UAZ-469.et")).toBe(
       "UAZ-469",
     );

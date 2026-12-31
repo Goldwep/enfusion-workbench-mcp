@@ -11,7 +11,7 @@
  *
  *   npx --no tsx scripts/census/live/L11-plugins.ts [--out <plan.json>] [--outline <file>]
  *   npx --no tsx scripts/census/live/L11-plugins.ts --really --id <lane> --sandbox <dir> --run-dir <dir>
- *       --module <ModuleId> (--only <step> | --from <step>)
+ *       --build <tag> --module <ModuleId> (--only <step> | --from <step>)
  * `--module` only names the record; each step writes its own module's obs file.
  */
 

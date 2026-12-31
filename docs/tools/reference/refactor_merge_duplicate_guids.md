@@ -14,7 +14,7 @@ Find resource files that claim the same 16-hex GUID (collisions). Walks the proj
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `project_root` | string | yes | Absolute path to the project to scan |
+| `project_root` | string | yes | Absolute path to the project to scan; must be inside the configured project or workshop root |
 
 ## Linked census rows
 
@@ -22,4 +22,4 @@ Ledger rows whose `mcp` links name `mcp:action/refactor_merge_duplicate_guids.<a
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 5 | T2 5 | `file:.conf`, `file:.ent`, `file:.et` |
+| `run` | 5 | T2 1, T3 4 | `file:.conf`, `file:.ent`, `file:.et` |

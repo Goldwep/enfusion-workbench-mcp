@@ -46,12 +46,12 @@ tile: Height samples of one tile, paged
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/wb_terrain.<action>`. A row that links several actions is counted under each (20 links in all).
+Ledger rows whose `mcp` links name `mcp:action/wb_terrain.<action>`. A row that links several actions is counted under each (21 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
 | `getBounds` | 2 | T0 1, T4 1 | `mcp:action/wb_terrain.getBounds`, `mcp:handler-action/EMCP_WB_Terrain.getBounds` |
 | `getHeight` | 2 | T0 1, T4 1 | `mcp:action/wb_terrain.getHeight`, `mcp:handler-action/EMCP_WB_Terrain.getHeight` |
 | `heights` | 3 | T5 3 | `api:WorldEditorAPI.TryGetTerrainSurfaceY/3`, `mcp:action/wb_terrain.heights`, `mcp:handler-action/EMCP_WB_Terrain.heights` |
-| `info` | 10 | T5 10 | `api:SCR_WorldEditorToolHelper.GetTerrainMinMaxY/2`, `api:WorldEditor.GetTerrainBounds/2`, `api:WorldEditorAPI.GetSurfaceMaterials/2` |
+| `info` | 11 | T3 1, T5 10 | `api:SCR_WorldEditorToolHelper.GetTerrainLandArea/1`, `api:SCR_WorldEditorToolHelper.GetTerrainMinMaxY/2`, `api:WorldEditor.GetTerrainBounds/2` |
 | `tile` | 3 | T5 3 | `api:WorldEditorAPI.GetTerrainSurfaceTile/4`, `mcp:action/wb_terrain.tile`, `mcp:handler-action/EMCP_WB_Terrain.tile` |

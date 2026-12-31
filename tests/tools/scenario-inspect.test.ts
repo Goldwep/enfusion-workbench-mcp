@@ -64,7 +64,7 @@ describe("scenario-inspect: extractScenarioSummary", () => {
   });
 
   it("returns empty defaults when the .conf is bare", () => {
-    const root = parse(`SCR_MissionHeader {\n}`);
+    const root = parse("SCR_MissionHeader {\n}");
     const s = extractScenarioSummary(root);
 
     expect(s.rootType).toBe("SCR_MissionHeader");
@@ -96,7 +96,7 @@ describe("scenario-inspect: formatScenarioSummary", () => {
   });
 
   it("uses placeholders when world is unset and there are no layers", () => {
-    const root = parse(`SCR_MissionHeader {\n}`);
+    const root = parse("SCR_MissionHeader {\n}");
     const s = extractScenarioSummary(root);
     const out = formatScenarioSummary(s, "Empty.conf");
 

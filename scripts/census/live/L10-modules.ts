@@ -23,7 +23,7 @@
  *
  *   npx --no tsx scripts/census/live/L10-modules.ts [--out <plan.json>] [--outline <file>] [--emit-queue <file>]
  *   npx --no tsx scripts/census/live/L10-modules.ts --really --id <lane> --sandbox <dir> --run-dir <dir>
- *       --module Shared [--from|--only <step>]
+ *       --build <tag> --module Shared [--from|--only <step>]
  */
 
 import { createHash } from "node:crypto";
@@ -56,6 +56,10 @@ const DEBUG_TITLE =
   /^Script Editor - (Debugging: ArmaReforgerWorkbenchSteamDiag\.exe on port: \d+ - )?Configuration: WORKBENCH$/;
 const WE_TITLE = /^World Editor( - .+)?$/;
 const RM_TITLE = /^Enfusion Workbench( - .+)?$/;
+// The sub-editor titles that name an open document after " - " (common.ts MODULE_TITLES, F4 2026-12-19).
+const BEHAVIOR_TITLE = new RegExp(MODULE_TITLES.BehaviorEditor.pattern);
+const ANIM_TITLE = new RegExp(MODULE_TITLES.AnimEditor.pattern);
+const PROC_ANIM_TITLE = new RegExp(MODULE_TITLES.ProcAnimEditor.pattern);
 
 export interface ModuleRow {
   /**
@@ -76,15 +80,15 @@ export const MODULE_MATRIX: readonly ModuleRow[] = [
   { id: "LocalizationEditor", title: /^String Editor$/, alsoExpects: [], titleUnverified: false },
   {
     id: "BehaviorEditor",
-    title: /^Behavior Editor - EMCP2_sandbox$/,
+    title: BEHAVIOR_TITLE,
     alsoExpects: [],
     titleUnverified: false,
   },
   { id: "AudioEditor", title: /^Audio Editor$/, alsoExpects: [], titleUnverified: false },
-  { id: "AnimEditor", title: /^Animation Editor$/, alsoExpects: [], titleUnverified: false },
+  { id: "AnimEditor", title: ANIM_TITLE, alsoExpects: [], titleUnverified: false },
   {
     id: "ProcAnimEditor",
-    title: /^Procedural Animation Editor$/,
+    title: PROC_ANIM_TITLE,
     alsoExpects: [],
     titleUnverified: false,
   },
@@ -95,11 +99,11 @@ export const MODULE_MATRIX: readonly ModuleRow[] = [
     alsoExpects: [
       DEBUG_TITLE,
       RM_TITLE,
-      /^Procedural Animation Editor$/,
+      PROC_ANIM_TITLE,
       /^String Editor$/,
-      /^Behavior Editor - EMCP2_sandbox$/,
+      BEHAVIOR_TITLE,
       /^Audio Editor$/,
-      /^Animation Editor$/,
+      ANIM_TITLE,
     ],
     titleUnverified: false,
   },
@@ -118,7 +122,8 @@ export const MODULE_MATRIX: readonly ModuleRow[] = [
  * them but in `unread`, DialogueEditor absent).
  */
 export const EXPECTED_LISTED: readonly string[] = [
-  ...MODULE_IDS.filter((m) => m !== "ParticleEditor"),
+  // DialogueEditor is in MODULE_IDS for the U8 open re-check (G-3) but `list` does not name it.
+  ...MODULE_IDS.filter((m) => m !== "ParticleEditor" && m !== "DialogueEditor"),
   // Listed on 1.8, where P4-1 ran; it left MODULE_IDS with 1.9.0.37 (W5 OD-5, DEC-068).
   "NavmeshGeneratorMain",
 ].sort();

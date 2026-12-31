@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadContract, regVKeys } from "../../src/manifest/contract.js";
 
@@ -41,6 +41,7 @@ const PRESENT = [
   "AnimEditor",
   "AudioEditor",
   "BehaviorEditor",
+  "DialogueEditor",
   "LocalizationEditor",
   "ParticleEditor",
   "ProcAnimEditor",
@@ -69,6 +70,49 @@ describe("EMCP_WB_Guard", () => {
     }
   });
 
+  it("ProjectNextStep tells a duplicate handler set from a missing one, by Project's own reasons (A301)", () => {
+    const project = code(method(guard, "Project"));
+    const next = code(method(guard, "ProjectNextStep"));
+    expect(project).toContain('why = "no loaded project carries');
+    expect(project).toContain('found.ToString() + " loaded projects carry');
+    expect(next).toMatch(/why\.Contains\("loaded projects carry"\)\)\s*return "remove the duplicate/);
+    expect(next).toMatch(/why\.Contains\("no loaded project"\)\)\s*return "close Workbench and wb_launch/);
+    expect(code(method(guard, "ProjectWhy"))).toMatch(
+      /Project\(addonId, projectDir, why\);\s*return why;/,
+    );
+  });
+
+  it("every project-not-found refusal passes on the guard's reason and next step (A301)", () => {
+    const FAILED =
+      /if \(!EMCP_WB_Guard\.(?:IsProjectFound|ProjectDir|Project)\([^)]*\)\)\s*\{([^}]*)\}|if \(EMCP_WB_Guard\.(?:IsProjectFound|Project)\([^)]*\)\)\s*return false;([^}]*)\}|if \(projectId == ""\)\s*\{([^}]*)\}/g;
+    const seen: string[] = [];
+    for (const f of readdirSync(DIR).filter((n) => n.endsWith(".c") && n !== "EMCP_WB_Guard.c")) {
+      const c = code(readFileSync(join(DIR, f), "utf-8"));
+      expect(c, f).not.toContain("install the handlers in the project you have open");
+      for (const m of c.matchAll(FAILED)) {
+        const refusal = m[1] ?? m[2] ?? m[3];
+        if (!refusal.includes("NOT_IN_PROJECT")) continue;
+        seen.push(f);
+        expect(refusal, f).toMatch(/EMCP_WB_Guard\.ProjectNextStep\((\w*[wW]hy)\)/);
+        expect(refusal, f).toMatch(/(?:" \+ |, )\w*[wW]hy(?: \+ "|,)/);
+      }
+    }
+    for (const n of [
+      "Clipboard",
+      "Components",
+      "CreateEntity",
+      "DeleteEntity",
+      "Entity",
+      "Layers",
+      "ModifyEntity",
+      "Module",
+      "Plugin",
+      "ScriptEditor",
+      "WorldTools",
+    ])
+      expect(seen, n).toContain(`EMCP_WB_${n}.c`);
+  });
+
   it("contains no FileIO.FindFiles, Workbench.Dialog, RunCommandline or Configure call", () => {
     const c = code(guard);
     for (const banned of [
@@ -82,19 +126,29 @@ describe("EMCP_WB_Guard", () => {
     }
   });
 
-  it("ModuleType maps exactly the 9 present modules, no Dialogue Editor or NavmeshGeneratorMain", () => {
+  it("ModuleType maps exactly the 10 listed modules (DialogueEditor for the U8 re-check, G-3), no NavmeshGeneratorMain", () => {
     const names = moduleNames(method(guard, "ModuleType"));
     expect([...names].sort()).toEqual(PRESENT);
-    expect(guard).not.toMatch(/moduleType = DialogueEditor/);
+    expect(guard).toMatch(/moduleType = DialogueEditor;/);
     // W5 OD-5 (DEC-068): the class is gone from 1.9.0.37.
     expect(method(guard, "ModuleType")).not.toContain("NavmeshGeneratorMain");
   });
 
   it("reads refuse the Particle Editor, open allows it", () => {
     const read = method(guard, "ModuleTypeForRead");
-    expect(read).toContain('if (name != "ParticleEditor")');
+    expect(read).toContain('if (name != "ParticleEditor"');
     expect(read).toContain("moduleType = ModuleType(name);");
     expect(method(guard, "ModuleTypeForOpen")).toContain("return ModuleType(name);");
+  });
+
+  it("reads refuse the Dialogue Editor too; only ModuleTypeForInfo (info, open) lets it through (U8)", () => {
+    expect(method(guard, "ModuleTypeForRead")).toContain(
+      'if (name != "ParticleEditor" && name != "DialogueEditor")',
+    );
+    const info = method(guard, "ModuleTypeForInfo");
+    expect(info).toContain('if (name == "DialogueEditor")');
+    expect(info).toContain("return ModuleType(name);");
+    expect(info).toContain("return ModuleTypeForRead(name);");
   });
 
   it("the path rules occur in both guards", () => {

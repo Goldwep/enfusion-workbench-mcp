@@ -52,6 +52,17 @@ export interface PropertyInfo {
   description: string;
 }
 
+/**
+ * A top-level enum declaration (`enum EName { ... }`) that belongs to no class,
+ * written to `data/api/enums.json` by the source backfill.
+ */
+export interface StandaloneEnumInfo extends SourceProvenance {
+  name: string;
+  source: "enfusion" | "arma";
+  description: string;
+  values: EnumValue[];
+}
+
 /** A single Enfusion script API class/interface */
 export interface ClassInfo extends SourceProvenance {
   /** Class name exactly as in the API (e.g., "IEntity", "SCR_BaseGameMode") */

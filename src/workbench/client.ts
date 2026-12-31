@@ -39,7 +39,7 @@ import { findGameAcrossSteamLibraries, steamRootOf } from "../utils/steam.js";
 import { basename, join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
-import { encodeRequest, decodeResponse } from "./protocol.js";
+import { encodeRequest, decodeResponse, withoutHandlerTrace } from "./protocol.js";
 import { logger } from "../utils/logger.js";
 import type { Config } from "../config.js";
 import {
@@ -89,6 +89,14 @@ const LAUNCH_TIMEOUT_MS = 90_000;
 const HANDLER_RECOMPILE_TIMEOUT_MS = 30_000;
 /** Interval between polls while waiting for handler script recompilation. */
 const HANDLER_RECOMPILE_POLL_MS = 2_000;
+/**
+ * The menu action that reloads the WorkbenchGame scripts our handlers live in.
+ * Source: data/kb/patterns/Tools_And_Workbench/mcp-net-api.md (shipped wiki) and
+ * the census row ui:ResourceManager/menu/Plugins/Settings/Reload WB Scripts.
+ */
+const RELOAD_WB_SCRIPTS_MENU = "Plugins > Settings > Reload WB Scripts (Resource Manager)";
+/** Where the NET API is switched on; same label as wb_connect and wb_diagnose use. */
+const NET_API_OPTION = "File > Options > General > Net API";
 /**
  * Substring of the NET API error returned when a handler isn't registered
  * (Workbench is up but our EMCP_* handlers haven't compiled). Used by both the
@@ -230,6 +238,13 @@ export class WorkbenchError extends Error {
        * description so the caller can tell the owner who holds it.
        */
       | "LEASE_HELD"
+      /**
+       * A mutating (or unclassified) call was refused because the handlers
+       * loaded in Workbench carry a build stamp that differs from this
+       * server's bundle (FINISH-PLAN R4). Nothing was sent. Read-only calls
+       * still go through. `message` names both stamps and the remedy.
+       */
+      | "STAMP_MISMATCH"
       /**
        * Auto-launch was refused: the no-autolaunch marker exists, or no
        * explicit project is known (no usable config.defaultMod). Nothing was
@@ -792,6 +807,7 @@ export interface BuildStampCheck {
 /**
  * Compare Ping's `buildStamp` with the bundle digest. A missing stamp is
  * tolerated with a warning: the Enforce side lands later (DEC-048 package A).
+ * A mismatch makes WorkbenchClient.call refuse mutating calls (FINISH-PLAN R4).
  */
 export function checkBuildStamp(pingResponse: unknown, bundle: string | null): BuildStampCheck {
   const raw =
@@ -821,8 +837,32 @@ export function checkBuildStamp(pingResponse: unknown, bundle: string | null): B
     status: "mismatch",
     stamp,
     bundle,
-    warning: `the loaded handlers (buildStamp ${stamp}) differ from this server's bundle (${bundle}): close Workbench and start it again with wb_launch, which reinstalls them (wb_launch does not reinstall into a running Workbench)`,
+    warning: `the loaded handlers (buildStamp ${stamp}) differ from this server's bundle (${bundle}): mutating calls are refused (STAMP_MISMATCH) and read-only calls still answer until you close Workbench and start it again with wb_launch, which reinstalls them (wb_launch does not reinstall into a running Workbench)`,
   };
+}
+
+/**
+ * Mutating calls a stamp mismatch never refuses: they are the in-place half of
+ * the remedy. `ReloadScripts` (`wb_scripts reload`) recompiles the
+ * handler files on disk, which is how a set already reinstalled there gets loaded.
+ */
+export const STAMP_EXEMPT_FUNCS: ReadonlySet<string> = new Set(["ReloadScripts"]);
+
+/** True for a call the stamp gate covers: not read-only and not exempt. */
+function stampGateApplies(apiFunc: string, options: WorkbenchCallOptions): boolean {
+  return options.access !== "read" && !STAMP_EXEMPT_FUNCS.has(apiFunc);
+}
+
+/** The STAMP_MISMATCH refusal text: what is wrong, both stamps, and the remedy. */
+export function stampMismatchRefusal(apiFunc: string, check: BuildStampCheck): string {
+  return (
+    `Refused ${apiFunc}: the handlers loaded in Workbench (buildStamp ${check.stamp}) differ from ` +
+    `this server's bundle (${check.bundle}), so a mutating call could run against a handler ` +
+    "contract this server does not speak. Nothing was sent; read-only calls still answer. " +
+    "Remedy: close Workbench and start it again with wb_launch, which reinstalls the handlers " +
+    "(wb_launch does not reinstall into a running Workbench). If the project's EnfusionMCP " +
+    "handler folder already holds this server's set, wb_scripts reload recompiles it in place."
+  );
 }
 
 // ── Launch arguments (DEC-047 L7) ────────────────────────────────────────────
@@ -934,14 +974,24 @@ export class WorkbenchClient {
    */
   workbenchPids: () => number[] | null = () => probeWorkbenchPids();
 
+  /** How long handler recovery polls Ping after installing; replaceable for tests. */
+  handlerRecompileTimeoutMs = HANDLER_RECOMPILE_TIMEOUT_MS;
+
   /** Serial queue every NET exchange goes through (U30); replaceable for tests. */
   queue: CallQueue = new CallQueue();
   /** Back-off before each retry of a refused read-only call; replaceable for tests. */
   refusalRetryDelaysMs: readonly number[] = REFUSAL_RETRY_DELAYS_MS;
   /** The last ping's build-stamp comparison (null before the first answered ping). */
   lastBuildCheck: BuildStampCheck | null = null;
+  /** The in-flight first stamp-check Ping, shared by concurrent gated calls. */
+  private firstStampPing: Promise<PingStatus> | null = null;
   /** bundleDigest() of this process's bundle, read at the first answered ping. */
   private bundleDigestCache: string | null | undefined;
+
+  /** The configured project folder (undefined when the client has no Config). */
+  get projectPath(): string | undefined {
+    return this.config?.projectPath;
+  }
 
   /** Current cached connection state. Updated after every successful call. */
   get state(): Readonly<WorkbenchState> {
@@ -968,6 +1018,14 @@ export class WorkbenchClient {
     options: WorkbenchCallOptions = {},
   ): Promise<T> {
     this.claimLease();
+    // Only a gated call with a cached mismatch or no answered Ping yet costs an await (one Ping):
+    // every other call reaches rawCall in the same tick.
+    if (
+      stampGateApplies(apiFunc, options) &&
+      (this.lastBuildCheck === null || this.lastBuildCheck.status === "mismatch")
+    ) {
+      await this.assertStampAllowsCall(apiFunc, options);
+    }
     try {
       const result = await this.rawCall<T>(apiFunc, params, options);
       this._state.connected = true;
@@ -993,6 +1051,8 @@ export class WorkbenchClient {
             const gproj = this.resolveAutoLaunchGproj();
             logger.info(`Workbench not running, auto-launching ${gproj}...`);
             await this.ensureRunning(gproj);
+            // The relaunch Ping may have found a stale Workbench already up and recorded a mismatch.
+            this.assertCachedStampAllowsCall(apiFunc, options);
             const result = await this.rawCall<T>(apiFunc, params, options);
             this._state.connected = true;
             this._state.lastUpdated = Date.now();
@@ -1005,6 +1065,7 @@ export class WorkbenchClient {
             // were cleaned up but Workbench kept running.
             logger.info("Handler scripts not loaded in Workbench, recovering...");
             await this.recoverMissingHandlers();
+            this.assertCachedStampAllowsCall(apiFunc, options);
             const result = await this.rawCall<T>(apiFunc, params, options);
             this._state.connected = true;
             this._state.lastUpdated = Date.now();
@@ -1018,10 +1079,11 @@ export class WorkbenchClient {
   }
 
   /**
-   * Record the mode a successful play/stop switched to. EMCP_WB_EditorControl's answer carries
-   * no `mode` field, so extractMode cannot see the switch (live-tools-a-07).
+   * Record the mode a successful play/stop switched to, or "unknown" when the read-back did not
+   * confirm the switch. EMCP_WB_EditorControl's answer carries no `mode` field, so extractMode
+   * cannot see the switch (live-tools-a-07).
    */
-  noteMode(mode: "edit" | "play"): void {
+  noteMode(mode: "edit" | "play" | "unknown"): void {
     this._state.mode = mode;
     this._state.lastUpdated = Date.now();
   }
@@ -1231,6 +1293,57 @@ export class WorkbenchClient {
       access: "read",
       skipAutoLaunch: true,
     });
+  }
+
+  /**
+   * STAMP_MISMATCH for a mutating (or unclassified) call while the last
+   * answered Ping reported a build stamp that differs from this server's
+   * bundle (FINISH-PLAN R4). The cached mismatch is confirmed by one fresh,
+   * read-only Ping first, so a Workbench restarted with the current handlers
+   * is not refused on stale data. Until a Ping has been answered in this
+   * process, each gated call pings once first (concurrent ones share that
+   * Ping) and the same rule applies to its answer.
+   * Read-only calls, STAMP_EXEMPT_FUNCS (the in-place remedy) and an unknown
+   * stamp (Ping not answering, a stamp absent from Ping, no bundle digest) go
+   * through as before, with the warning only. Nothing of `apiFunc` is sent on
+   * refusal.
+   */
+  private async assertStampAllowsCall(
+    apiFunc: string,
+    options: WorkbenchCallOptions,
+  ): Promise<void> {
+    if (!stampGateApplies(apiFunc, options)) return;
+    let ping: PingStatus;
+    if (this.lastBuildCheck === null) {
+      // No answered Ping yet: this Ping is the first check, shared by concurrent first calls so
+      // it never overlaps their exchanges. An unanswered one leaves null and the call goes on.
+      this.firstStampPing ??= this.pingStatus().finally(() => {
+        this.firstStampPing = null;
+      });
+      ping = await this.firstStampPing;
+    } else if (this.lastBuildCheck.status === "mismatch") {
+      ping = await this.pingStatus();
+    } else {
+      return;
+    }
+    // Only a Workbench that is not there lets the call go on (its own path relaunches, and the
+    // launch reinstalls the handlers). A Ping that timed out or errored leaves a cached mismatch
+    // standing: the old handlers are still loaded, so the call is refused on the cached check.
+    if (ping.kind === "refused" || ping.kind === "no_handlers") return;
+    const check = this.lastBuildCheck;
+    if (check?.status !== "mismatch") return;
+    throw new WorkbenchError(stampMismatchRefusal(apiFunc, check), "STAMP_MISMATCH");
+  }
+
+  /**
+   * STAMP_MISMATCH on the stamp already recorded, with no Ping of its own: for
+   * call()'s retries, where the launch or recovery Ping just recorded it.
+   */
+  private assertCachedStampAllowsCall(apiFunc: string, options: WorkbenchCallOptions): void {
+    const check = this.lastBuildCheck;
+    if (stampGateApplies(apiFunc, options) && check?.status === "mismatch") {
+      throw new WorkbenchError(stampMismatchRefusal(apiFunc, check), "STAMP_MISMATCH");
+    }
   }
 
   /**
@@ -1589,10 +1702,14 @@ export class WorkbenchClient {
    * Never picks a fallback addon.
    */
   private resolveAutoLaunchGproj(): string {
+    // Both callers reach here only after a refused connection: say so first, so
+    // a hand-opened Workbench with its NET API off is not read as a launch problem.
+    const notListening = `${this.notListeningText()} `;
     const markerPath = resolveNoAutolaunchPath(this.config);
     if (isNoAutolaunch(markerPath)) {
       throw new WorkbenchError(
-        `Auto-launch refused: the no-autolaunch marker exists (${markerPath}). ` +
+        notListening +
+          `Auto-launch refused: the no-autolaunch marker exists (${markerPath}). ` +
           "Workbench is not running and will not be started implicitly. " +
           "Call wb_launch with an explicit gprojPath to launch a specific project.",
         "AUTOLAUNCH_REFUSED",
@@ -1605,13 +1722,24 @@ export class WorkbenchClient {
         ? `defaultMod "${mod}" has no .gproj under ${this.config?.projectPath ?? "(no projectPath)"}`
         : "no defaultMod is configured";
       throw new WorkbenchError(
-        `Auto-launch refused: no explicit project (${why}); refusing to pick a fallback addon. ` +
+        notListening +
+          `Auto-launch refused: no explicit project (${why}); refusing to pick a fallback addon. ` +
           "Call wb_launch with an explicit gprojPath, or set ENFUSION_DEFAULT_MOD to an addon folder name.",
         "AUTOLAUNCH_REFUSED",
       );
     }
     logger.info(`Using defaultMod gproj to skip launcher: ${gproj}`);
     return gproj;
+  }
+
+  /** What a refused connection means and what to check, for a Workbench opened by hand. */
+  private notListeningText(): string {
+    return (
+      `Nothing is listening on ${this.host}:${this.port} (connection refused): Workbench is not ` +
+      "running, its NET API is off, or it listens on another host or port. If you opened " +
+      `Workbench yourself, turn the NET API on (${NET_API_OPTION}) and make ` +
+      "ENFUSION_WORKBENCH_HOST / ENFUSION_WORKBENCH_PORT match it."
+    );
   }
 
   /**
@@ -1666,7 +1794,7 @@ export class WorkbenchClient {
     // Poll with our custom EMCP_WB_Ping handler — it only succeeds once
     // the handler scripts are compiled and registered.
     logger.info("Handler scripts installed. Waiting for Workbench to recompile...");
-    const deadline = Date.now() + HANDLER_RECOMPILE_TIMEOUT_MS;
+    const deadline = Date.now() + this.handlerRecompileTimeoutMs;
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, HANDLER_RECOMPILE_POLL_MS));
       if (await this.ping()) {
@@ -1675,10 +1803,13 @@ export class WorkbenchClient {
       }
     }
 
+    const installedDir = join(dirname(recoveryGproj), "Scripts", "WorkbenchGame", HANDLER_FOLDER);
     throw new WorkbenchError(
-      "Handler scripts were installed but Workbench did not recompile them within " +
-        `${HANDLER_RECOMPILE_TIMEOUT_MS / 1000}s. Try recompiling scripts manually in ` +
-        "Workbench (Plugins > Reload Scripts) or restart Workbench.",
+      `Handler scripts were installed into ${installedDir}, but Workbench has not compiled ` +
+        `them yet (no answer to EMCP_WB_Ping within ${this.handlerRecompileTimeoutMs / 1000}s). ` +
+        `In Workbench, run ${RELOAD_WB_SCRIPTS_MENU} (or restart Workbench). A compile error in ` +
+        "your own addon's scripts also stops the handlers from loading: check the Workbench " +
+        "console for script errors and fix them first. Then retry the call.",
       "LAUNCH_FAILED",
     );
   }
@@ -1727,9 +1858,19 @@ export class WorkbenchClient {
             `${this.config?.projectPath ?? "(no projectPath)"}, and the open project may be one of ` +
             "them (kept elsewhere) with the resolved addon only its dependency"
           : `none of the loaded projects resolves to a .gproj under ${this.config?.projectPath ?? "(no projectPath)"}`;
+    // Only the not-found cases: a path hint cannot settle an ambiguity.
+    const searched =
+      resolution.candidates.length > 1
+        ? ""
+        : ` Searched folder: ${this.config?.projectPath ?? "(no projectPath configured)"}. ` +
+          "The addon you have open must be a folder directly under it (holding its .gproj), or " +
+          "ENFUSION_PROJECT_PATH must point at the folder that contains the addon. " +
+          (resolution.unresolved.length > 0
+            ? `Not resolved: ${resolution.unresolved.join(", ")}.`
+            : "Workbench named no addon to resolve (no project list, or only the base game is open).");
     throw new WorkbenchError(
       `Handler recovery refused: the open project could not be resolved — ${why}. ` +
-        `Workbench reported: ${reported}. ${remedy}`,
+        `Workbench reported: ${reported}.${searched} ${remedy}`,
       "LAUNCH_FAILED",
     );
   }
@@ -1808,6 +1949,21 @@ export class WorkbenchClient {
         "LAUNCH_FAILED",
       );
     }
+
+    // 3. Find executable. Before any handler is copied: a launch refused for a
+    //    missing exe leaves the project untouched (A003/A138).
+    const exePath = this.findWorkbenchExe();
+    if (!exePath) {
+      const wbPath = this.config?.workbenchPath ?? "(not configured)";
+      throw new WorkbenchError(
+        `Cannot find ${WORKBENCH_EXE}. Install Arma Reforger Tools from Steam, ` +
+          "or set ENFUSION_WORKBENCH_PATH. Nothing was installed. Searched:\n" +
+          `  - ${join(wbPath, WORKBENCH_SUBDIR, WORKBENCH_EXE)}\n` +
+          `  - ${join(wbPath, WORKBENCH_EXE)}`,
+        "LAUNCH_FAILED",
+      );
+    }
+
     this.installHandlerScripts(dirname(resolvedGproj));
     // Remove any leftover standalone addon to prevent duplicate class errors.
     // If a previous session created {projectPath}/EnfusionMCP/ it would be
@@ -1817,19 +1973,6 @@ export class WorkbenchClient {
     // ensureRunning(<other gproj>) can refuse instead of joining.
     this.launchTarget = normalizeGprojKey(resolvedGproj);
     this.launchTargetDisplay = resolvedGproj;
-
-    // 3. Find executable
-    const exePath = this.findWorkbenchExe();
-    if (!exePath) {
-      const wbPath = this.config?.workbenchPath ?? "(not configured)";
-      throw new WorkbenchError(
-        `Cannot find ${WORKBENCH_EXE}. Install Arma Reforger Tools from Steam, ` +
-          "or set ENFUSION_WORKBENCH_PATH. Searched:\n" +
-          `  - ${join(wbPath, WORKBENCH_SUBDIR, WORKBENCH_EXE)}\n` +
-          `  - ${join(wbPath, WORKBENCH_EXE)}`,
-        "LAUNCH_FAILED",
-      );
-    }
 
     // 4. Spawn with -gproj to skip the launcher (DEC-047 L7), and
     //    -forceSettings <ini> for a scratch-profile launch (U12).
@@ -1945,8 +2088,8 @@ export class WorkbenchClient {
                 "Workbench is running, but its scripts failed to compile, so the EnfusionMCP " +
                   "handlers cannot load (the error may be in a dependency addon):\n" +
                   errors.map((e) => `- ${e}`).join("\n") +
-                  "\n\nFix the script error, then reload scripts (wb_scripts action reload, or Plugins > Reload " +
-                  `Scripts). Workbench was left open.${tracker.sessionDir ? ` Log session: ${tracker.sessionDir}` : ""}`,
+                  "\n\nFix the script error, then reload scripts (wb_scripts action reload, or " +
+                  `${RELOAD_WB_SCRIPTS_MENU}). Workbench was left open.${tracker.sessionDir ? ` Log session: ${tracker.sessionDir}` : ""}`,
                 "LAUNCH_FAILED",
               );
             }
@@ -2315,7 +2458,7 @@ export class WorkbenchClient {
         if (code === "ECONNREFUSED") {
           reject(
             new WorkbenchError(
-              `Cannot connect to Workbench at ${this.host}:${this.port}.`,
+              `Cannot connect to Workbench at ${this.host}:${this.port}. ${this.notListeningText()}`,
               "CONNECTION_REFUSED",
             ),
           );
@@ -2393,7 +2536,7 @@ export class WorkbenchClient {
         try {
           const result = decodeResponse<T>(responseBuf, decodeOpts);
           logger.debug(`Workbench response for "${apiFunc}":`, result);
-          resolve(result);
+          resolve(withoutHandlerTrace(apiFunc, result));
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           const isApiError = errMsg.startsWith("Workbench error:");
@@ -2425,7 +2568,7 @@ export class WorkbenchClient {
 
         try {
           const result = decodeResponse<T>(responseBuf, decodeOpts);
-          resolve(result);
+          resolve(withoutHandlerTrace(apiFunc, result));
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           const isApiError = errMsg.startsWith("Workbench error:");

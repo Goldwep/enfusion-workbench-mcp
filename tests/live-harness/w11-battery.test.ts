@@ -82,6 +82,8 @@ interface Sim {
   stamp?: string;
   /** wb_container get answers this readback (the second read-back). */
   get?: (args: Raw) => Raw;
+  /** wb_anim aeRead answers this for the path (default: ok with an empty readback). */
+  ae?: (rel: string) => ToolResponse;
 }
 
 type Fake = W11Deps & {
@@ -113,6 +115,7 @@ function fakeDeps(o: W11Options, sim: Sim = {}): Fake {
     }
     if (name === "wb_container" && args.action === "get")
       return { ok: true, readback: sim.get ? sim.get(args) : {} };
+    if (name === "wb_anim" && args.action === "aeRead" && sim.ae) return sim.ae(String(args.path));
     if (name === "wb_world" && args.action === "state") return { ok: true, readback: { mode: "edit", worldPath: "" } };
     return { ok: true, readback: {} };
   };
@@ -569,6 +572,137 @@ describe("W11 .ae step", () => {
     expect(diff.against).toBe(AE_CONTROLS[0]!.rel);
     expect(diff.identical).toBe(true);
     expect(liveLines(o, AE_ID)).toEqual([]);
+  });
+
+  const loadedAe = (rel: string): ToolResponse => ({
+    ok: true,
+    readback: {
+      path: rel,
+      loaded: true,
+      loader: "Resource.Load",
+      docClass: "AnimEventTable",
+      entryCount: 0,
+      entries: [],
+      props: [],
+    },
+  });
+  const engineFalse: ToolResponse = {
+    ok: false,
+    code: "ENGINE_FALSE",
+    message: "neither Resource.Load nor BaseContainerTools.LoadContainer loaded it",
+  };
+
+  it("describe refuses every .ae but aeRead loads ours: the .ae is ACCEPTED, state-readback", async () => {
+    const { o, deps } = aeBed("ae-aeread-ok", { reject: { ".ae": refused }, ae: loadedAe });
+    const steps = buildSteps();
+    await runBattery(only(steps, AE_ID), deps, o, steps);
+    const rec = record(o, AE_ID);
+    expect(rec.status, String(rec.detail)).toBe("PASS");
+    expect(String(rec.detail)).toMatch(/W11_new_EventTable\.ae ACCEPTED/);
+    expect((liveLines(o, AE_ID)[1]!.live_result as Raw).oracle).toBe("state-readback");
+    const reads = deps.sent.filter(([t]) => t === "wb_anim").map(([, a]) => a);
+    expect(reads).toEqual([
+      ...AE_CONTROLS.map((c) => ({ action: "aeRead", path: c.rel })),
+      { action: "aeRead", path: `{ABCDEF0123456789}${AE_CREATED}` },
+    ]);
+    const ours = ((rec.evidence as Raw).aeRead as Raw).ours as Raw;
+    expect(ours.result).toBe("ACCEPTED");
+    expect((ours.evidence as Raw).docClass).toBe("AnimEventTable");
+  });
+
+  it("aeRead loads a control and refuses ours: FAIL with the engine's error and a diff", async () => {
+    const { o, deps } = aeBed("ae-aeread-fail", {
+      reject: { ".ae": refused },
+      ae: (rel) => (rel.includes("W11_new_EventTable") ? engineFalse : loadedAe(rel)),
+    });
+    const steps = buildSteps();
+    await runBattery(only(steps, AE_ID), deps, o, steps);
+    const rec = record(o, AE_ID);
+    expect(rec.status).toBe("FAIL");
+    expect(String(rec.detail)).toMatch(/anim: ENGINE_FALSE/);
+    expect(((rec.evidence as Raw).diff as Raw).againstResult).toBe("ACCEPTED");
+    expect(liveLines(o, AE_ID)).toEqual([]);
+  });
+
+  it("aeRead refuses every .ae: NOT-JUDGED stays, naming both reads", async () => {
+    const { o, deps } = aeBed("ae-aeread-all", { reject: { ".ae": refused }, ae: () => engineFalse });
+    const steps = buildSteps();
+    await runBattery(only(steps, AE_ID), deps, o, steps);
+    const rec = record(o, AE_ID);
+    expect(rec.status, String(rec.detail)).toBe("PASS");
+    expect(String(rec.detail)).toMatch(/W11_new_EventTable\.ae NOT-JUDGED/);
+    expect(String(rec.detail)).toMatch(/aeRead refused ours too \(ENGINE_FALSE/);
+  });
+
+  it("aeRead loads ours but refuses every control: NOT-JUDGED, the route is not shown to discriminate", async () => {
+    const { o, deps } = aeBed("ae-aeread-ours-only", {
+      reject: { ".ae": refused },
+      ae: (rel) => (rel.includes("W11_new_EventTable") ? loadedAe(rel) : engineFalse),
+    });
+    const steps = buildSteps();
+    await runBattery(only(steps, AE_ID), deps, o, steps);
+    const rec = record(o, AE_ID);
+    expect(rec.status, String(rec.detail)).toBe("PASS");
+    expect(String(rec.detail)).toMatch(/W11_new_EventTable\.ae NOT-JUDGED/);
+    expect(String(rec.detail)).toMatch(/aeRead loaded ours as AnimEventTable but no vanilla control/);
+    expect((((rec.evidence as Raw).aeRead as Raw).ours as Raw).result).toBe("NOT-JUDGED");
+  });
+
+  it("aeRead loads ours as another class than every loaded control: NOT-JUDGED naming both classes", async () => {
+    const { o, deps } = aeBed("ae-aeread-class", {
+      reject: { ".ae": refused },
+      ae: (rel) => {
+        const r = loadedAe(rel);
+        if (rel.includes("W11_new_EventTable")) (r.readback as Raw).docClass = "SomethingElse";
+        return r;
+      },
+    });
+    const steps = buildSteps();
+    await runBattery(only(steps, AE_ID), deps, o, steps);
+    const rec = record(o, AE_ID);
+    expect(String(rec.detail)).toMatch(/W11_new_EventTable\.ae NOT-JUDGED/);
+    expect(String(rec.detail)).toMatch(/as SomethingElse but no vanilla control as that class/);
+  });
+
+  it("aeRead loaded ours but named no root class: not ACCEPTED", async () => {
+    const { o, deps } = aeBed("ae-aeread-noclass", {
+      reject: { ".ae": refused },
+      ae: (rel) => {
+        const r = loadedAe(rel);
+        if (rel.includes("W11_new_EventTable")) (r.readback as Raw).docClass = "";
+        return r;
+      },
+    });
+    const steps = buildSteps();
+    await runBattery(only(steps, AE_ID), deps, o, steps);
+    const rec = record(o, AE_ID);
+    expect(String(rec.detail)).toMatch(/W11_new_EventTable\.ae NOT-JUDGED/);
+    expect(String(rec.detail)).toMatch(/named no root class/);
+  });
+
+  it("ours goes by its {GUID}path when its .meta holds one; a describe diff moves aside when aeRead accepts", async () => {
+    const { o, deps } = aeBed("ae-aeread-guid", { reject: { W11_new_EventTable: refused }, ae: loadedAe });
+    deps.files.set(
+      norm(join(o.sandboxDir, ...`${AE_CREATED}.meta`.split("/"))),
+      Buffer.from(`MetaFileClass {\n Name "{ABCDEF0123456789}${AE_CREATED}"\n}\n`),
+    );
+    const steps = buildSteps();
+    await runBattery(only(steps, AE_ID), deps, o, steps);
+    const rec = record(o, AE_ID);
+    expect(rec.status, String(rec.detail)).toBe("PASS");
+    const reads = deps.sent.filter(([t]) => t === "wb_anim").map(([, a]) => a.path);
+    expect(reads[reads.length - 1]).toBe(`{ABCDEF0123456789}${AE_CREATED}`);
+    const ev = rec.evidence as Raw;
+    expect(ev.diff).toBeUndefined();
+    expect((ev.describeDiff as Raw).against).toBe(AE_CONTROLS[0]!.rel);
+    expect(String(ev.oraclesDisagree)).toMatch(/describe refused ours .* aeRead loaded it as AnimEventTable/);
+  });
+
+  it("the plan sends aeRead only under the throwaway folder", () => {
+    const s = buildSteps().find((x) => x.id === AE_ID)!;
+    const ae = s.plan().filter((a) => a.tool === "wb_anim");
+    expect(ae.map((a) => (a.params as Raw).path)).toEqual([...AE_CONTROLS.map((c) => c.rel), AE_CREATED]);
+    expect(w11PlanViolations([s])).toEqual([]);
   });
 
   it("no control planted and ours refused: NOT-JUDGED naming the missing plant", async () => {

@@ -108,6 +108,9 @@ import {
 } from "../../src/tools/wb-cli-run.js";
 import { isMainModule, liveGateReason, parseArgs } from "../../scripts/live/cli.js";
 import { UPDATE_BASELINE_FLAG, applyBaselineGuard } from "./baseline.js";
+import { DEFAULT_CENSUS_ROOT } from "../../src/census/ledger-io.js";
+import { readCurrentBuild } from "../../src/gui/locators.js";
+import { batteryBuild } from "../../scripts/live/build-gate.js";
 import { checkPlan, formatResult, type PlanAction } from "../../scripts/live/dry-run.js";
 import { DEFAULT_EVIDENCE_DIR, writeEvidence } from "../../scripts/live/evidence.js";
 import { Lane } from "../../scripts/live/lane.js";
@@ -729,7 +732,7 @@ export function ownerBlock(
 ): string | null {
   if (need.includes("OI-W7-1")) {
     if (!x.terrainWorld)
-      return "blocked:OI-W7-1 (no --terrain-world: the owner makes the throwaway terrain world by hand)";
+      return "blocked:OI-W7-1 (no --terrain-world: the session creates the throwaway terrain world under _throwaway/W7/ and names it, DEC-113 item 2)";
     if (!isTerrainWorldRel(x.terrainWorld))
       return `blocked:OI-W7-1 (${x.terrainWorld} is not an .ent under ${W7_ROOT}/ outside ${WORLDS_DIR}/)`;
     if (!x.worldPresent) return `blocked:OI-W7-1 (${x.terrainWorld} is not on disk)`;
@@ -2462,7 +2465,7 @@ export function buildSteps(): StepDef[] {
         tc(
           "wb_terrain_edit",
           "exportMasks",
-          { directory: `${MASKS_DIR}/gated`, confirm: true },
+          { directory: MASKS_DIR, confirm: true },
           { note: "only while MASKS_OPEN is false" },
         ),
         ...undoPlan(1),
@@ -2515,7 +2518,10 @@ export function buildSteps(): StepDef[] {
                     }
                   : ga.action === "maps"
                     ? { action: "maps", kind: "shore", confirm: true }
-                    : { action: "exportMasks", directory: `${MASKS_DIR}/gated`, confirm: true };
+                    : // The handler checks the folder (its parent exists, it does not) before
+                      // MASKS_OPEN, so the folder must pass those checks for the gate to answer:
+                      // MASKS_DIR's parent is W7_ROOT, and a gated confirm creates nothing.
+                      { action: "exportMasks", directory: MASKS_DIR, confirm: true };
           const r = await ctx.tool("wb_terrain_edit", args);
           answers[ga.action] = brief(r);
           if (r.ok) fails.push(`${ga.action}: ok with ${ga.flag} false`);
@@ -3073,7 +3079,7 @@ export function buildSteps(): StepDef[] {
       title: `exportMasks to ${MASKS_DIR} (P-W7-08); a folder outside the project refused`,
       risk: "mutating",
       timeout_ms: TIMEOUTS.write,
-      expected: `the dry run writes nothing; '../outside' refuses NOT_IN_PROJECT or INVALID_ARGUMENT; the confirm answers exported and the files lie under ${MASKS_DIR}/ only`,
+      expected: `the dry run writes nothing; '../outside' refuses ABSOLUTE_PATH (the tool's path check, nothing sent); the confirm answers exported and the files lie under ${MASKS_DIR}/ only`,
       kill_criterion: `no file written, or a file outside ${MASKS_DIR}/: KILLED (2 rows re-point W8); GATED while MASKS_OPEN is false: PARTIAL; ${WINDOW_KILL}`,
       side_effects: [`mask images under ${MASKS_DIR}/ (rollback removes them)`],
       rollback: "`w7.live.ts rollback` removes the masks folder after Workbench is closed",
@@ -4105,7 +4111,9 @@ async function masksBody(ctx: StepContext): Promise<StepOutcome> {
   if (!g) return { ...verdictOf(fails, [], ""), evidence };
   const out = await ctx.tool("wb_terrain_edit", { action: "exportMasks", directory: "../outside" });
   evidence.outside = brief(out);
-  if (out.ok || !["NOT_IN_PROJECT", "INVALID_ARGUMENT"].includes(S(out.code)))
+  // checkRelativePath (src/manifest/vocabulary.ts) refuses any '..' segment ABSOLUTE_PATH before
+  // the handler is called; any other answer means the path reached past the tool's own check.
+  if (out.ok || S(out.code) !== "ABSOLUTE_PATH")
     fails.push(`../outside: ${out.ok ? "ok" : why(out)}`);
   const dir = abs(ctx.opts.sandboxDir, MASKS_DIR);
   const pre = ctx.deps.listTree(dir);
@@ -5434,8 +5442,10 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
   }
   const evidenceDir = o["evidence-dir"] ?? DEFAULT_EVIDENCE_DIR;
   // An evidence record without a build cannot be tied to the Tools build that answered (A277).
-  if (evidenceDir && !o.build) {
-    say("--really writes evidence and needs --build <the Tools build pre-flight step 2 read>");
+  // The build must also be the census build wb_gui drives on (DEC-119 item 5).
+  const buildGate = batteryBuild(o.build, readCurrentBuild(DEFAULT_CENSUS_ROOT), !!evidenceDir);
+  if ("refusal" in buildGate) {
+    say(buildGate.refusal);
     return EXIT.usage;
   }
   mkdirSync(runDir, { recursive: true });
@@ -5452,7 +5462,7 @@ export async function main(argv: string[], over: MainOverrides = {}): Promise<nu
       sandboxDir: resolve(o.sandbox),
       evidenceDir,
       ph: { ...ph, sandbox: resolve(o.sandbox) },
-      build: o.build ?? "unrecorded",
+      build: buildGate.build,
       terrainWorld,
       sessionLog: o["session-log"] ? resolve(o["session-log"]) : null,
       skipHand: args.flags.has("skip-hand"),

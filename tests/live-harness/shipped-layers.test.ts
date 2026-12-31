@@ -107,7 +107,7 @@ describe("guards", () => {
   it("EditApi: project found, then the World Editor API, then play mode refused", () => {
     const body = method(src, "EditApi");
     const order = [
-      "EMCP_WB_Guard.IsProjectFound()",
+      "EMCP_WB_Guard.ProjectDir(projectDir, projectWhy)",
       "EMCP_WB_Guard.NOT_IN_PROJECT",
       "EditorApi(resp)",
       "api.IsGameMode()",
@@ -115,6 +115,15 @@ describe("guards", () => {
     ].map((t) => body.indexOf(t));
     for (const i of order) expect(i).toBeGreaterThanOrEqual(0);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("LayerIdOf never takes a path for layer 0 by its leaf name (A027)", () => {
+    const body = method(src, "LayerIdOf");
+    const exact = body.search(/if \(back == path\)\s*return lid;/);
+    const zero = body.search(/if \(lid == 0\)\s*return -1;/);
+    expect(exact).toBeGreaterThanOrEqual(0);
+    expect(zero).toBeGreaterThan(exact);
+    expect(body.indexOf("string leaf = Leaf(path);")).toBeGreaterThan(zero);
   });
 
   it("every mutating action starts with EditApi; no read calls it", () => {

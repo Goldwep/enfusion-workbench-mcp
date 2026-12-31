@@ -51,18 +51,18 @@ describe("normalizeGuid", () => {
 
 describe("replaceGuidInContent", () => {
   it("replaces braced references", () => {
-    const content = `Parent "{ABCD000000000001}prefabs/base.et"`;
+    const content = "Parent \"{ABCD000000000001}prefabs/base.et\"";
     const { newContent, matches } = replaceGuidInContent(
       content,
       "ABCD000000000001",
       "EFEF000000000001",
     );
     expect(matches).toBe(1);
-    expect(newContent).toBe(`Parent "{EFEF000000000001}prefabs/base.et"`);
+    expect(newContent).toBe("Parent \"{EFEF000000000001}prefabs/base.et\"");
   });
 
   it("replaces bare references (Dependencies block style)", () => {
-    const content = `Dependencies {\n "ABCD000000000001"\n}`;
+    const content = "Dependencies {\n \"ABCD000000000001\"\n}";
     const { matches } = replaceGuidInContent(
       content,
       "ABCD000000000001",
@@ -72,7 +72,7 @@ describe("replaceGuidInContent", () => {
   });
 
   it("matches case-insensitively but emits uppercase", () => {
-    const content = `GUID "abcd000000000001"`;
+    const content = "GUID \"abcd000000000001\"";
     const { newContent, matches } = replaceGuidInContent(
       content,
       "ABCD000000000001",
@@ -84,7 +84,7 @@ describe("replaceGuidInContent", () => {
 
   it("does not match a longer hex token that contains the GUID as a prefix", () => {
     // 17-hex string starting with our GUID
-    const content = `value "ABCD000000000001A"`;
+    const content = "value \"ABCD000000000001A\"";
     const { matches } = replaceGuidInContent(content, "ABCD000000000001", "X");
     expect(matches).toBe(0);
   });
@@ -178,7 +178,7 @@ describe("buildPlan multi-project path resolution (RBE-1)", () => {
     // Project A's same-path file does NOT contain the GUID.
     writeFileSync(
       join(rootA, "prefabs", "thing.et"),
-      `GenericEntity {\n ID "AAAA000000000099"\n}\n`,
+      "GenericEntity {\n ID \"AAAA000000000099\"\n}\n",
       "utf-8",
     );
     // Project B's file DOES contain the GUID (as its own ID).

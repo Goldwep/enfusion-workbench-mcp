@@ -224,8 +224,18 @@ export function prepareRequest(input: unknown): Prepared {
         throw new Refusal("INVALID_ARGUMENT", "a box needs both mins and maxs");
       }
     }
-    if (action === "create" && str(req.prefab).trim() === "") {
-      throw new Refusal("INVALID_ARGUMENT", "prefab must be a class name or {GUID}path");
+    if (action === "create") {
+      const prefab = str(req.prefab).trim();
+      if (prefab === "") {
+        throw new Refusal("INVALID_ARGUMENT", "prefab must be a class name or {GUID}path");
+      }
+      // A bare path stores a zero GUID and breaks prefab linkage; require {GUID}path.
+      if (!prefab.startsWith("{") && (prefab.includes("/") || /\.et$/i.test(prefab))) {
+        throw new Refusal(
+          "INVALID_ARGUMENT",
+          `prefab '${prefab}' is a bare path; use a class name or {GUID}path (a path without {GUID} stores a zero GUID that breaks prefab linkage)`,
+        );
+      }
     }
     if (action === "rename" && str(req.name) === "") {
       throw new Refusal("INVALID_ARGUMENT", "name must not be empty");
@@ -367,13 +377,20 @@ export async function runEntity(client: WorkbenchClient, input: unknown): Promis
     }
     const rows = strs(r.rows);
     const nextCursor = str(r.nextCursor);
-    if (action === "query" && total >= MAX_QUERY) {
-      warnings.push(`the query stopped at ${MAX_QUERY} entities; narrow the shape`);
+    if (action === "query" && truthy(r.capped)) {
+      warnings.push(
+        `the query hit the ${MAX_QUERY}-entity cap before filtering, so editor entities may be missing; narrow the shape`,
+      );
     }
     return {
       ...base,
       changed: null,
-      readback: { total, rows: rowsToObjects(rows), nextCursor: nextCursor || null },
+      readback: {
+        total,
+        rows: rowsToObjects(rows),
+        nextCursor: nextCursor || null,
+        ...(action === "query" ? { capped: truthy(r.capped) } : {}),
+      },
       next: nextCursor ? `More: resend with cursor "${nextCursor}".` : undefined,
     };
   }
@@ -396,6 +413,8 @@ export async function runEntity(client: WorkbenchClient, input: unknown): Promis
         subScene: Number(r.subScene ?? 0),
         coords: str(r.coords),
         angles: str(r.angles),
+        localCoords: str(r.localCoords) || null,
+        localAngles: str(r.localAngles) || null,
         visible: truthy(r.visible),
         selected: truthy(r.selected),
         childCount: Number(r.childCount ?? 0),

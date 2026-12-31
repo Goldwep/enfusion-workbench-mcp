@@ -1,7 +1,7 @@
 # world_validate_refs
 
 ```text
-File-scoped variant of `find_broken_refs`. Reads a single `.ent` or `.layer` file, walks the parsed tree to extract every `{GUID}path` reference, and reports which GUIDs resolve against the project-index and which don't. Use for spot-checking one prefab/world before publish; use `find_broken_refs` for the index-wide sweep.
+File-scoped variant of `find_broken_refs`. Reads a single `.ent` or `.layer` file (at most 8 MiB), walks every top-level block of it to extract every `{GUID}path` reference, and reports which GUIDs resolve against the project-index and which don't. Use for spot-checking one prefab/world before publish; use `find_broken_refs` for the index-wide sweep.
 ```
 
 | Field | Value |
@@ -22,4 +22,4 @@ Ledger rows whose `mcp` links name `mcp:action/world_validate_refs.<action>`. A 
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T2 2 | `file:.ent`, `file:.layer` |
+| `run` | 2 | T2 1, T3 1 | `file:.ent`, `file:.layer` |

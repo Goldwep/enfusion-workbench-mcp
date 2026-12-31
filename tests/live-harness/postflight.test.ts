@@ -1129,7 +1129,7 @@ describe("closeStep closes every main window in turn (DEC-064)", () => {
       expect(r.hazards[0]).toBe("Loading world [Qt683QWindowIcon]");
       expect(r.step.detail).toContain("stopped at a dialog-like window");
       // W8 run 8: "Loading world" is named as the save prompt, with No as the answer
-      expect(r.step.detail).toContain(`the engine's save prompt "Do you want to save changes?"`);
+      expect(r.step.detail).toContain("the engine's save prompt \"Do you want to save changes?\"");
       expect(r.step.detail).toContain("No is the answer that leaves the files unchanged");
       expect(r.step.detail).not.toMatch(/loading window|unknown dialog/i);
     } finally {

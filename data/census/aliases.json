@@ -849,6 +849,20 @@
       "why": "recon carry-over (plugin-setting-typed): script-string-dialogue.md#L196"
     },
     {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:AnimEditor/shortcut/Top Bar/open workspace",
+      "proposed_by": "f4-c9",
+      "to": "ui:AnimEditor/shortcut/Animation Editor/Open Workspace",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (toolbar-button Top Bar > open workspace), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:AnimEditor/shortcut/Top Bar/save workspace",
+      "proposed_by": "f4-c9",
+      "to": "ui:AnimEditor/shortcut/Animation Editor/Save Workspace",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (toolbar-button Top Bar > save workspace), so the E06 module parent decides with no conflict"
+    },
+    {
       "evidence": "EV-P4-2-001",
       "from": "ui:AnimEditor/toolbar-button/Top Bar/open workspace",
       "proposed_by": "p4-alias",
@@ -875,6 +889,629 @@
       "proposed_by": "p4-alias",
       "to": "ui:AnimEditor/toolbar-button/mainToolBar/Save Workspace",
       "why": "E07 wiki row is the live-observed toolbar-button: label casing/punctuation (save workspace vs Save Workspace); static path Top Bar vs live path mainToolBar; live id canonical (DEC-054)"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Edit/Copy",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Copy",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Edit/Cut",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Cut",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Edit/Paste",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Paste",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Edit/Redo",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Redo",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Edit/Undo",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Undo",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/File/Close",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Close",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/File/Open",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Open",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/File/Save",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Save",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/File/Save All",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Save All",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/File/Save As",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Save As",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Groups/Create Group",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Create Group",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Window/Item Detail",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Item Detail",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Window/Item Explorer",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Item Explorer",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Window/Listener Setup",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Listener Setup",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Window/Log Console",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Log Console",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Window/Playlist",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Playlist",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:AudioEditor/shortcut/Window/Resource Browser",
+      "proposed_by": "f4-D3",
+      "to": "ui:AudioEditor/shortcut/Audio Editor/Resource Browser",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:BehaviorEditor/shortcut/Copy",
+      "proposed_by": "f4-D3",
+      "to": "ui:BehaviorEditor/shortcut/Behavior Editor/Copy",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:BehaviorEditor/shortcut/Cut",
+      "proposed_by": "f4-D3",
+      "to": "ui:BehaviorEditor/shortcut/Behavior Editor/Cut",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:BehaviorEditor/shortcut/Open",
+      "proposed_by": "f4-D3",
+      "to": "ui:BehaviorEditor/shortcut/Behavior Editor/Open",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:BehaviorEditor/shortcut/Paste",
+      "proposed_by": "f4-D3",
+      "to": "ui:BehaviorEditor/shortcut/Behavior Editor/Paste",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:BehaviorEditor/shortcut/Save",
+      "proposed_by": "f4-D3",
+      "to": "ui:BehaviorEditor/shortcut/Behavior Editor/Save",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:BehaviorEditor/shortcut/Save As",
+      "proposed_by": "f4-D3",
+      "to": "ui:BehaviorEditor/shortcut/Behavior Editor/Save As",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:LocalizationEditor/shortcut/File/Save",
+      "proposed_by": "f4-c9",
+      "to": "ui:LocalizationEditor/shortcut/String Editor/Save",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (menu-item File > Save), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:LocalizationEditor/shortcut/Table/Build Runtime Table",
+      "proposed_by": "f4-c9",
+      "to": "ui:LocalizationEditor/shortcut/String Editor/Build Runtime Table",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (menu-item Table > Build Runtime Table), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:ParticleEditor/shortcut/Particle Editor/Pause",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:ParticleEditor/shortcut/Particle Editor/Pause Effect",
+      "why": "F4 R3 (R3-rest-ui, review F1): the executable shortcut action 'Particle Editor>Pause' (E05 1.9.0.42) and the registry action 'Particle Editor>Pause Effect' (E06 1.9.0.42) are one action under its new and old name: E05 1.9.0.42 holds no 'Pause Effect' and E06 1.9.0.42 no 'Pause', and the Particle Editor's own Effect Panel control is labelled 'Pause' (E07). E05 (group executable) and E06 (group registry) are independent, so the merged row is M2/M1, not an M4."
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:ParticleEditor/shortcut/Particle Editor/Repeat",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:ParticleEditor/shortcut/Particle Editor/Repeat Effect",
+      "why": "F4 R3 (R3-rest-ui, review F1): the executable shortcut action 'Particle Editor>Repeat' (E05 1.9.0.42) and the registry action 'Particle Editor>Repeat Effect' (E06 1.9.0.42) are one action under its new and old name: E05 1.9.0.42 holds no 'Repeat Effect' and E06 1.9.0.42 no 'Repeat', and the Particle Editor's own Effect Panel control is labelled 'Repeat' (E07). E05 (group executable) and E06 (group registry) are independent, so the merged row is M2/M1, not an M4."
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:ParticleEditor/shortcut/Particle Editor/Restart",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:ParticleEditor/shortcut/Particle Editor/Restart Effect",
+      "why": "F4 R3 (R3-rest-ui, review F1): the executable shortcut action 'Particle Editor>Restart' (E05 1.9.0.42) and the registry action 'Particle Editor>Restart Effect' (E06 1.9.0.42) are one action under its new and old name: E05 1.9.0.42 holds no 'Restart Effect' and E06 1.9.0.42 no 'Restart', and the Particle Editor's own Effect Panel control is labelled 'Restart' (E07). E05 (group executable) and E06 (group registry) are independent, so the merged row is M2/M1, not an M4."
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:ParticleEditor/shortcut/Particle Editor/Step",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:ParticleEditor/shortcut/Particle Editor/Step Effect",
+      "why": "F4 R3 (R3-rest-ui, review F1): the executable shortcut action 'Particle Editor>Step' (E05 1.9.0.42) and the registry action 'Particle Editor>Step Effect' (E06 1.9.0.42) are one action under its new and old name: E05 1.9.0.42 holds no 'Step Effect' and E06 1.9.0.42 no 'Step', and the Particle Editor's own Effect Panel control is labelled 'Step' (E07). E05 (group executable) and E06 (group registry) are independent, so the merged row is M2/M1, not an M4."
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Config/control/Parent",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Config/control/#ancestorButton",
+      "why": "D3(f) by hand: wiki 'a button leading to the parent Config file' is the live button #ancestorButton"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Config/control/Search Field",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Config/control/#searchEditBox",
+      "why": "D3(f) by hand: wiki 'search through value names' is the live search box #searchEditBox"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Imageset/control/#texturesTree",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Imageset/control/@QTreeWidget.1",
+      "why": "E05 ImageSetEditorDetails QTreeWidget texturesTree; the L01 1.9.0.42 row @QTreeWidget.1 has locator ...ImageSetEditorDetails.tabWidget.qt_tabwidget_stackedwidget.tab.texturesTree (EV-W8-rewalk-025): same widget, same kind"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Imageset/control/ImageSet Tab/Add",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Imageset/control/#addTextureButton",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Imageset/control/ImageSet Tab/From files",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Imageset/control/#addFromFilesButton",
+      "why": "D3(f) by hand: wiki ImageSet tab 'From files' is the live button #addFromFilesButton (label Add From Images)"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Imageset/control/ImageSet Tab/Texture",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Imageset/control/@QTreeWidget.1",
+      "why": "wiki ImageSet tab \"Texture\" (\"List of textures in this imageset\") is the texturesTree list the L01 1.9.0.42 row @QTreeWidget.1 locates (EV-W8-rewalk-025); same kind control"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Imageset/control/Quad Properties/Group",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Imageset/control/#groupCombo",
+      "why": "wiki Quads tab \"Group\" field and the exe form ImageSetEditorDetails QComboBox groupCombo (E05 1.9.0.42, exe:forms.tsv); same kind control, same editor form"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Imageset/control/Quad Properties/Horizontal Tile",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Imageset/control/#hTileCheckBox",
+      "why": "wiki Quads tab \"Horizontal Tile\" and ImageSetEditorDetails QCheckBox hTileCheckBox (E05 1.9.0.42); same kind control"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Imageset/control/Quad Properties/Name",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Imageset/control/#imageNameEdit",
+      "why": "wiki Quads tab image \"Name\" field and ImageSetEditorDetails QLineEdit imageNameEdit (E05 1.9.0.42); same kind control"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Imageset/control/Quad Properties/Vertical Tile",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Imageset/control/#vTileCheckBox",
+      "why": "wiki Quads tab \"Vertical Tile\" and ImageSetEditorDetails QCheckBox vTileCheckBox (E05 1.9.0.42); same kind control"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Imageset/tab/ImageSet Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Imageset/tab/@QTabBar.1/ImageSet",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Imageset/tab/Import Settings Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Imageset/tab/@QTabBar.2/Import Settings",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Imageset/tab/Quads Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Imageset/tab/@QTabBar.1/Quads",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Imageset/toolbar-button/Reload Image",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Imageset/toolbar-button/@QToolBar.1/Reload Image",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Imageset/toolbar-button/Reset View",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Imageset/toolbar-button/@QToolBar.1/Reset View",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Imageset/toolbar-button/Reset Zoom",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Imageset/toolbar-button/@QToolBar.1/Reset Zoom",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Imageset/toolbar/Top Bar",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Imageset/toolbar/@QToolBar.1",
+      "why": "E07 wiki \"Top Bar\" (parent none) is the one live Imageset toolbar: its three E07 children Reload Image, Reset View, Reset Zoom are already aliased into @QToolBar.1/* (EV-F4D3-001) and the 1.9.0.42 rewalk enumerated that toolbar (EV-W8-rewalk-025/026, children_count claimed)"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/control/Properties Tab/Name field",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/control/#widgetNameEdit",
+      "why": "D3(f) by hand: wiki Properties tab 'Name field to rename the selected widget' is the live edit #widgetNameEdit (label Name:)"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/control/Properties Tab/Search field",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/control/#propertySearchEdit",
+      "why": "D3(f) by hand: wiki Properties tab 'Search field to search by properties name' is the live edit #propertySearchEdit"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/panel/Hierarchy",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/panel/#hierarchyGroup",
+      "why": "D3(e) G3-E: wiki Layout Editor Hierarchy panel is the live 1.9.0.42 panel #hierarchyGroup (label Hierarchy)"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/tab/Last Used Prefabs Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/tab/@QTabBar.1/Last Used Prefabs",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/tab/Properties Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/tab/@QTabBar.1/Properties",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Anchor Grid Size",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Anchor Grid Size: 5%25",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Borders",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Borders",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Compact Mode",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Compact Mode",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Deselect",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Deselect",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Draw grid",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Draw grid",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/toolbar-button/From slot",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/From slot",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Grid Size",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Grid Size: 8px",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Language",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Language:",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Live Preview",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Live Preview",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Root DPI scaling",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Root DPI scaling:",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Root size",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Root size:",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Snap To Grid while dragging",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Snap To Grid while dragging",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Layout/toolbar-button/Zoom",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Layout/toolbar-button/@QToolBar.1/Zoom: 100%25",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Layout/toolbar/Top Bar",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Layout/toolbar/@QToolBar.1",
+      "why": "E07 wiki \"Top Bar\" is the one live Layout toolbar: all 13 of its E07 children are aliased into @QToolBar.1/* (EV-F4D3-001, EV-F4D7-004); 1.9.0.42 rewalk EV-W8-rewalk-029/030"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Model/tab/Details Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Model/tab/qt_tabwidget_tabbar/Details",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Model/tab/Import Settings Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Model/tab/qt_tabwidget_tabbar/Import Settings",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Background color",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Background color",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Camera auto placement",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Camera auto placement",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Change FOV",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Change FOV",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Colliders",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Colliders",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Focus selected object",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Focus Selection",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Move tool",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Move",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Reset entity rotation",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Reset entity rotations",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Reset model bones transformations to init state",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Reset model bones transformations to init state",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Rotate tool",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Rotate",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Show%2Fhide all bones",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Show bones",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Show%2Fhide grid",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Show grid",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Show%2Fhide volumetric info",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Show volumetric info",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Snap position to ground",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Position to ground",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D7-004",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/To world%2Fobject space",
+      "proposed_by": "f4-APPLY-D7",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Toggle Gizmo Space",
+      "why": "F4 D3 loose-label pair: the E07 wiki toolbar row and the one L01 1.9.0.42 live toolbar child it names (label differs only by colon, current value or verb form); EV-F4D7-004"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Model/toolbar-button/Horizontal bar/Turn camera to POI on mouse wheel",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Model/toolbar-button/@QToolBar.1/Turn camera to POI on mouse wheel",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Model/toolbar/Horizontal bar",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Model/toolbar/@QToolBar.1",
+      "why": "E07 wiki \"Horizontal bar\": 15 of its E07 children are aliased into Model @QToolBar.1/* (EV-F4D3-001, EV-F4D7-004), none into @QToolBar.2 (Options/Overlay/Shading/View, not on the wiki bar); 1.9.0.42 rewalk EV-W8-rewalk-037/038"
+    },
+    {
+      "evidence": "EV-F4R3SUB-001",
+      "from": "ui:ResourceManager.Styles/control/#widgetsTree",
+      "proposed_by": "R3-subeditors",
+      "to": "ui:ResourceManager.Styles/control/Widget Style/@QTreeWidget.1",
+      "why": "E05 WidgetStyleEditorDetails QTreeWidget widgetsTree; the L01 1.9.0.42 row Widget Style/@QTreeWidget.1 has locator ...WidgetStyleEditorDetails.splitter.groupBox.widgetsTree (EV-W8-rewalk-041): same widget, same kind"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Texture/tab/Details Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Texture/tab/qt_tabwidget_tabbar/Details",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Texture/tab/Import Settings Tab",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Texture/tab/qt_tabwidget_tabbar/Import Settings",
+      "why": "D3(d) G3-A: same tab of the same module seen by another source (L03 strip/label or the wiki's '<label> Tab')"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Texture/toolbar-button/Lock texture settings",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Texture/toolbar-button/@QToolBar.1/Lock texture settings",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Texture/toolbar-button/Pick color to clipboard",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Texture/toolbar-button/@QToolBar.1/Pick color to clipboard",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager.Texture/toolbar-button/Show alpha mask",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager.Texture/toolbar-button/@QToolBar.1/Show alpha mask",
+      "why": "D3(c) sub-editor wiki row and the one live 1.9.0.42 row of the same module, kind and label"
     },
     {
       "evidence": "EV-P4-1-001",
@@ -975,6 +1612,223 @@
       "why": "E07 wiki row is the live-observed menu: label casing/punctuation (Hex view vs Hex View); live id canonical (DEC-054)"
     },
     {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Animation Editor/Event Filter",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/Animation Editor/Animation Preview/Event Filter",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same field (exe key EventFilter)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Audio Editor/Default audio listener model",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/Audio Editor/General/Default Audio Listener Model",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Behavior Editor/Restore session",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/Behavior Editor/General/Restore Session On Startup",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: the page's only field (exe key RestoreSession)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Script Editor/Append closing bracket",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/Script Editor/General/Append Closing Bracket",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Script Editor/Font Family",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/Script Editor/General/Font Family",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Script Editor/Font Size",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/Script Editor/General/Font Size",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Script Editor/Show scroll-bar markers",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/Script Editor/General/Scroll Bar Overlays",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: the page holds 5 fields and the wiki lists 5; the other 4 match by label (exe key ScrollBarOverlays)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Script Editor/Tab Size",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/Script Editor/General/Tab Size",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Workbench/Auto-rebuild scripts",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/General/General/Auto Rebuild Scripts",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same field (wiki page Workbench = dialog page General; exe key AutoRebuildScripts)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Workbench/Enable net API",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/General/Net API/Enabled",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same field (exe key NetAPI_Enabled)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Workbench/FPS limit",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/General/General/FPS Limit",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Workbench/Invert mouse",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/General/General/Invert Mouse",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/Workbench/Use SVN integration",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/General/General/Use SVN Integration",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/World Editor/Compass/Show axis",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/World Editor/Compass/Show Axis",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/World Editor/Compass/Show compass",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/World Editor/Compass/Enabled",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: legacy exe key ShowCompass next to Compass_Enabled"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/World Editor/Entity Selection/Outline Enabled",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/World Editor/Selection Outlines/Enabled",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: legacy exe key OutlinesEnable next to Outlines_Enabled"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/World Editor/Entity Selection/Outline Intersection Opacity",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/World Editor/Selection Outlines/Occluded Outline Opacity",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: BY ELIMINATION, not a key match (refuter: hand-check): after Enabled and Thickness pair by key, the wiki has 3 outline rows left and the 1.9.0.42 Selection Outlines group has 3 fields left (Fill Texture aside); the legacy exe keys OutlinesOcclOpacity / OutlinesOcclFillEnable / OutlinesOcclFillOpacity (ascii.tsv 0x2c359d8-0x2c35a08) map by stem to the current Outlines_OccludedOutlineOpacity / FillOccludedParts / FillOpacity, but no legacy key carries the wiki word Intersection; paired by meaning (the outline's opacity where parts intersect = occluded) and the exe tooltip on occluded-part outline alpha"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/World Editor/Entity Selection/Outline Mask enabled",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/World Editor/Selection Outlines/Fill Occluded Parts",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: BY ELIMINATION, not a key match (refuter: hand-check): the only boolean left of the 3 remaining wiki outline rows and the only boolean left of the 3 remaining 1.9.0.42 fields (legacy exe key OutlinesOcclFillEnable next to Outlines_FillOccludedParts); no legacy key carries the wiki word Mask"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/World Editor/Entity Selection/Outline Mask opacity",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/World Editor/Selection Outlines/Fill Opacity",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: BY ELIMINATION, not a key match (refuter: hand-check): the last of the 3 remaining wiki outline rows against the last remaining 1.9.0.42 field (legacy exe key OutlinesOcclFillOpacity next to Outlines_FillOpacity); the mask's opacity read as the fill's opacity; no legacy key carries the wiki word Mask"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Options/World Editor/Entity Selection/Outline Thickness",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Options/World Editor/Selection Outlines/Thickness",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same field (exe key Outlines_Thickness)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Resource Browser/Options/Ascending sorting order",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Resource Browser/Options/Ascending",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same drop-down item"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Resource Browser/Options/Descending sorting order",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Resource Browser/Options/Descending",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same drop-down item"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Resource Browser/Options/Sort by Date",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Resource Browser/Options/Date",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same drop-down item"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Resource Browser/Options/Sort by Name",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Resource Browser/Options/Name",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same drop-down item"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Resource Browser/Options/Sort by Size",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Resource Browser/Options/Size",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same drop-down item"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:ResourceManager/option/Resource Browser/Options/Sort by Type",
+      "proposed_by": "R3-options",
+      "to": "ui:ResourceManager/option/Resource Browser/Options/Type",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same drop-down item"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:ResourceManager/shortcut/Edit/Edit prefab",
+      "proposed_by": "f4-c9",
+      "to": "ui:ResourceManager/shortcut/Resource Manager/Edit Prefab",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (menu-item Edit > Edit prefab), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:ResourceManager/shortcut/Edit/Locate file in resource browser",
+      "proposed_by": "f4-c9",
+      "to": "ui:ResourceManager/shortcut/Resource Manager/Locate File in Resource Browser",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (menu-item Edit > Locate file in resource browser), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:ResourceManager/shortcut/Edit/Reimport resource",
+      "proposed_by": "f4-c9",
+      "to": "ui:ResourceManager/shortcut/Resource Manager/Reimport Resource",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (menu-item Edit > Reimport resource), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:ResourceManager/shortcut/Plugins/Settings/Edit Selected Prefab(s)",
+      "proposed_by": "f4-c9",
+      "to": "ui:ResourceManager/shortcut/Resource Manager Plugins/Edit Selected Prefab(s)",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (menu-item Plugins > Settings > Edit Selected Prefab(s)), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ResourceManager/shortcut/Save all",
+      "proposed_by": "f4-D3",
+      "to": "ui:ResourceManager/shortcut/Resource Manager/Save All",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
       "evidence": "EV-P6-BK1-006",
       "from": "ui:ResourceManager/shortcut/Toggle Fullscreen Mode",
       "proposed_by": "recon-resolve",
@@ -1001,6 +1855,104 @@
       "proposed_by": "p4-alias",
       "to": "ui:ScriptEditor/menu-item/Window/Projects",
       "why": "E07 wiki row is the live-observed menu-item: static path Windows vs live path Window; live id canonical (DEC-054)"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Find Next",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Find Next",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Find Stack Trace",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Find Stack Trace",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Jump To Line",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Jump To Line",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Navigate Back",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Navigate Back",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Next Bookmark",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Next Bookmark",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Open File",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Open File",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Previous Bookmark",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Previous Bookmark",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Save All",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Save All",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4D3-001",
+      "from": "ui:ScriptEditor/shortcut/Toggle Bookmark",
+      "proposed_by": "f4-D3",
+      "to": "ui:ScriptEditor/shortcut/Script Editor/Toggle Bookmark",
+      "why": "D3(a) G9 K07: E07 wiki shortcut and the one E06 1.9.0.42 shortcut-store action of the same module and label"
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:Shared/shortcut/Tabs/Close Tab",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:Shared/shortcut/Common/Close Tab",
+      "why": "F4 R3 (R3-rest-ui, review F2): the executable shortcut action 'Tabs>Close Tab' (E05 1.9.0.42) is the registry action 'Common>Close Tab' (E06 1.9.0.42) under its new category: E05 1.9.0.42 holds no 'Common>Close Tab' and E06 1.9.0.42 no 'Tabs>Close Tab', and L02 1.9.0.42 shows one 'Close Tab' Window menu item per tabbed module. E05 and E06 are independent groups."
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:Shared/shortcut/Tabs/Cycle Tabs",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:Shared/shortcut/Common/Cycle Tabs",
+      "why": "F4 R3 (R3-rest-ui, review F2): the executable shortcut action 'Tabs>Cycle Tabs' (E05 1.9.0.42) is the registry action 'Common>Cycle Tabs' (E06 1.9.0.42) under its new category: E05 1.9.0.42 holds no 'Common>Cycle Tabs' and E06 1.9.0.42 no 'Tabs>Cycle Tabs', and L02 1.9.0.42 shows one 'Cycle Tabs' Window menu item per tabbed module. E05 and E06 are independent groups."
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:Shared/shortcut/Tabs/Next Tab",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:Shared/shortcut/Common/Next Tab",
+      "why": "F4 R3 (R3-rest-ui, review F2): the executable shortcut action 'Tabs>Next Tab' (E05 1.9.0.42) is the registry action 'Common>Next Tab' (E06 1.9.0.42) under its new category: E05 1.9.0.42 holds no 'Common>Next Tab' and E06 1.9.0.42 no 'Tabs>Next Tab', and L02 1.9.0.42 shows one 'Next Tab' Window menu item per tabbed module. E05 and E06 are independent groups."
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:Shared/shortcut/Tabs/Previous Tab",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:Shared/shortcut/Common/Previous Tab",
+      "why": "F4 R3 (R3-rest-ui, review F2): the executable shortcut action 'Tabs>Previous Tab' (E05 1.9.0.42) is the registry action 'Common>Previous Tab' (E06 1.9.0.42) under its new category: E05 1.9.0.42 holds no 'Common>Previous Tab' and E06 1.9.0.42 no 'Tabs>Previous Tab', and L02 1.9.0.42 shows one 'Previous Tab' Window menu item per tabbed module. E05 and E06 are independent groups."
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:Shared/shortcut/Tabs/Reopen Closed Tab",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:Shared/shortcut/Common/Reopen Closed Tab",
+      "why": "F4 R3 (R3-rest-ui, review F2): the executable shortcut action 'Tabs>Reopen Closed Tab' (E05 1.9.0.42) is the registry action 'Common>Reopen Closed Tab' (E06 1.9.0.42) under its new category: E05 1.9.0.42 holds no 'Common>Reopen Closed Tab' and E06 1.9.0.42 no 'Tabs>Reopen Closed Tab', and L02 1.9.0.42 shows one 'Reopen Closed Tab' Window menu item per tabbed module. E05 and E06 are independent groups."
     },
     {
       "evidence": "EV-P4-1-001",
@@ -1050,6 +2002,223 @@
       "proposed_by": "p4-alias",
       "to": "ui:WorldEditor/menu-item/Game/Play Game Options/Server localhost + PeerTool",
       "why": "E07 wiki row is the live-observed menu-item: static path Play Game vs live path Game/Play Game Options; live id canonical (DEC-054)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Ground Manipulation Tool/Transform specs/Keep elevation of all",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Ground Manipulation Tool/Keep elevation of all",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same check box in the Transform specs group box"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Ground Manipulation Tool/Transform specs/Negative elevation",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Ground Manipulation Tool/Negative elevation",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same check box in the Transform specs group box"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Ground Manipulation Tool/Transform specs/Rotate separately",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Ground Manipulation Tool/Rotate separately",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same check box in the Transform specs group box"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Ground Manipulation Tool/Transform specs/Snap separately",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Ground Manipulation Tool/Snap separately",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same check box in the Transform specs group box"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Ground Manipulation Tool/Transform specs/Transform children",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Ground Manipulation Tool/Transform children",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same check box in the Transform specs group box"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Object Brush/Density Fall Off Curve",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Object Brush/Density Fall Off Curve",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Object Brush group (tool dock titled Object Brush)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Object Brush/Density Fall Off Enabled",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Object Brush/Density Fall Off Enabled",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Object Brush group (tool dock titled Object Brush)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Object Brush/Density Fall Off Subarea Count",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Object Brush/Density Fall Off Subarea Count",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Object Brush group (tool dock titled Object Brush)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Object Brush/Objects Config",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Object Brush/Objects Config",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Object Brush group (tool dock titled Object Brush)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Object Brush/Override Brush",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Object Brush/Override Brush",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Object Brush group (tool dock titled Object Brush)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Object Brush/Radius",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Object Brush/Radius",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Object Brush group (tool dock titled Object Brush)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Object Brush/Scale Fall Off Curve",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Object Brush/Scale Fall Off Curve",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Object Brush group (tool dock titled Object Brush)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Object Brush/Strength",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Object Brush/Strength",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Object Brush group (tool dock titled Object Brush)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Obstacles/Avoid Objects",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Obstacles/Avoid Objects",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Obstacles group"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Obstacles/Avoid Objects Detection Height",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Obstacles/Avoid Objects Detection Height",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Obstacles group"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Obstacles/Avoid Objects Detection Radius",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Obstacles/Avoid Objects Detection Radius",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Obstacles group"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Obstacles/Avoid Power Lines",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Obstacles/Avoid Power Lines",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Obstacles group"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Obstacles/Avoid Rivers",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Obstacles/Avoid Rivers",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Obstacles group"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Object Brush Tool/Obstacles/Avoid Roads",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Object Brush/Obstacles/Avoid Roads",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same label in the Obstacles group"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Prefab Management Tool/Suffixes/Suffixes 1..3",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Prefab Management Tool/Suffixes/Suffixes1",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: ONE-TO-MANY merge: the single wiki row Suffixes 1..3 covers three 1.9.0.42 fields (Suffixes1, Suffixes2, Suffixes3); it merges into the first, and the other two take an E07 alias explanation citing the wiki row (whose E07 id ceases to be a row after this alias)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Rotate Tool/Rotate separately",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Rotate/Rotate separately",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same check box (tool dock titled Rotate)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Rotate Tool/Snap angle",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Rotate/Snap angle",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same check box (tool dock titled Rotate)"
+    },
+    {
+      "evidence": "EV-F4R3OPT-001",
+      "from": "ui:WorldEditor/option/Rotate Tool/Transform children",
+      "proposed_by": "R3-options",
+      "to": "ui:WorldEditor/option/Rotate/Transform children",
+      "why": "F4 R3-options: the E07 (wiki) option and the L04 1.9.0.42 option row are one field: same check box (tool dock titled Rotate)"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:WorldEditor/shortcut/Game/Copy view link",
+      "proposed_by": "f4-c9",
+      "to": "ui:WorldEditor/shortcut/World Editor/Copy View Link",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (menu-item Game > Copy view link), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:WorldEditor/shortcut/Top Bar/Ground Manipulation Tool",
+      "proposed_by": "f4-c9",
+      "to": "ui:WorldEditor/shortcut/World Editor/Ground Manipulation Tool",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (toolbar Top Bar), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:WorldEditor/shortcut/Top Bar/Load World",
+      "proposed_by": "f4-c9",
+      "to": "ui:WorldEditor/shortcut/World Editor/Load World",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (toolbar-button Top Bar > Load World), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:WorldEditor/shortcut/Top Bar/Paste on same position",
+      "proposed_by": "f4-c9",
+      "to": "ui:WorldEditor/shortcut/World Editor/Paste on Same Position",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (toolbar-button Top Bar > Paste on same position), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:WorldEditor/shortcut/Top Bar/Play Game",
+      "proposed_by": "f4-c9",
+      "to": "ui:WorldEditor/shortcut/World Editor/Play Game",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (toolbar-button Top Bar > Play Game), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:WorldEditor/shortcut/Top Bar/Save World",
+      "proposed_by": "f4-c9",
+      "to": "ui:WorldEditor/shortcut/World Editor/Save World",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (toolbar-button Top Bar > Save World), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4C9-001",
+      "from": "ui:WorldEditor/shortcut/Top Bar/Terrain Creation Tool",
+      "proposed_by": "f4-c9",
+      "to": "ui:WorldEditor/shortcut/World Editor/Terrain Tool",
+      "why": "F4 C9: E07 wiki shortcut and the E06 1.9.0.42 registry action of the same module and label (G9 K07); E07 now states no parent for a shortcut it lists beside an item (toolbar Top Bar), so the E06 module parent decides with no conflict"
+    },
+    {
+      "evidence": "EV-F4R3RESTUI-001",
+      "from": "ui:WorldEditor/shortcut/World Editor/Hide%2FShow",
+      "proposed_by": "R3-rest-ui",
+      "to": "ui:WorldEditor/shortcut/World Editor/Hide%2FShow (toggle)",
+      "why": "F4 R3 (R3-rest-ui, review F2): the executable shortcut action 'World Editor>Hide/Show' (E05 1.9.0.42) is the registry action 'World Editor>Hide/Show (toggle)' (E06 1.9.0.42) under its new name: E05 1.9.0.42 holds no 'Hide/Show (toggle)' and E06 1.9.0.42 no plain 'Hide/Show'; L02 1.9.0.42 shows the menu item ui:WorldEditor/menu-item/Entities/Hide%2FShow with key H. E05 and E06 are independent groups. The target's older M4 (state seq 15592, EV-P6-BK1-002, 'no menu item labelled Hide/Show (toggle)') is superseded by this merge."
     },
     {
       "evidence": "EV-P4-1-001",

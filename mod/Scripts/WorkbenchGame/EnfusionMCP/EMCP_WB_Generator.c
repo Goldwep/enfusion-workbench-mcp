@@ -43,7 +43,7 @@
  * "CODE: text | next: step" (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Generator.json.
  */
 
-class EMCP_WB_GeneratorRequest : JsonApiStruct
+class EMCP_WB_GeneratorRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! list (optional), attach, regenerate, pointData: entity ref of the shape
@@ -91,7 +91,7 @@ class EMCP_WB_GeneratorRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_GeneratorResponse : JsonApiStruct
+class EMCP_WB_GeneratorResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -269,7 +269,8 @@ class EMCP_WB_Generator : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		string projectId = EMCP_WB_Guard.ProjectId();
@@ -448,11 +449,14 @@ class EMCP_WB_Generator : NetApiHandler
 		string checkedPath = "";
 		if (input.StartsWith("{"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Generator.PrefabOf#c744372c|then");
 			if (input.IndexOf("}") != 17)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Generator.PrefabOf#64d1d01c|then");
 				Answer(resp, "error", INVALID_ARGUMENT, "a GUID is 16 characters in braces, got '" + input + "'", "pass the prefab as {GUID}path");
 				return "";
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_Generator.PrefabOf#64d1d01c|else");
 			string braced = input.Substring(0, 18);
 			string givenPath = input.Substring(18, input.Length() - 18);
 			ResourceName known = Workbench.GetResourceName(braced);
@@ -482,13 +486,16 @@ class EMCP_WB_Generator : NetApiHandler
 		}
 		else
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Generator.PrefabOf#c744372c|else");
 			string clean = "";
 			string why = "";
 			if (!EMCP_WB_Guard.CleanRelative(input, clean, why))
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Generator.PrefabOf#5970544b|then");
 				Answer(resp, "error", INVALID_ARGUMENT, "prefab: " + why, "pass the prefab as {GUID}path");
 				return "";
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_Generator.PrefabOf#5970544b|else");
 			ResourceName named = Workbench.GetResourceName(clean);
 			string namedText = named;
 			string namedPath = "";
@@ -605,24 +612,31 @@ class EMCP_WB_Generator : NetApiHandler
 	{
 		if (req.shape == "" || req.prefab == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Generator.AttachGenerator#0ccdad1b|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "shape and prefab are required; nothing was created", "a shape reference (wb_entity list) and a generator prefab {GUID}path");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Generator.AttachGenerator#0ccdad1b|else");
 		if (!ATTACH_OPEN)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Generator.AttachGenerator#d9c20427|then");
 			Refuse(resp, GATED, "attach waits for probe P-W7-10 (a generator created as a child of a shape from a handler is unproven); nothing was sent", "the main session opens it after P-W7-10 passes");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Generator.AttachGenerator#d9c20427|else");
 
 		WorldEditorAPI api = EditApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Generator.AttachGenerator#224d29ae|else");
 		IEntitySource shapeSrc = ResolveOne(api, req.shape, resp);
 		if (!shapeSrc)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Generator.AttachGenerator#a5d0a547|else");
 		ShapeEntity shapeEnt = ShapeOf(api, shapeSrc, resp);
 		if (!shapeEnt)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Generator.AttachGenerator#7bd12340|else");
 		string prefabName = PrefabOf(req.prefab, resp);
 		if (prefabName == "")
 			return;
@@ -960,13 +974,16 @@ class EMCP_WB_Generator : NetApiHandler
 		bool wanted = req.enabled;
 		if (!EVENTS_OPEN)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Generator.SetEvents#6d3ebc22|then");
 			Refuse(resp, GATED, "events waits for probe P-W7-12 (ToggleGeneratorEvents from a handler is unproven); nothing was sent", "the main session opens it after P-W7-12 passes");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Generator.SetEvents#6d3ebc22|else");
 
 		WorldEditorAPI api = EditApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Generator.SetEvents#224d29ae|else");
 		resp.was = api.AreGeneratorEventsEnabled();
 		api.ToggleGeneratorEvents(wanted);
 		resp.eventsEnabled = api.AreGeneratorEventsEnabled();

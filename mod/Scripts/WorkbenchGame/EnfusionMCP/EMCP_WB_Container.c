@@ -32,6 +32,10 @@
  *                                     OD-10, the L08 schema walk).
  * describe with fields naming "schema" adds three columns, widget, limits and enumValues
  * (GetUIWidget, GetLimits, GetEnumValues); get answers the same three for a variable (W2 2.4).
+ * GetLimits runs only when the request sets limits (default false): on Workbench 1.9.0.42 (the
+ * Diag executable) a non-finite limit raises a modal "!BadFloat(val)" assertion dialog that needs
+ * a hand to dismiss (class AnimSrcJiggleConstraintLinear, DEC-123 item 19). Without limits the
+ * limits cell and get's limits are empty.
  * A path segment "name[i]" takes an index, "name[Class]" the first element of that class
  * (components[SCR_Foo] is the U13 fix: the class resolves to its index in the array).
  * Actions: describe (the probe's schema walk, summary or one page), get (one dotted path, with the
@@ -53,7 +57,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_Container"
  */
 
-class EMCP_WB_ContainerRequest : JsonApiStruct
+class EMCP_WB_ContainerRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! path:<project-relative resource>, open:WorldEditor, open:ResourceManager, open:AnimEditor,
@@ -73,6 +77,9 @@ class EMCP_WB_ContainerRequest : JsonApiStruct
 	//! describe: the column filter, applied by the client; a comma-separated token "schema" makes the
 	//! handler add the widget, limits and enumValues columns (W2 2.4)
 	string fields;
+	//! describe (with the schema columns), get: true reads GetLimits; false (the default) leaves
+	//! limits empty (DEC-123 item 19: a non-finite limit raises assertion dialogs on 1.9.0.42)
+	bool limits;
 	//! path: writes: true writes, anything else is a dry run; entity: writes do not read it (undo)
 	bool confirm;
 	//! arrayAdd: insert position (-1, the default, appends); arrayRemove, arrayMove: the element
@@ -94,6 +101,7 @@ class EMCP_WB_ContainerRequest : JsonApiStruct
 		RegV("limit");
 		// fields: the client filters the columns (review C2); the handler reads only its "schema" token (W2 2.4).
 		RegV("fields");
+		RegV("limits");
 		RegV("confirm");
 		RegV("index");
 		RegV("toIndex");
@@ -105,7 +113,7 @@ class EMCP_WB_ContainerRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ContainerResponse : JsonApiStruct
+class EMCP_WB_ContainerResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -268,11 +276,20 @@ class EMCP_WB_ContainerTarget
 	bool Open(string target)
 	{
 		if (target == "open:WorldEditor")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.Open#80c426c4|then");
 			return OpenWorld();
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.Open#80c426c4|else");
 		if (target == "open:ResourceManager")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.Open#fc93f994|then");
 			return OpenDocumentIn("ResourceManager");
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.Open#fc93f994|else");
 		if (IsEditorTarget(target))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.Open#c59e1e32|then");
 			string gateWhy = EditorGate(target);
 			if (gateWhy != "")
 			{
@@ -282,8 +299,13 @@ class EMCP_WB_ContainerTarget
 			}
 			return OpenDocumentIn(target.Substring(5, target.Length() - 5));
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.Open#c59e1e32|else");
 		if (target.StartsWith("entity:"))
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.Open#7f191e92|then");
 			return OpenEntity(target.Substring(7, target.Length() - 7));
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.Open#7f191e92|else");
 		if (target.StartsWith("class:"))
 			return OpenClass(target.Substring(6, target.Length() - 6));
 		if (!target.StartsWith("path:"))
@@ -348,17 +370,21 @@ class EMCP_WB_ContainerTarget
 		WBModuleDef wbModule = Workbench.GetModule(moduleType);
 		if (!wbModule)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenWorld#8921e9f8|then");
 			m_Code = "MODULE_NOT_OPEN";
 			m_Why = "the World Editor module is not open: GetModule returned null";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenWorld#8921e9f8|else");
 		int count = wbModule.GetNumContainers();
 		if (count < 1)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenWorld#912a8f6d|then");
 			m_Code = "INVALID_ARGUMENT";
 			m_Why = "the World Editor holds no container (no world loaded)";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenWorld#912a8f6d|else");
 		m_Root = wbModule.GetContainer(0);
 		if (!m_Root)
 		{
@@ -420,25 +446,31 @@ class EMCP_WB_ContainerTarget
 		typename moduleType = EMCP_WB_Guard.ModuleTypeForRead(moduleName);
 		if (!moduleType)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenDocumentIn#c4852369|then");
 			m_Code = "MODULE_NOT_SUPPORTED";
 			m_Why = moduleName + " is not a module whose document this handler reads";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenDocumentIn#c4852369|else");
 		WBModuleDef wbModule = Workbench.GetModule(moduleType);
 		if (!wbModule)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenDocumentIn#8921e9f8|then");
 			m_Code = "MODULE_NOT_OPEN";
 			m_Why = "the " + moduleName + " module is not open: GetModule returned null";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenDocumentIn#8921e9f8|else");
 		int count = wbModule.GetNumContainers();
 		m_ModuleCount = count;
 		if (count < 1)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenDocumentIn#912a8f6d|then");
 			m_Code = "NO_OPEN_RESOURCE";
 			m_Why = "the " + moduleName + " module holds no opened resource (GetNumContainers is 0)";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_ContainerTarget.OpenDocumentIn#912a8f6d|else");
 		m_Root = wbModule.GetContainer(0);
 		if (!m_Root)
 		{
@@ -556,6 +588,8 @@ class EMCP_WB_Container : NetApiHandler
 	protected static string s_WalkRootClass;
 	//! The kept walk carries the schema columns (a page reuses it only with the same fields).
 	protected static bool s_WalkSchema;
+	//! The kept walk read GetLimits (a page reuses it only with the same limits).
+	protected static bool s_WalkLimits;
 
 	override JsonApiStruct GetRequest()
 	{
@@ -579,9 +613,11 @@ class EMCP_WB_Container : NetApiHandler
 		string gateWhy = EMCP_WB_ContainerTarget.EditorGate(req.target);
 		if (gateWhy != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.GetResponse#3c235c5e|then");
 			Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_ContainerTarget.GATED, gateWhy, EMCP_WB_ContainerTarget.GATED_NEXT);
 			return resp;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.GetResponse#3c235c5e|else");
 
 		if (req.action == "describe")
 			Describe(req, resp);
@@ -665,7 +701,8 @@ class EMCP_WB_Container : NetApiHandler
 	{
 		if (EMCP_WB_Guard.IsProjectFound())
 			return false;
-		Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, "ProjectRefused: mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+		string projectWhy = EMCP_WB_Guard.ProjectWhy();
+		Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, "ProjectRefused: mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 		return true;
 	}
 
@@ -779,7 +816,8 @@ class EMCP_WB_Container : NetApiHandler
 	//! types; "x y" / "x y z" for VECTOR2 / VECTOR3; the elements joined with "," for the scalar
 	//! arrays (EMCP_WB_Localization's ReadText join); "" for any other type. The vector and the
 	//! float / resource arrays are matched by type name, so no enum member is named that this mod
-	//! has not compiled against. Read only: the set paths keep ReadAsText.
+	//! has not compiled against. The entity set and clear read back through WriteValueText; the
+	//! by-path set keeps ReadAsText.
 	static string ReadValueText(BaseContainer cont, string varName, DataVarType dataType)
 	{
 		if (IsScalar(dataType))
@@ -876,6 +914,23 @@ class EMCP_WB_Container : NetApiHandler
 			return joinedBools;
 		}
 		return "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The before / after text of an entity set and of clear: ReadValueText for the scalar, vector
+	//! and scalar-array types (real "x y z" text in place of "<VECTOR3>"); ReadAsText for the rest,
+	//! so an object keeps its "<TYPE>" placeholder. Types are matched by name as in ReadValueText.
+	static string WriteValueText(BaseContainer cont, string varName, DataVarType dataType)
+	{
+		string typeName = typename.EnumToString(DataVarType, dataType);
+		bool asValue = IsScalar(dataType) || typeName == "VECTOR2" || typeName == "VECTOR3";
+		if (dataType == DataVarType.STRING_ARRAY || dataType == DataVarType.INTEGER_ARRAY || dataType == DataVarType.BOOLEAN_ARRAY)
+			asValue = true;
+		if (typeName == "SCALAR_ARRAY" || typeName == "RESOURCE_NAME_ARRAY")
+			asValue = true;
+		if (asValue)
+			return ReadValueText(cont, varName, dataType);
+		return ReadAsText(cont, varName, dataType);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1216,8 +1271,9 @@ class EMCP_WB_Container : NetApiHandler
 	//! Appends one row per variable of cont (COLUMNS cells, SCHEMA_COLUMNS with schema), then follows
 	//! objects and object arrays while depthLeft is above zero. Stops at MAX_ROWS rows.
 	//! ECEN_ProbeContainers.Walk with the current value (ReadAsText) in place of the UI widget; with
-	//! schema the widget (the probe's GetUIWidget), limits and enum entries follow (W2 2.4).
-	static void Walk(BaseContainer cont, string prefix, int depthLeft, array<string> all, bool schema)
+	//! schema the widget (the probe's GetUIWidget), limits and enum entries follow (W2 2.4). The
+	//! limits cell is read (GetLimits) only with limits; otherwise it is empty (DEC-123 item 19).
+	static void Walk(BaseContainer cont, string prefix, int depthLeft, array<string> all, bool schema, bool limits)
 	{
 		int stride = COLUMNS;
 		if (schema)
@@ -1267,7 +1323,10 @@ class EMCP_WB_Container : NetApiHandler
 			if (schema)
 			{
 				all.Insert(cont.GetUIWidget(i));
-				all.Insert(LimitsText(cont, i, dataType));
+				if (limits)
+					all.Insert(LimitsText(cont, i, dataType));
+				else
+					all.Insert("");
 				array<string> pairs = {};
 				EnumPairs(cont, i, dataType, pairs);
 				all.Insert(JoinPairs(pairs));
@@ -1277,7 +1336,7 @@ class EMCP_WB_Container : NetApiHandler
 				continue;
 
 			if (child)
-				Walk(child, path + ".", depthLeft - 1, all, schema);
+				Walk(child, path + ".", depthLeft - 1, all, schema, limits);
 
 			if (list)
 			{
@@ -1304,7 +1363,7 @@ class EMCP_WB_Container : NetApiHandler
 						all.Insert("");
 						all.Insert("");
 					}
-					Walk(item, itemPath + ".", depthLeft - 1, all, schema);
+					Walk(item, itemPath + ".", depthLeft - 1, all, schema, limits);
 				}
 			}
 		}
@@ -1474,6 +1533,7 @@ class EMCP_WB_Container : NetApiHandler
 		s_WalkTarget = "";
 		s_WalkRootClass = "";
 		s_WalkSchema = false;
+		s_WalkLimits = false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1496,24 +1556,30 @@ class EMCP_WB_Container : NetApiHandler
 			mode = "summary";
 		if (mode != "summary" && mode != "page")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.Describe#2d1b6895|then");
 			Answer(resp, "error", "INVALID_ARGUMENT", "mode must be summary or page, got '" + mode + "'", "mode summary or page");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.Describe#2d1b6895|else");
 		// The cursor is "<offset>:<total>" like every other pager (review round 1, F6): a page whose
 		// walk no longer has that total answers STALE_CURSOR.
 		int offset = 0;
 		int issuedFor = 0;
 		if (req.cursor != "" && !EMCP_WB_Entity.ParseCursor(req.cursor, offset, issuedFor))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.Describe#d2ddedbb|then");
 			Answer(resp, "error", "INVALID_ARGUMENT", "cursor is not one this handler answered: " + req.cursor, "omit cursor for the first page");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.Describe#d2ddedbb|else");
 		int limit = req.limit;
 		if (limit <= 0)
 			limit = PAGE_DEFAULT;
 		if (limit > PAGE_ROWS)
 			limit = PAGE_ROWS;
 		bool schema = WantsSchema(req.fields);
+		// GetLimits only on request: it can raise assertion dialogs on 1.9.0.42 (DEC-123 item 19).
+		bool limits = schema && req.limits;
 		int stride = COLUMNS;
 		if (schema)
 		{
@@ -1527,13 +1593,15 @@ class EMCP_WB_Container : NetApiHandler
 		// round 1, F6; audit A017 for path:).
 		array<string> all = null;
 		EMCP_WB_ContainerTarget t = null;
-		if (mode == "page" && req.cursor != "" && s_WalkRows && s_WalkTarget == req.target && s_WalkSchema == schema && KeepsWalk(req.target))
+		if (mode == "page" && req.cursor != "" && s_WalkRows && s_WalkTarget == req.target && s_WalkSchema == schema && s_WalkLimits == limits && KeepsWalk(req.target))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.Describe#71aa3302|then");
 			all = s_WalkRows;
 			resp.rootClass = s_WalkRootClass;
 		}
 		else
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.Describe#71aa3302|else");
 			t = new EMCP_WB_ContainerTarget();
 			if (!t.Open(req.target))
 			{
@@ -1541,7 +1609,7 @@ class EMCP_WB_Container : NetApiHandler
 				return;
 			}
 			all = {};
-			Walk(t.m_Root, "", MAX_DEPTH, all, schema);
+			Walk(t.m_Root, "", MAX_DEPTH, all, schema, limits);
 			resp.rootClass = t.m_Root.GetClassName();
 		}
 		int rowCount = all.Count() / stride;
@@ -1576,6 +1644,7 @@ class EMCP_WB_Container : NetApiHandler
 			s_WalkTarget = req.target;
 			s_WalkRootClass = resp.rootClass;
 			s_WalkSchema = schema;
+			s_WalkLimits = limits;
 		}
 		else
 			DropWalk();
@@ -1657,9 +1726,11 @@ class EMCP_WB_Container : NetApiHandler
 		string defaultText = "";
 		if (holder.GetDefaultAsString(leafName, defaultText))
 			resp.defaultValue = ScrubHome(defaultText);
-		// The schema of the variable (W2 2.4): UI widget, limits, enum entries.
+		// The schema of the variable (W2 2.4): UI widget, limits, enum entries. GetLimits only on
+		// request: it can raise assertion dialogs on 1.9.0.42 (DEC-123 item 19).
 		resp.widget = holder.GetUIWidget(varIndex);
-		resp.limits = LimitsText(holder, varIndex, dataType);
+		if (req.limits)
+			resp.limits = LimitsText(holder, varIndex, dataType);
 		EnumPairs(holder, varIndex, dataType, resp.enumValues);
 		Answer(resp, "ok", "", "variable read", "");
 	}
@@ -1673,11 +1744,14 @@ class EMCP_WB_Container : NetApiHandler
 		DropWalk();
 		if (ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#ad284c18|else");
 		if (req.value == "" && !req.emptyValue)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#af08574c|then");
 			Answer(resp, "error", "INVALID_ARGUMENT", "value required", "the new value as text; emptyValue true for an empty string");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#af08574c|else");
 		if (req.target == "open:WorldEditor")
 		{
 			Unproven(resp, WORLD_WRITE_UNPROVEN);
@@ -1685,22 +1759,29 @@ class EMCP_WB_Container : NetApiHandler
 		}
 		if (req.target.StartsWith("class:"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#74832c44|then");
 			ClassRefused(resp);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#74832c44|else");
 		if (req.target.StartsWith("entity:"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#ed9f3065|then");
 			SetEntity(req, resp);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#ed9f3065|else");
 		EMCP_WB_ContainerTarget t = new EMCP_WB_ContainerTarget();
 		if (!t.Open(req.target))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#4e62c5a0|then");
 			Answer(resp, "error", t.m_Code, t.m_Why, "");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#4e62c5a0|else");
 		if (!WriteAllowed(t, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#f19ff1fa|else");
 		resp.rootClass = t.m_Root.GetClassName();
 
 		string leafName = "";
@@ -1708,20 +1789,25 @@ class EMCP_WB_Container : NetApiHandler
 		BaseContainer holder = Resolve(t.m_Root, req.path, leafName, leafIndex, null, null, resp);
 		if (!holder)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#1e1a1599|else");
 		if (leafIndex >= 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#361d3fc0|then");
 			Answer(resp, "error", "INVALID_ARGUMENT", "set writes a variable, not an array element", "a path that ends at a scalar variable");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#361d3fc0|else");
 		int varIndex = holder.GetVarIndex(leafName);
 		DataVarType dataType = holder.GetDataVarType(varIndex);
 		resp.varType = typename.EnumToString(DataVarType, dataType);
 		string why = "";
 		if (!CheckText(dataType, req.value, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#6e0ee640|then");
 			Answer(resp, "error", "INVALID_ARGUMENT", why, "a value of the variable's type");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#6e0ee640|else");
 		resp.before = ScrubHome(ReadAsText(holder, leafName, dataType));
 
 		if (!req.confirm)
@@ -1736,20 +1822,24 @@ class EMCP_WB_Container : NetApiHandler
 		resp.after = ScrubHome(ReadAsText(holder, leafName, dataType));
 		if (!resp.written)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#96af0ecb|then");
 			if (why == "")
 				Answer(resp, "error", "ENGINE_FALSE", "BaseContainer.Set returned false; nothing was saved", "read the variable back with get");
 			else
 				Answer(resp, "error", "INVALID_ARGUMENT", why + "; nothing was saved", "read the variable back with get");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#96af0ecb|else");
 		// open:ResourceManager: the module saves its opened resource (W2 2.4, probe P-W2-15).
 		if (t.m_IsModule)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#82f06305|then");
 			if (!ModuleSave(t, resp))
 				return;
 			Answer(resp, "ok", "", "set and saved through the " + t.m_ModuleName + " module", "");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetPath#82f06305|else");
 		ResourceName noResourceName = "";
 		resp.saved = BaseContainerTools.SaveContainer(t.m_Root, noResourceName, t.m_Rel);
 		resp.savedPath = t.m_Rel;
@@ -2087,7 +2177,7 @@ class EMCP_WB_Container : NetApiHandler
 			Answer(resp, "error", "INVALID_ARGUMENT", "set writes a value; '" + leafName + "' is an object or an object array", "setClass for an object, arrayAdd for an array");
 			return;
 		}
-		resp.before = ScrubHome(ReadAsText(holder, leafName, dataType));
+		resp.before = ScrubHome(WriteValueText(holder, leafName, dataType));
 
 		string undoName = UNDO_PREFIX + "set";
 		resp.undoName = undoName;
@@ -2100,7 +2190,7 @@ class EMCP_WB_Container : NetApiHandler
 		int againIndex = -1;
 		BaseContainer again = Again(t.m_Root, req.path, againName, againIndex);
 		if (again)
-			resp.after = ScrubHome(ReadAsText(again, againName, dataType));
+			resp.after = ScrubHome(WriteValueText(again, againName, dataType));
 		if (!resp.written)
 		{
 			Answer(resp, "error", "ENGINE_FALSE", "SetVariableValue returned false; nothing changed", "read the variable back with get");
@@ -2134,7 +2224,7 @@ class EMCP_WB_Container : NetApiHandler
 		}
 		DataVarType dataType = holder.GetDataVarType(holder.GetVarIndex(leafName));
 		resp.varType = typename.EnumToString(DataVarType, dataType);
-		resp.before = ScrubHome(ReadAsText(holder, leafName, dataType));
+		resp.before = ScrubHome(WriteValueText(holder, leafName, dataType));
 
 		if (t.m_IsEntity)
 		{
@@ -2163,7 +2253,7 @@ class EMCP_WB_Container : NetApiHandler
 		BaseContainer again = Again(t.m_Root, req.path, againName, againIndex);
 		if (again)
 		{
-			resp.after = ScrubHome(ReadAsText(again, againName, dataType));
+			resp.after = ScrubHome(WriteValueText(again, againName, dataType));
 			resp.isSet = again.IsVariableSet(againName);
 		}
 		if (!resp.written)
@@ -2418,6 +2508,7 @@ class EMCP_WB_Container : NetApiHandler
 		DropWalk();
 		if (ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#ad284c18|else");
 		if (req.className == "")
 		{
 			Answer(resp, "error", "INVALID_ARGUMENT", "className required", "the class of the new object");
@@ -2426,6 +2517,7 @@ class EMCP_WB_Container : NetApiHandler
 		EMCP_WB_ContainerTarget t = OpenForWrite(req.target, resp);
 		if (!t)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#d6a31a09|else");
 
 		string leafName = "";
 		int leafIndex = -1;
@@ -2433,18 +2525,22 @@ class EMCP_WB_Container : NetApiHandler
 		BaseContainer holder = Resolve(t.m_Root, req.path, leafName, leafIndex, idPath, null, resp);
 		if (!holder)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#1e1a1599|else");
 		int varIndex = holder.GetVarIndex(leafName);
 		DataVarType dataType = holder.GetDataVarType(varIndex);
 		resp.varType = typename.EnumToString(DataVarType, dataType);
 		if (leafIndex < 0 && dataType != DataVarType.OBJECT)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#ef72187e|then");
 			Answer(resp, "error", "INVALID_ARGUMENT", "setClass changes an object variable or an array element; '" + leafName + "' is " + resp.varType, "a path that ends at an object");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#ef72187e|else");
 		// An index must name an element of an object array, as get checks it: ChangeObjectClass is
 		// never handed an index past the end (review round 1, F5).
 		if (leafIndex >= 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#361d3fc0|then");
 			if (dataType != DataVarType.OBJECT_ARRAY)
 			{
 				Answer(resp, "error", "INVALID_ARGUMENT", "'" + leafName + "' is not an object array", "drop the index");
@@ -2460,36 +2556,52 @@ class EMCP_WB_Container : NetApiHandler
 				return;
 			}
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#361d3fc0|else");
+		}
 		resp.before = ObjectClassAt(holder, leafName, leafIndex);
 
 		// The created container's resource lives until the save below.
 		Resource created = null;
 		if (t.m_IsEntity)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#04d8756d|then");
 			string undoName = UNDO_PREFIX + "setClass";
 			resp.undoName = undoName;
 			if (!BeginEdit(t.m_Api, undoName, resp))
 				return;
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#9978e468|else");
 			if (leafIndex >= 0 || resp.before != "")
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#54ba78c4|then");
 				// ChangeObjectClass takes the path to the object itself (the 1.x setObjectClass form).
 				if (leafIndex >= 0)
 					idPath.Insert(new ContainerIdPathEntry(leafName, leafIndex));
 				else
+				{
+					EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#361d3fc0|else");
 					idPath.Insert(new ContainerIdPathEntry(leafName));
+				}
 				resp.written = t.m_Api.ChangeObjectClass(t.m_Root, idPath, req.className);
 			}
 			else
+			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#54ba78c4|else");
 				resp.written = t.m_Api.CreateObjectVariableMember(t.m_Root, PathOrNull(idPath), leafName, req.className);
+			}
 			t.m_Api.EndEntityAction();
 		}
 		else
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#04d8756d|else");
 			if (leafIndex >= 0)
 			{
+				EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#361d3fc0|then");
 				Answer(resp, "error", "INVALID_ARGUMENT", "by path setClass changes an object variable, not an array element", "arrayRemove then arrayAdd for an element");
 				return;
 			}
+			EMCP_WB_Trace.Mark("EMCP_WB_Container.SetClass#361d3fc0|else");
 			if (!req.confirm)
 			{
 				resp.after = req.className;

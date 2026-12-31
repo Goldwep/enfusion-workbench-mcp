@@ -132,6 +132,23 @@ describe("ProjectIndex", () => {
       expect(guids).not.toContain("EEEE000000000001");
     });
 
+    it("lists a material no ref names, but not one a mesh's sidecar names (A087)", () => {
+      const insert = db.prepare(
+        "INSERT INTO resources (guid, file_path, root_type, source, project_id, last_indexed) VALUES (?,?,?,?,?,?)",
+      );
+      insert.run("EEEE000000000002", "Assets/Wall.emat", "MatPBRBasic", "user", "TestMod", Date.now());
+      insert.run("EEEE000000000003", "Assets/Upper.EMAT", "MatPBRBasic", "user", "TestMod", Date.now());
+      db.prepare(
+        "INSERT INTO resource_refs (project_id, source_file, target_guid, ref_kind, context) VALUES (?,?,?,?,?)",
+      ).run("TestMod", "Assets/Wall.xob", "EEEE000000000002", "value", ".meta");
+      const result = index.findUnusedResources({ limit: 100, offset: 0 });
+      const guids = result.rows.map((r) => r.guid);
+      expect(guids).not.toContain("EEEE000000000002");
+      expect(guids).toContain("EEEE000000000003");
+      expect(guids).toContain("CCCC000000000001");
+      expect(result.total).toBe(result.rows.length);
+    });
+
     it("resolveGuid prefers the user row when a GUID is claimed twice", () => {
       db.prepare(
         "INSERT INTO projects (id, guid, title, root_path, source, last_scan) VALUES (?,?,?,?,?,?)",

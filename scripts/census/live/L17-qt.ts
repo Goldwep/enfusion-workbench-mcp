@@ -449,15 +449,24 @@ export function realKernel(port: number = DEFAULT_PORT): L17Kernel {
     readText: (p) => (existsSync(p) ? readFileSync(p, "utf-8") : null),
     openTool: async () => {
       client ??= new WorkbenchClient("127.0.0.1", port);
-      const args: ModuleArgs = { action: "action", module: QT_MODULE, menuPath: [...QT_PATH] };
+      // The item is rated mutating, so wb_module answers a dry run unless confirm is true; the gate
+      // step has already checked the label and the policy allow list.
+      const args: ModuleArgs = {
+        action: "action",
+        module: QT_MODULE,
+        menuPath: [...QT_PATH],
+        confirm: true,
+      };
       const r = (await runModule(client, args)) as unknown as {
         ok: boolean;
         message?: string;
         code?: string;
-        readback?: { result?: boolean };
+        readback?: { result?: boolean; dryRun?: boolean };
       };
       if (!r.ok)
         return { executed: false, detail: `wb_module action refused: ${r.code} ${r.message}` };
+      if (r.readback?.dryRun === true)
+        return { executed: false, detail: "wb_module action answered a dry run: nothing was sent" };
       return {
         executed: r.readback?.result === true,
         detail: `wb_module action answered ok, ExecuteAction result ${String(r.readback?.result)}`,
@@ -584,7 +593,7 @@ export function buildL17Steps(k: L17Kernel, module: string): WalkerStep[] {
       title: `gate: the exact label "${QT_LABEL}" under Utilities in the L02 observation of this sitting, and the policy allow list`,
       risk: "read-only",
       timeout_ms: 30_000,
-      expected: `present (an L02 line and the policy entry) or absent, with the reason; nothing is sent`,
+      expected: "present (an L02 line and the policy entry) or absent, with the reason; nothing is sent",
       kill_criterion: "any new window",
       side_effects: [],
       rollback: "none",
@@ -605,7 +614,7 @@ export function buildL17Steps(k: L17Kernel, module: string): WalkerStep[] {
       title: `open ${QT_MODULE} > ${QT_PATH.join(" > ")} by wb_module action, then one passive read of its window (present only)`,
       risk: "reversible",
       timeout_ms: 30_000 + OPEN_SETTLE_MS + BOUNDS.budgetMs + WALK_GRACE_MS,
-      expected: `the tool window opens; the walk file yields window, panel and control lines; or absent: nothing opened`,
+      expected: "the tool window opens; the walk file yields window, panel and control lines; or absent: nothing opened",
       kill_criterion:
         "a window other than the Qt Introspection Tool (stop and record); a dialog-like window (handoff)",
       side_effects: ["the Qt Introspection Tool window open until the owner closes it"],

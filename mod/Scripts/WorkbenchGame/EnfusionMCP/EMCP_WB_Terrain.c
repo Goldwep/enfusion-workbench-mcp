@@ -24,7 +24,7 @@
  * Keys: contracts/EMCP_WB_Terrain.json.
  */
 
-class EMCP_WB_TerrainRequest : JsonApiStruct
+class EMCP_WB_TerrainRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! info, tile: the terrain, default 0
@@ -65,7 +65,7 @@ class EMCP_WB_TerrainRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_TerrainResponse : JsonApiStruct
+class EMCP_WB_TerrainResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -277,7 +277,12 @@ class EMCP_WB_Terrain : NetApiHandler
 		}
 		vector boundsMinVec = vector.Zero;
 		vector boundsMaxVec = vector.Zero;
-		bool hasBounds = worldEditor.GetTerrainBounds(boundsMinVec, boundsMaxVec);
+		// With an API but no world (a failed load) GetTerrainBounds crashes Workbench 1.9.0.42
+		// (crash log of 2026-12-01, EMCP_WB_GetState), so the bounds are read only with a world loaded.
+		bool hasBounds = false;
+		WorldEditorAPI boundsApi = worldEditor.GetApi();
+		if (boundsApi && EMCP_WB_Common.NoWorldReason(worldEditor, boundsApi) == "")
+			hasBounds = worldEditor.GetTerrainBounds(boundsMinVec, boundsMaxVec);
 
 		string json = "{";
 		if (hasBounds)
@@ -404,15 +409,19 @@ class EMCP_WB_Terrain : NetApiHandler
 		WorldEditor worldEditor = EditorModule(resp);
 		if (!worldEditor)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Terrain.ReadInfo#3d79f999|else");
 		WorldEditorAPI api = EditorApi(worldEditor, resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Terrain.ReadInfo#224d29ae|else");
 		int terrainIndex = req.terrainIndex;
 		if (terrainIndex < 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Terrain.ReadInfo#4266ee36|then");
 			Refuse(resp, INVALID_ARGUMENT, "terrainIndex must not be negative", "omit terrainIndex for 0");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Terrain.ReadInfo#4266ee36|else");
 
 		vector boundsMin = vector.Zero;
 		vector boundsMax = vector.Zero;
@@ -420,9 +429,11 @@ class EMCP_WB_Terrain : NetApiHandler
 		resp.hasTerrain = has;
 		if (!has)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Terrain.ReadInfo#68eb0b90|then");
 			Refuse(resp, NO_TERRAIN, "the open world has no terrain (GetTerrainBounds is empty)", TERRAIN_NEXT);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Terrain.ReadInfo#68eb0b90|else");
 		resp.boundsMin = EMCP_WB_Common.VectorToString(boundsMin);
 		resp.boundsMax = EMCP_WB_Common.VectorToString(boundsMax);
 		resp.resolutionX = api.GetTerrainResolutionX(terrainIndex);
@@ -452,6 +463,7 @@ class EMCP_WB_Terrain : NetApiHandler
 		}
 		if (req.landArea)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Terrain.ReadInfo#4b54a827|then");
 			resp.landArea = SCR_WorldEditorToolHelper.GetTerrainLandArea(terrainIndex);
 			note += "; land area " + resp.landArea.ToString() + " m2";
 		}

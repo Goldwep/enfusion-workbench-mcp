@@ -45,7 +45,7 @@
  * (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Diag.json.
  */
 
-class EMCP_WB_DiagRequest : JsonApiStruct
+class EMCP_WB_DiagRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	// catalog (TS), select: a menu path or name
@@ -95,7 +95,7 @@ class EMCP_WB_DiagRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_DiagResponse : JsonApiStruct
+class EMCP_WB_DiagResponse : EMCP_WB_TracedResponse
 {
 	// ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -657,16 +657,20 @@ class EMCP_WB_Diag : NetApiHandler
 		int id = EMCP_WB_DiagUtil.IdOf(req.name, isEngine);
 		if (id < 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Diag.DoSet#f5f4b349|then");
 			EMCP_WB_DiagUtil.Refuse(resp, "DIAG_UNKNOWN", "'" + req.name + "' is no SCR_DebugMenuID or EDiagMenu value; nothing was set", EMCP_WB_DiagUtil.NEXT_CATALOG);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Diag.DoSet#f5f4b349|else");
 		string kind = EMCP_WB_DiagUtil.KindFor(req.name, isEngine, req.kind, resp);
 		if (kind == "")
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Diag.DoSet#2b6a6084|else");
 		int wantedInt = 0;
 		float wantedFloat = 0;
 		if (!EMCP_WB_DiagUtil.ParseValue(req.value, kind, wantedInt, wantedFloat, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Diag.DoSet#6e862287|else");
 
 		resp.gameMode = EMCP_WB_DiagUtil.InPlay();
 		resp.previous = EMCP_WB_DiagUtil.ReadText(id, kind);

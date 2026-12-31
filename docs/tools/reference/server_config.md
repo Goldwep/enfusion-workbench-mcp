@@ -1,7 +1,7 @@
 # server_config
 
 ```text
-Generate a dedicated server config (server.json) for Arma Reforger using the current schema (v0.9.8.73+: bindAddress / publicAddress / rcon / passwordAdmin / admins). Configures ports, mod list, scenario, game properties, RCON, and admin auth. The tool RESPONSE shows a redacted variant — passwords appear as '<redacted>'. The actual file written to disk contains the real values. Pair with `server_validate_config` to lint the result.
+Generate a dedicated server config (server.json) for Arma Reforger using the current schema (v0.9.8.73+: bindAddress / publicAddress / rcon / game.passwordAdmin / game.admins). Configures ports, mod list, scenario, game properties, RCON, and admin auth. The tool RESPONSE shows a redacted variant — passwords appear as '<redacted>'. The actual file written to disk contains the real values. Pair with `server_validate_config` to lint the result.
 ```
 
 | Field | Value |

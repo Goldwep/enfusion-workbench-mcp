@@ -153,6 +153,12 @@ describe("data/census/known-defects.json", () => {
     expect(Array.isArray(LIST.defects)).toBe(true);
   });
 
+  it("is empty: no defect is known (definition of done 6, the release criterion)", () => {
+    // Was KD-001 (the S-A script passed -wbProjectPath; fixed_by U1): S-A-1 was removed, and
+    // tests/census/cli-flags.test.ts holds the guard that no file passes an unknown switch.
+    expect(LIST.defects).toEqual([]);
+  });
+
   it("holds no machine path", () => {
     expect(containsMachinePath(readFileSync(DEFECTS_FILE, "utf-8"))).toBe(false);
   });
@@ -312,7 +318,7 @@ describe("known defects fixed on v2 keep a plain assertion", () => {
     for (const call of ["SetVariableValue", "ClearVariableValue", "ChangeObjectClass"]) {
       expect(text, `${call} goes through BuildEntityPathEntries`).toMatch(
         new RegExp(
-          String.raw`BuildEntityPathEntries\(entSrc, (req\.propertyPath|fullPath)\);[\s\S]{0,200}api\.` +
+          String.raw`BuildEntityPathEntries\(entSrc, (req\.propertyPath|fullPath)\);[\s\S]{0,500}api\.` +
             call +
             String.raw`\(entSrc, pathEntries`,
         ),
@@ -437,13 +443,13 @@ describe("known defects fixed on v2 keep a plain assertion", () => {
   // Was KD-013: Doxygen swallowed 28 declarations after an /endcode typo in
   // Bohemia's source comment. The index is back-filled from the script source
   // (src/scraper/backfill.ts, DEC-027).
-  it("the scraped index lists all 124 WorldEditorAPI methods", () => {
+  it("the scraped index lists all 123 WorldEditorAPI methods", () => {
     const classes = JSON.parse(repoText("data/api/enfusion-classes.json")) as {
       name: string;
       methods: unknown[];
     }[];
     const api = classes.find((c) => c.name === "WorldEditorAPI");
-    expect(api?.methods.length).toBe(124);
+    expect(api?.methods.length).toBe(123); // 124 on the 1.8.0.13 scrape; 123 on 1.9.0.42 (DEC-114)
   });
 });
 

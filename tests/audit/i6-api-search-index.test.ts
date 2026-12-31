@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SearchEngine } from "../../src/index/search-engine.js";
 import {
+  engineDataDir,
   indexBuildLine,
   noEnumsText,
   registerApiSearch,
@@ -43,6 +44,15 @@ describe("index build line", () => {
     expect(ctext.endsWith("\n\nIndex: 1.8.0.13 scrape (stable_1_88_80)")).toBe(true);
   });
 
+  // S08: the data folder comes from a public getter, not a cast to the private field.
+  it("engineDataDir reads the engine's getDataDir()", () => {
+    const engine = new SearchEngine(withMeta.dataDir);
+    expect(engine.getDataDir()).toBe(withMeta.dataDir);
+    const moved = Object.create(engine) as SearchEngine;
+    Object.defineProperty(moved, "getDataDir", { value: () => fixture.dataDir });
+    expect(engineDataDir(moved)).toBe(fixture.dataDir);
+  });
+
   it("prints nothing extra when the data folder has no scrape-meta.json", async () => {
     const engine = new SearchEngine(fixture.dataDir);
     const api = captureTool((s) => registerApiSearch(s, engine));
@@ -60,17 +70,20 @@ describe("enum and fuzzy wording", () => {
     expect(noEnumsText("EFoo", 3)).toBe('No enums found matching "EFoo".');
   });
 
-  // The shipped index (data/): no enum declarations, and GetPositon only fuzzy-matches.
+  // The shipped index (data/): holds top-level enums from the source index (W9); GetPositon only fuzzy-matches.
   const real = new SearchEngine(REAL_DATA);
   const realApi = captureTool((s) => registerApiSearch(s, real));
   const ask = async (args: Record<string, unknown>): Promise<string> =>
     textOf(await realApi({ source: "all", limit: 5, format: "detailed", ...args }));
 
-  it("api_search type enum with no hit on the shipped index explains why", async () => {
-    expect(real.getEnumDeclarationCount()).toBe(0);
-    expect(await ask({ query: "zzzz_nothing", type: "enum" })).toContain(
-      "holds no enum declarations",
-    );
+  it("api_search type enum finds a top-level enum on the shipped index", async () => {
+    expect(real.getEnumDeclarationCount()).toBeGreaterThan(0);
+    const hit = await ask({ query: "EAccessLevel", type: "enum" });
+    expect(hit).toContain("EAccessLevel");
+    expect(hit).toContain("top-level enum");
+    const none = await ask({ query: "zzzzqqqq", type: "enum" });
+    expect(none).toContain('No enums found matching "zzzzqqqq".');
+    expect(none).not.toContain("holds no enum declarations");
   });
 
   it("marks a fuzzy method hit and leaves a name match unmarked", async () => {

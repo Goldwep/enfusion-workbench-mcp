@@ -47,7 +47,7 @@
  * Keys: contracts/EMCP_WB_TerrainEdit.json.
  */
 
-class EMCP_WB_TerrainEditRequest : JsonApiStruct
+class EMCP_WB_TerrainEditRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! tileRead: the tile
@@ -140,7 +140,7 @@ class EMCP_WB_TerrainEditRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_TerrainEditResponse : JsonApiStruct
+class EMCP_WB_TerrainEditResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -401,7 +401,8 @@ class EMCP_WB_TerrainEdit : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "terrain writes need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "terrain writes need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		WorldEditorAPI api = TerrainApi(resp);
@@ -735,9 +736,11 @@ class EMCP_WB_TerrainEdit : NetApiHandler
 		int tileY = req.tileY;
 		if (tileX < 0 || tileY < 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.TileRead#cdfe4ef8|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "tileX and tileY are required and must not be negative", "read the tile counts with wb_terrain info");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.TileRead#cdfe4ef8|else");
 		WorldEditorAPI api = TerrainApi(resp);
 		if (!api)
 			return;
@@ -997,9 +1000,11 @@ class EMCP_WB_TerrainEdit : NetApiHandler
 		string op = req.op;
 		if (op != "add" && op != "remove")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#584979a1|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "op must be add or remove, got '" + op + "'; nothing was written", "op add or remove");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#584979a1|else");
 		if (req.entity == "")
 		{
 			Answer(resp, "error", INVALID_ARGUMENT, "entity required; nothing was written", "an entity reference (wb_entity list)");
@@ -1013,6 +1018,7 @@ class EMCP_WB_TerrainEdit : NetApiHandler
 		float falloffEnd = 0;
 		if (adding)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#a09ec11e|then");
 			string minWhy = "";
 			string maxWhy = "";
 			if (!EMCP_WB_Common.ParseVectorString(req.mins, boxMin, minWhy))
@@ -1045,55 +1051,76 @@ class EMCP_WB_TerrainEdit : NetApiHandler
 				return;
 			}
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#a09ec11e|else");
+		}
 		bool wantWrite = req.confirm;
 
 		WorldEditorAPI api = EditApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#224d29ae|else");
 		bool throwaway = false;
 		if (!ProjectWorld(api, resp, throwaway))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#4156d844|else");
 		EMCP_WB_EntityRefResult resolved = new EMCP_WB_EntityRefResult();
 		if (!EMCP_WB_EntityRef.Resolve(api, req.entity, resolved))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#5df73233|then");
 			Answer(resp, "error", resolved.m_Code, resolved.m_Why, "list the entities (wb_entity list) and pass the id: it answers");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#5df73233|else");
 		IEntitySource src = resolved.m_Src;
 		if (!src)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#4eb0a661|then");
 			Answer(resp, "error", EMCP_WB_EntityRef.ENTITY_NOT_FOUND, "the reference resolved to no entity source", "list the entities (wb_entity list) and pass the id: it answers");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#4eb0a661|else");
 		IEntity ent = api.SourceToEntity(src);
 		if (!ent)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#d53f2df0|then");
 			Answer(resp, "error", EMCP_WB_EntityRef.ENTITY_NOT_FOUND, "the entity has no runtime entity (SourceToEntity returned null); nothing was written", "read the entity with wb_entity get");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#d53f2df0|else");
 		resp.id = EMCP_WB_EntityRef.Format(src);
 		resp.dryRun = true;
 
 		if (!wantWrite)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#d9961ad1|then");
 			Answer(resp, "ok", "", "dry run: would " + op + " " + resp.id + " as a terrain flattener; nothing was written", "call again with confirm true to write (after wb_terrain_edit backup)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#d9961ad1|else");
 		if (!WriteGate(FLATTER_OPEN, "P-W7-06", true, throwaway, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#01a3add2|else");
 		if (!NotBusy(api, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#40b1b813|else");
 
 		string undoName = UNDO_PREFIX + "flatter";
 		if (!api.BeginTerrainAction(undoName))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#80967e21|then");
 			Refuse(resp, TERRAIN_ACTION_REFUSED, "BeginTerrainAction answered false; nothing was written", "retry when the editor is idle");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#80967e21|else");
 		if (adding)
 			api.AddTerrainFlatterEntity(ent, boxMin, boxMax, priority, falloffStart, falloffEnd, true);
 		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.Flatter#a09ec11e|else");
 			api.RemoveTerrainFlatterEntity(ent, true);
+		}
 		api.EndTerrainAction(undoName);
 		resp.undoName = undoName;
 		resp.dryRun = false;
@@ -1108,18 +1135,22 @@ class EMCP_WB_TerrainEdit : NetApiHandler
 		string kind = req.kind;
 		if (kind != "shore" && kind != "flow")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#9afd537e|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "kind must be shore or flow, got '" + kind + "'; nothing was written", "kind shore or flow");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#9afd537e|else");
 		bool preview = req.preview;
 		bool wantWrite = req.confirm;
 
 		WorldEditorAPI api = EditApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#224d29ae|else");
 		bool throwaway = false;
 		if (!ProjectWorld(api, resp, throwaway))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#4156d844|else");
 		resp.dryRun = true;
 		resp.built = false;
 
@@ -1128,18 +1159,28 @@ class EMCP_WB_TerrainEdit : NetApiHandler
 			engineCall = "RegenerateFlowMaps";
 		if (!wantWrite)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#d9961ad1|then");
 			Answer(resp, "ok", "", "dry run: would run " + engineCall + " and overwrite the world's " + kind + " map files (no undo); nothing was written", "call again with confirm true (after wb_terrain_edit backup)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#d9961ad1|else");
 		if (!WriteGate(MAPS_OPEN, "P-W7-07", true, throwaway, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#d1907128|else");
 		if (!NotBusy(api, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#40b1b813|else");
 
 		if (kind == "shore")
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#c193ddbb|then");
 			api.BuildShoreMap();
+		}
 		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.BuildMaps#c193ddbb|else");
 			api.RegenerateFlowMaps(preview, true, false, true);
+		}
 		resp.built = true;
 		resp.dryRun = false;
 		Answer(resp, "ok", "", engineCall + " ran; the " + kind + " map files were overwritten (no undo: restore from the backup to go back)", "");
@@ -1153,53 +1194,68 @@ class EMCP_WB_TerrainEdit : NetApiHandler
 		string directory = req.directory;
 		if (directory == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#e37acfe4|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "directory required; nothing was written", "a new project-relative folder");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#e37acfe4|else");
 		int terrainIndex = req.terrainIndex;
 		if (terrainIndex < 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#4266ee36|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "terrainIndex must not be negative; nothing was written", "omit terrainIndex for 0");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#4266ee36|else");
 		bool wantWrite = req.confirm;
 
 		WorldEditorAPI api = EditApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#224d29ae|else");
 		string absDir = "";
 		string why = "";
 		if (!EMCP_WB_Guard.NewTargetInProject(directory, absDir, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#096aaa9b|then");
 			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why + "; nothing was written", "a project-relative folder whose parent exists");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#096aaa9b|else");
 		string clean = "";
 		string cleanWhy = "";
 		EMCP_WB_Guard.CleanRelative(directory, clean, cleanWhy);
 		string existing = "";
 		if (Workbench.GetAbsolutePath("$" + EMCP_WB_Guard.ProjectId() + ":" + clean, existing, true))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#ab801045|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "the folder " + clean + " exists already; masks go to a new folder only (the handler reads no file, so it cannot see whether the folder is empty); nothing was written", "pass a folder that does not exist yet");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#ab801045|else");
 		if (api.GetTerrainTilesX(terrainIndex) <= 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#d6af7578|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "terrain " + terrainIndex.ToString() + " has no tiles; nothing was written", "read the terrain with wb_terrain info");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#d6af7578|else");
 		resp.dryRun = true;
 		resp.exported = false;
 
 		if (!wantWrite)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#d9961ad1|then");
 			Answer(resp, "ok", "", "dry run: would export the surface masks of terrain " + terrainIndex.ToString() + " to " + clean + "; nothing was written", "call again with confirm true");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#d9961ad1|else");
 		if (!WriteGate(MASKS_OPEN, "P-W7-08", false, false, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#13e83584|else");
 		if (!NotBusy(api, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_TerrainEdit.ExportMasks#40b1b813|else");
 
 		bool done = api.ExportSurfaceMasks(terrainIndex, absDir);
 		resp.exported = done;

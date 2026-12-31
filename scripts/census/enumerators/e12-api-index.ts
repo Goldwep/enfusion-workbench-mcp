@@ -18,7 +18,8 @@
  *     E02's ({class}, {class, method, arity}) so the rows merge; module and
  *     kind are E02's for the same id (module `none` where E02 has no row). The
  *     ref is `<repo>/data/api/<file>#L<line>` of the entry's `"name"` line in
- *     the JSON file as stored, and the quote is that line. An index entry that
+ *     the JSON file as stored, and the quote is that line from the key on (the
+ *     files hold one class per line, so a class's entries share it). An index entry that
  *     the source does not confirm is emitted under the key the index gives it
  *     and so shows up as a row E02 does not have.
  *  2. A diff report in the artifacts folder
@@ -179,7 +180,6 @@ export function parseJsonWithNameLines(input: string): LineParsed {
   const n = text.length;
   let pos = 0;
   let line = 1;
-  let lineStart = 0;
   const NUMBER = /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
   const fail = (msg: string): never => {
@@ -191,7 +191,6 @@ export function parseJsonWithNameLines(input: string): LineParsed {
       if (c === 10) {
         line++;
         pos++;
-        lineStart = pos;
       } else if (c === 32 || c === 13 || c === 9) pos++;
       else break;
     }
@@ -227,11 +226,13 @@ export function parseJsonWithNameLines(input: string): LineParsed {
         skip();
         if (text[pos] !== '"') return fail("object key expected");
         const keyLine = line;
-        const keyStart = lineStart;
+        const keyStart = pos;
         const key = str();
         if (key === "name" && !nameLines.has(obj)) {
+          // Quote from the key on: on a one-class-per-line file every entry of
+          // a class shares the line, and the key is what tells them apart.
           let end = text.indexOf("\n", pos);
-          if (end < 0) end = n;
+          if (end < 0 || end - keyStart > QUOTE_MAX + 1) end = Math.min(n, keyStart + QUOTE_MAX + 1);
           nameLines.set(obj, {
             line: keyLine,
             text: text.slice(keyStart, end).trim().slice(0, QUOTE_MAX),

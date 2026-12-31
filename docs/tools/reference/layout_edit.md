@@ -49,13 +49,13 @@ Ledger rows whose `mcp` links name `mcp:action/layout_edit.<action>`. A row that
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `addWidget` | 2 | T2 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.addWidget` |
-| `convert` | 2 | T2 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.convert` |
-| `duplicateWidget` | 2 | T2 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.duplicateWidget` |
-| `genClass` | 2 | T2 1, T3 1 | `file:.layout`, `mcp:action/layout_edit.genClass` |
-| `moveWidget` | 2 | T2 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.moveWidget` |
-| `read` | 2 | T2 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.read` |
-| `removeWidget` | 2 | T2 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.removeWidget` |
-| `saveAsPrefab` | 2 | T2 1, T3 1 | `file:.layout`, `mcp:action/layout_edit.saveAsPrefab` |
-| `setProperty` | 2 | T2 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.setProperty` |
-| `wrap` | 2 | T2 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.wrap` |
+| `addWidget` | 2 | T3 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.addWidget` |
+| `convert` | 2 | T3 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.convert` |
+| `duplicateWidget` | 2 | T3 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.duplicateWidget` |
+| `genClass` | 2 | T3 2 | `file:.layout`, `mcp:action/layout_edit.genClass` |
+| `moveWidget` | 2 | T3 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.moveWidget` |
+| `read` | 2 | T3 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.read` |
+| `removeWidget` | 2 | T3 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.removeWidget` |
+| `saveAsPrefab` | 2 | T3 2 | `file:.layout`, `mcp:action/layout_edit.saveAsPrefab` |
+| `setProperty` | 2 | T3 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.setProperty` |
+| `wrap` | 2 | T3 1, T5 1 | `file:.layout`, `mcp:action/layout_edit.wrap` |

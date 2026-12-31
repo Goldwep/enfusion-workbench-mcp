@@ -34,7 +34,7 @@ import {
   MODULE_IDS,
   VocabularyError,
   checkCursor,
-  moduleAllowsRead,
+  moduleAllowsUse,
   nextCursor,
   parseCursor,
   type ActionError,
@@ -410,13 +410,13 @@ export function prepareRequest(input: unknown, deps: DiagDeps = {}): Prepared {
       const module = str(req.module) || "WorldEditor";
       if (
         !(MODULE_IDS as readonly string[]).includes(module) ||
-        !moduleAllowsRead(module as ModuleId)
+        !moduleAllowsUse(module as ModuleId)
       ) {
         return refuse(
           action,
           target,
           "INVALID_ARGUMENT",
-          `module must be one of ${MODULE_IDS.filter((m) => moduleAllowsRead(m)).join(", ")}; got '${module}'`,
+          `module must be one of ${MODULE_IDS.filter((m) => moduleAllowsUse(m)).join(", ")}; got '${module}'`,
         );
       }
       const cmdNames = strs(req.cmdNames);

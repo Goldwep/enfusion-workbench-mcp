@@ -28,7 +28,7 @@
  * "CODE: text | next: step" (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Entity.json.
  */
 
-class EMCP_WB_EntityRequest : JsonApiStruct
+class EMCP_WB_EntityRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! list: entity ref whose children are listed; create, clone: the new entity's parent;
@@ -110,7 +110,7 @@ class EMCP_WB_EntityRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_EntityResponse : JsonApiStruct
+class EMCP_WB_EntityResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -137,6 +137,11 @@ class EMCP_WB_EntityResponse : JsonApiStruct
 	int subScene;
 	string coords;
 	string angles;
+	//! get: parent-local source values when the entity has a parent; empty at the top level
+	string localCoords;
+	string localAngles;
+	//! query: the engine query stopped at MAX_QUERY entities, so entities may be missing (A015)
+	bool capped;
 	bool visible;
 	bool selected;
 	int childCount;
@@ -182,6 +187,9 @@ class EMCP_WB_EntityResponse : JsonApiStruct
 		RegV("subScene");
 		RegV("coords");
 		RegV("angles");
+		RegV("localCoords");
+		RegV("localAngles");
+		RegV("capped");
 		RegV("visible");
 		RegV("selected");
 		RegV("childCount");
@@ -360,7 +368,8 @@ class EMCP_WB_Entity : NetApiHandler
 	{
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		WorldEditorAPI api = EditorApi(resp);
@@ -634,9 +643,11 @@ class EMCP_WB_Entity : NetApiHandler
 		WorldEditorAPI api = EditorApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Entity.GetOne#224d29ae|else");
 		IEntitySource src = ResolveOne(api, req.entity, resp);
 		if (!src)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Entity.GetOne#4eb0a661|else");
 
 		resp.id = EMCP_WB_EntityRef.Format(src);
 		resp.name = src.GetName();
@@ -656,6 +667,16 @@ class EMCP_WB_Entity : NetApiHandler
 		{
 			resp.coords = EMCP_WB_Common.VectorToString(ent.GetOrigin());
 			resp.angles = EMCP_WB_Common.VectorToString(ent.GetAngles());
+		}
+		// A child entity's coords/angles source variables are parent-local (world when top level).
+		if (parentSrc)
+		{
+			vector localPos = vector.Zero;
+			vector localRot = vector.Zero;
+			src.Get("coords", localPos);
+			src.Get("angles", localRot);
+			resp.localCoords = EMCP_WB_Common.VectorToString(localPos);
+			resp.localAngles = EMCP_WB_Common.VectorToString(localRot);
 		}
 		resp.visible = api.IsEntityVisible(src);
 		resp.selected = api.IsEntitySelected(src);
@@ -750,6 +771,8 @@ class EMCP_WB_Entity : NetApiHandler
 			world.QueryEntitiesBySphere(first, radiusValue, collector.AddEntity, null, EQueryEntitiesFlags.ALL);
 		else
 			world.QueryEntitiesByAABB(first, second, collector.AddEntity, null, EQueryEntitiesFlags.ALL);
+		// The cap is about what the engine returned, before mapping to editor sources drops any.
+		resp.capped = collector.m_Found.Count() >= MAX_QUERY;
 
 		// Dedupe through a set (O(log n) per entity), not a linear Find per entity (review E1).
 		array<IEntitySource> items = {};
@@ -773,6 +796,11 @@ class EMCP_WB_Entity : NetApiHandler
 		if (req.prefab == "")
 		{
 			Answer(resp, "error", INVALID_ARGUMENT, "prefab required", "a class name or {GUID}path");
+			return;
+		}
+		if (!req.prefab.StartsWith("{") && (req.prefab.Contains("/") || req.prefab.EndsWith(".et")))
+		{
+			Answer(resp, "error", INVALID_ARGUMENT, "prefab '" + req.prefab + "' is a bare path; CreateEntity accepts a class name or a {GUID}path, and a path without {GUID} stores a zero GUID that breaks prefab linkage", "pass the {GUID}path, e.g. {0123456789ABCDEF}Prefabs/Rock.et (wb_prefabs or wb_resources)");
 			return;
 		}
 		vector pos = vector.Zero;

@@ -175,11 +175,11 @@ describe("meta lifecycle and guards", () => {
       let last = 0;
       for (const r of rest.matchAll(/\breturn\b/g)) {
         const stretch = rest.slice(last, r.index);
-        expect(stretch, `${a}: return at ${r.index}`).toContain("t.Close();");
+        expect(stretch, `${a}: return at ${r.index}`).toMatch(/(?:t|back)\.Close\(\);/);
         last = (r.index ?? 0) + 6;
       }
-      // The ok answer closes too.
-      expect(rest.slice(last), a).toContain("t.Close();");
+      // The opened handle is closed on every path.
+      expect(rest, a).toMatch(/(?:t|back)\.Close\(\);/);
     });
   }
 
@@ -205,7 +205,10 @@ describe("meta lifecycle and guards", () => {
       expect(dry, a).toBeGreaterThanOrEqual(0);
       expect(saves.length, a).toBe(1);
       expect(saves[0].index, a).toBeGreaterThan(dryReturn);
-      expect(body.slice(saves[0].index), a).toMatch(/t\.m_Meta\.Save\(\);\s*resp\.saved = true;/);
+      const afterSave = body.slice(saves[0].index);
+      expect(afterSave, a).toMatch(/t\.m_Meta\.Save\(\);[\s\S]{0,400}\.OpenRead\(req\.path\)/);
+      expect(afterSave, a).toContain("resp.saved = true;");
+      expect(afterSave.indexOf("resp.saved = true;"), a).toBeGreaterThan(afterSave.indexOf(".OpenRead(req.path)"));
       // Nothing is written before the dry-run branch.
       for (const w of ["WriteFromText", "ClearVariable(", "SetAncestor(", "SetObjectArray("])
         if (body.includes(w)) expect(body.indexOf(w), `${a} ${w}`).toBeGreaterThan(dryReturn);
@@ -238,7 +241,7 @@ describe("engine calls are the spec's (section 2.2)", () => {
       "AncestorName(config)",
       'meta.Get("Tags", tagText)',
     ],
-    vars: ["config.GetNumVars()", "VarCells(config, i, cells)", "Selected(t.m_Meta,"],
+    vars: ["config.GetNumVars()", "VarCells(config, i, cells, req.limits)", "Selected(t.m_Meta,"],
     set: [
       "config.GetVarIndex(req.name)",
       "EMCP_WB_Container.CheckText(dataType, text, why)",
@@ -290,8 +293,11 @@ describe("engine calls are the spec's (section 2.2)", () => {
     ])
       expect(body, call).toContain(call);
     expect(body).toMatch(
-      /if \(dataType == DataVarType\.SCALAR \|\| dataType == DataVarType\.INTEGER\)\s*\{[^}]*GetLimits/,
+      /if \(readLimits && \(dataType == DataVarType\.SCALAR \|\| dataType == DataVarType\.INTEGER\)\)\s*\{[^}]*GetLimits/,
     );
+    // GetLimits is opt-in (DEC-123 item 19): the request's limits, default false.
+    expect(src).toMatch(/class EMCP_WB_MetaRequest[^]*?\bbool limits;[^]*?RegV\("limits"\);/);
+    expect(src.match(/\.GetLimits\(/g) ?? []).toHaveLength(1);
     expect(body).toMatch(/if \(dataType == DataVarType\.INTEGER\)\s*\{[^]*?GetEnumValues/);
     expect(body).toMatch(
       /if \(dataType == DataVarType\.OBJECT \|\| dataType == DataVarType\.OBJECT_ARRAY\)\s*objectClass = config\.GetObjectBaseClass/,

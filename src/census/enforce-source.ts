@@ -1195,7 +1195,7 @@ class FileParser {
           this.next();
           variadic = true;
           if (!this.isOp(this.peek(), ")"))
-            this.fail(this.peek(), `"..." must be the last parameter`);
+            this.fail(this.peek(), "\"...\" must be the last parameter");
           break;
         }
         const p: ParamInfo = { type: "", modifiers: [] };

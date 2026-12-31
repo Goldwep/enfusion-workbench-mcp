@@ -8,11 +8,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ModalWatchdog } from "../../src/gui/modal-watchdog.js";
-import type { PowerShellRunner } from "../../src/gui/uia.js";
+import type { PowerShellRunner, WindowInfo } from "../../src/gui/uia.js";
 import { runGui, type GuiDeps } from "../../src/tools/wb-gui.js";
-import { fakeRunner, node, win } from "../gui/fake-runner.js";
+import { fakeRunner, node, win as fakeWin } from "../gui/fake-runner.js";
 
 const CLS = "Qt683QWindowIcon";
+const BUILD = "1.9.0.37";
+const WB_EXE = "C:\\Tools\\Workbench\\ArmaReforgerWorkbenchSteamDiag.exe";
+/** A Workbench window (A206) of the census build (A207) unless the test says otherwise. */
+function win(p: Partial<WindowInfo> & { hwnd: number }): WindowInfo {
+  return fakeWin({ image: WB_EXE, fileVersion: `${BUILD} (stable)`, ...p });
+}
 const POLICY_FILE = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "..", "data", "census", "policy.json"), "utf-8"),
 );
@@ -62,7 +68,7 @@ describe("A205: dismiss sends the raw automation id as the driver's expect", () 
       policy: () => ({ ...POLICY_FILE, gui: { actions_enabled: ["dismiss"], rows_enabled: [] } }),
       now: () => new Date("2026-10-10T00:00:00Z"),
       watchdog: new ModalWatchdog({ run }, () => ({ source: "default", answers: [] })),
-      build: () => "1.9.0.37",
+      build: () => BUILD,
       settleMs: 0,
     };
     const r = await runGui({ action: "dismiss", pid: 100 }, d);

@@ -45,9 +45,9 @@ describe("tokenize", () => {
   });
 
   it("reads strings with escape sequences", () => {
-    const t = withoutTrivia(tokenize(`"hello\\nworld"`));
+    const t = withoutTrivia(tokenize("\"hello\\nworld\""));
     expect(t[0].type).toBe("string");
-    expect(t[0].text).toBe(`"hello\\nworld"`);
+    expect(t[0].text).toBe("\"hello\\nworld\"");
     expect(t[0].value).toBe("hello\nworld");
   });
 
@@ -84,7 +84,7 @@ describe("tokenize", () => {
   });
 
   it("tokenizes a minimal class skeleton", () => {
-    const src = `class Foo : Bar { int m_x; void Init() {} }`;
+    const src = "class Foo : Bar { int m_x; void Init() {} }";
     const t = withoutTrivia(tokenize(src));
     const types = t.map((x) => x.type);
     expect(types[0]).toBe("keyword"); // class

@@ -20,4 +20,4 @@ Ledger rows whose `mcp` links name `mcp:action/wb_stop.<action>`. A row that lin
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `mcp:handler-action/EMCP_WB_EditorControl.stop` |
+| `run` | 1 | T3 1 | `mcp:handler-action/EMCP_WB_EditorControl.stop` |

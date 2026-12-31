@@ -22,4 +22,4 @@ Ledger rows whose `mcp` links name `mcp:action/ui_styles_inspect.<action>`. A ro
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 1 | T2 1 | `file:.styles` |
+| `run` | 1 | T3 1 | `file:.styles` |

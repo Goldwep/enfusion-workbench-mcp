@@ -428,7 +428,7 @@ describe("launch", () => {
     expect(rules(launch({ args: "-gproj x" as never }))).toEqual(["launch-not-sandbox"]);
   });
 
-  it("needs the decoy precondition for the old -wbProjectPath form (S-A-1)", () => {
+  it("still needs the decoy precondition for the old -wbProjectPath form (no script passes it since S-A-1 was removed)", () => {
     const old = launch({ args: ["-wbProjectPath", SANDBOX, "-exitAfterInit"] });
     expect(rules(old)).toEqual(["launch-not-sandbox"]);
     expect(rules({ ...old, precondition: { launcherLast: "OwnerMod" } })).toEqual([

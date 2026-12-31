@@ -1435,7 +1435,7 @@ export class CallResolver {
                     ? `no method ${name} on class ${staticClass}`
                     : known && type
                       ? `no method ${name} on ${type.name}`
-                      : `receiver type unknown`,
+                      : "receiver type unknown",
               },
               j + 1,
             );

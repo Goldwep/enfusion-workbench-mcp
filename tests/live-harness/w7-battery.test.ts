@@ -767,6 +767,99 @@ describe("W7 battery: the harness guard and the owner items in the runner", () =
     expect(JSON.stringify(t.heights)).toBe(before);
   });
 
+  /**
+   * A Workbench whose terrain writes are all gated, with exportMasks in the shipped order: the
+   * tool's own path check (prepareRequest), then the handler's folder checks (NOT_IN_PROJECT when
+   * the parent folder is missing, INVALID_ARGUMENT when the folder exists), then MASKS_OPEN.
+   * `over` replaces the answer for one exportMasks directory.
+   */
+  function gatedTool(
+    t: FakeTerrain,
+    deps: () => { files: Map<string, Buffer> },
+    sandbox: () => string,
+    over: Record<string, ToolResponse> = {},
+  ): (name: W7Tool, args: Raw) => ToolResponse {
+    const has = (rel: string): boolean => {
+      const d = `${key(join(sandbox(), ...rel.split("/")))}/`;
+      return [...deps().files.keys()].some((k) => k.startsWith(d));
+    };
+    return (name, args) => {
+      const a = String(args.action);
+      if (name === "wb_entity" && a === "create") return { ok: true, readback: { id: "id:9" } };
+      if (name === "wb_entity" && a === "list") return { ok: true, readback: { total: 3, rows: [] } };
+      if (name !== "wb_terrain_edit") return terrainTool(t, name, args);
+      if (a === "exportMasks") {
+        const dir = String(args.directory);
+        if (over[dir]) return over[dir]!;
+        const p = prepareTerrainEdit(args);
+        if (!p.ok) return { ok: false, code: p.error!.code, message: p.error!.message };
+        if (!has(dir.slice(0, dir.lastIndexOf("/"))))
+          return { ok: false, code: "NOT_IN_PROJECT", message: `no folder ${dir}` };
+        if (has(dir)) return { ok: false, code: "INVALID_ARGUMENT", message: `${dir} exists` };
+        return args.confirm === true
+          ? { ok: false, code: "GATED", message: "waits for probe P-W7-08" }
+          : { ok: true, readback: { dryRun: true, exported: false } };
+      }
+      if (args.confirm === true && ["tileWrite", "brush", "flatter", "maps"].includes(a))
+        return { ok: false, code: "GATED", message: `${a} gated` };
+      return terrainTool(t, name, args);
+    };
+  }
+
+  function gatedRun(name: string, over: Record<string, ToolResponse> = {}) {
+    const o0 = opts(name);
+    const t = newTerrain({ gated: true });
+    let d: ReturnType<typeof fakeDeps> | null = null;
+    let sb = "";
+    const deps = fakeDeps({ terrain: t, tool: gatedTool(t, () => d!, () => sb, over) });
+    d = deps;
+    deps.handlerSource = () => ALL_GATES_CLOSED;
+    const o = withOwner(o0, deps);
+    sb = o.sandboxDir;
+    return { deps, o, t };
+  }
+
+  it("w7-24 sends exportMasks to a folder the handler's path checks pass, and wants GATED", async () => {
+    const { deps, o } = gatedRun("gated-masks");
+    const r = (await runBattery(only("w7-24-gated-terrain"), deps, o)).records[0]!;
+    expect(r.status, r.detail).toBe("PASS");
+    const sent = deps.sent.filter(([n, a]) => n === "wb_terrain_edit" && a.action === "exportMasks");
+    expect(sent.map(([, a]) => a.directory)).toEqual([MASKS_DIR]);
+    expect([...deps.files.keys()].some((k) => k.includes(MASKS_DIR))).toBe(false);
+  });
+
+  it("w7-24 fails when the exportMasks confirm answers anything but GATED", async () => {
+    for (const ans of [
+      { ok: false, code: "NOT_IN_PROJECT", message: "no folder" },
+      { ok: true, readback: { dryRun: false, exported: true } },
+    ] as ToolResponse[]) {
+      const { deps, o } = gatedRun(`gated-masks-${String(ans.code ?? "ok")}`, {
+        [MASKS_DIR]: ans,
+      });
+      const r = (await runBattery(only("w7-24-gated-terrain"), deps, o)).records[0]!;
+      expect(r.status, JSON.stringify(ans)).toBe("FAIL");
+      expect(r.detail).toMatch(/exportMasks/);
+    }
+  });
+
+  it("w7-45 takes the tool's ABSOLUTE_PATH for '../outside' and nothing else", async () => {
+    const ok = gatedRun("masks-outside");
+    const r = (await runBattery(only("w7-45-masks"), ok.deps, ok.o)).records[0]!;
+    expect(r.status, r.detail).toBe("PASS");
+    expect(r.probes[0]!.result).toBe("PARTIAL");
+    expect((r.evidence as Raw).outside).toMatchObject({ ok: false, code: "ABSOLUTE_PATH" });
+    for (const ans of [
+      { ok: false, code: "NOT_IN_PROJECT", message: "no folder ../outside" },
+      { ok: false, code: "INVALID_ARGUMENT", message: "bad" },
+      { ok: true, readback: { dryRun: true, exported: false } },
+    ] as ToolResponse[]) {
+      const bad = gatedRun(`masks-outside-${String(ans.code ?? "ok")}`, { "../outside": ans });
+      const rb = (await runBattery(only("w7-45-masks"), bad.deps, bad.o)).records[0]!;
+      expect(rb.status, JSON.stringify(ans)).toBe("FAIL");
+      expect(rb.detail).toMatch(/\.\.\/outside/);
+    }
+  });
+
   it("H3 is NOT-RUN when the go waives it, and no hand request is written", async () => {
     const o0 = opts("h3-waived");
     const deps = fakeDeps({ terrain: newTerrain() });

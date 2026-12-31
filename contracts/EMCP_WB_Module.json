@@ -309,6 +309,7 @@
       "summary": "Open a path:<rel> resource in its editor",
       "mutating": true,
       "projectOnly": false,
+      "refuses": "MODAL_HAZARD for a .st in LocalizationEditor while an unknown table is open or handler edits are unsaved (same rule as wb_localization open)",
       "params": [
         {
           "key": "moduleName",
@@ -466,6 +467,7 @@
       "summary": "Run an allow-listed menuPath",
       "mutating": true,
       "projectOnly": false,
+      "refuses": "MODULE_NOT_SUPPORTED for ParticleEditor and DialogueEditor (U8: open and info only)",
       "params": [
         {
           "key": "moduleName",

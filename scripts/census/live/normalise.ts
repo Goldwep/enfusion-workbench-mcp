@@ -19,6 +19,8 @@
  * header `{$header, build, enumerator, generator, provisional, row_count}` with the generator and
  * provisional flag universes.json registers (build-ledger header check).
  *
+ * --fresh  start from no committed lines. Refused for L08 when an input holds an L08 `--class`
+ *          walk (L08-schema.ts CLASS_WALK_MARKER, or a class step record): it names some classes only.
  * --check  write nothing; exit 1 when the committed file differs from the merge.
  * --shared-chrome <module>  file the window chrome of `<module>.<X>` walks under `<module>`
  *          (`attributeSharedChrome`; the chrome ids are `<module>`'s rows in the committed
@@ -40,6 +42,7 @@ import {
   validateLine,
   type LiveObservation,
 } from "./common.js";
+import { CLASS_WALK_MARKER, ENUMERATOR as L08, holdsClassWalk } from "./L08-schema.js";
 
 export const USAGE =
   "usage: normalise.ts --enumerator L<nn> [--build <tag>] [--data <dir>] [--fresh] [--check] [--shared-chrome <module>] <raw file or folder>...";
@@ -298,6 +301,19 @@ export function run(argv: string[], io: Io = { out: console.log, err: console.er
   if (!def) {
     io.err(`${enumerator} is not registered in universes.json`);
     return 2;
+  }
+  // An L08 `--class` run walked only the named classes: a fresh merge over it would drop every other.
+  if (v.fresh && enumerator === L08) {
+    const partial = parsed.positionals.filter(
+      (p) => existsSync(p) && holdsClassWalk(statSync(p).isDirectory() ? p : dirname(p)),
+    );
+    if (partial.length) {
+      io.err(
+        `--fresh refused: ${partial.join(", ")} hold(s) an L08 --class walk (${CLASS_WALK_MARKER} or a class step record), ` +
+          "which names only some classes; merge it without --fresh so the committed lines of the other classes stay",
+      );
+      return 2;
+    }
   }
   const target = join(dataDir, "observations", enumerator, `${build}.jsonl`);
   const inputs: MergeInput[] = [];

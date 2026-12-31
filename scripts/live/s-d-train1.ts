@@ -3603,7 +3603,7 @@ export async function runSession(
       "handoff",
       `"${AUTH_TITLE}" is up (class ${auth.className}${auth.className === AUTH_CLASS ? "" : `, not ${AUTH_CLASS}`}, hwnd ${auth.hwnd}, ${auth.owner === 0 ? "unowned" : `owned by ${auth.owner}`}); auth-${ctxStep}.json written; nothing was clicked or keyed. ` +
         `Main session: read the dialog with the passive walker (${walkerLine(state.wbPid, auth, `auth-${ctxStep}`)}) and quote it in chat. ` +
-        `Owner: click the ruled button by hand (Yes) and say which. ` +
+        "Owner: click the ruled button by hand (Yes) and say which. " +
         `Then resume with --only ${next ?? "<next step>"} --run-dir ${opts.runDir} --owner-clicked <Yes|YesToAll|No|NoToAll>; ${ctxStep} is not run again`,
     );
   };
@@ -3874,7 +3874,7 @@ export async function runSession(
     const reason =
       `the detached call ${resultName} of ${step} still waits and "${AUTH_TITLE}" is up again: prompt ${n} of the same call, after the owner's click (class ${auth.className}, hwnd ${auth.hwnd}, ${auth.owner === 0 ? "unowned" : `owned by ${auth.owner}`}); auth-${step}-${n}.json written; nothing was clicked or keyed. ` +
       `Main session: read the dialog with the passive walker (${walkerLine(wbPid, auth, `auth-${step}-${n}`)}) and quote it in chat. ` +
-      `Owner: click the ruled button by hand and say which. ` +
+      "Owner: click the ruled button by hand and say which. " +
       `Then resume with --only ${next ?? "<next step>"} --run-dir ${opts.runDir} --owner-clicked <button 1>,...,<button ${n}> (every prompt's button in order); ${step} is not run again`;
     report.stop = { kind: "handoff", reason, step };
     report.exit = EXIT.handoff;

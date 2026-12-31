@@ -4,13 +4,13 @@
 
 ## What it is
 
-Module none: schema 3. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module none: schema 3. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 Surfaces:
 
-- schema-class AnimSrcExpressionArgument (schema:AnimSrcExpressionArgument): 16 instances in 3 .aex files of the 1.9.0.37 paks; nested
-- schema-class AnimSrcExpressionFunctionFloat (schema:AnimSrcExpressionFunctionFloat): 7 instances in 3 .aex files of the 1.9.0.37 paks; nested
-- schema-class AnimSrcExpressionTable (schema:AnimSrcExpressionTable): 3 instances in 3 .aex files of the 1.9.0.37 paks; root
+- schema-class AnimSrcExpressionArgument (schema:AnimSrcExpressionArgument): 16 instances in 3 .aex files of the 1.9.0.42 paks; nested
+- schema-class AnimSrcExpressionFunctionFloat (schema:AnimSrcExpressionFunctionFloat): 7 instances in 3 .aex files of the 1.9.0.42 paks; nested
+- schema-class AnimSrcExpressionTable (schema:AnimSrcExpressionTable): 3 instances in 3 .aex files of the 1.9.0.42 paks; root
 
 ## By dimension and tier
 

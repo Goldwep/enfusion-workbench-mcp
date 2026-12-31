@@ -348,6 +348,7 @@ describe("info", () => {
     const cases: Record<string, unknown>[] = [
       { action: "info", module: "Nope" },
       { action: "info", module: "ParticleEditor" },
+      { action: "info", module: "DialogueEditor" },
       { action: "info", cmdNames: Array.from({ length: 21 }, (_, i) => `n${i}`) },
       { action: "info", cmdNames: ["a=b"] },
     ];

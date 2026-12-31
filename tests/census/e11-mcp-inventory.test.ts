@@ -21,6 +21,7 @@ import {
   observationFileText,
   readRepoSources,
   run as runE11,
+  runtimeModuleArgs,
   scanHandlers,
   scanTools,
   toolRiskHint,
@@ -357,6 +358,21 @@ describe("e11 text helpers", () => {
     // none or several modules named: no single module
     expect(handlerModule([])).toBe("none");
     expect(handlerModule(["ScriptEditor", "WorldEditor"])).toBe("none");
+  });
+
+  it("lists GetModule / OpenModule arguments that are not a class name (module chosen at run time)", () => {
+    expect(runtimeModuleArgs("WorldEditor w = Workbench.GetModule(WorldEditor);")).toEqual([]);
+    expect(
+      runtimeModuleArgs(
+        "WBModuleDef m = Workbench.GetModule(moduleType); Workbench.OpenModule( readType ); " +
+          "Workbench.GetModule(moduleType); Workbench.OpenModule(LocalizationEditor);",
+      ),
+    ).toEqual(["moduleType", "readType"]);
+    // an expression argument is a run-time choice too; an empty call is not a module call
+    expect(
+      runtimeModuleArgs("Workbench.GetModule(EMCP_WB_Guard.ModuleType(name)) GetModule()"),
+    ).toEqual(["EMCP_WB_Guard.ModuleType(name)"]);
+    expect(runtimeModuleArgs("x = Workbench.GetModule(types[i]);")).toEqual(["types[i]"]);
   });
 
   it("derives a tool's module from the handlers it calls: one shared module or none, with the reason", () => {
@@ -1178,7 +1194,8 @@ describe.skipIf(!existsSync(join(REPO_ROOT, "src", "server.ts")))(
     // toggle, select, dismiss) and wb_shape +1 (edit): 58/437, run still 92 (wb_execute_action is
     // now an alias of wb_menu run, terrain_road_export_graph a composition; both stay "run").
     // Handlers 37 = 34 + TerrainEdit, Generator, Diag; dispatched 229 = 209 + 8 + 6 + 5 + 1.
-    it("finds 58 dispatch parameters (437 actions), 92 run actions and 37 handlers with 229 dispatched actions", () => {
+    // wb_cli_run drops its second navmesh verb, navmeshGenerate (navmeshBake stays): 437.
+    it("finds 58 dispatch parameters (437 actions), 92 run actions and 37 handlers with 230 dispatched actions", () => {
       const withParam = model.tools.filter((t) => t.param);
       expect(withParam).toHaveLength(58);
       expect(withParam.reduce((n, t) => n + (t.param?.values.length ?? 0), 0)).toBe(437);
@@ -1190,13 +1207,14 @@ describe.skipIf(!existsSync(join(REPO_ROOT, "src", "server.ts")))(
       ).toEqual(["project_validate.scope", "wb_cli_run.verb"]);
       expect(model.handlers).toHaveLength(37);
       const acts = model.handlers.flatMap((h) => h.actions);
-      expect(acts.filter((a) => !a.synthetic)).toHaveLength(229);
+      expect(acts.filter((a) => !a.synthetic)).toHaveLength(230);
       expect(acts.filter((a) => a.synthetic)).toHaveLength(8);
       expect(acts.filter((a) => a.placeholder)).toHaveLength(2);
       const kinds: Record<string, number> = {};
       for (const r of emitted.rows) kinds[r.obs.kind] = (kinds[r.obs.kind] ?? 0) + 1;
-      // handler-action 237 = 229 + 8 run; mcp-action 529 = 437 + 92 run; mcp-tool 150
-      expect(kinds).toEqual({ "handler-action": 237, "mcp-action": 529, "mcp-tool": 150 });
+      // wb_anim aeRead (DEC-117) adds one of each: handler-action 238 = 230 + 8 run; mcp-action 530 = 438 + 92 run; mcp-tool 150.
+      // Without navmeshGenerate: mcp-action 529 = 437 + 92 run
+      expect(kinds).toEqual({ "handler-action": 238, "mcp-action": 529, "mcp-tool": 150 });
       expect(emitted.leftOut).toEqual([]);
     });
 
@@ -1360,12 +1378,14 @@ describe.skipIf(!existsSync(join(REPO_ROOT, "src", "server.ts")))(
       // module): 115 = 109 + 4 + 2.
       // DEC-107 (total audit read-knowledge-06): terrain_inspect now also asks EMCP_WB_World state,
       // so like terrain_road_export_graph it leaves WorldEditor: 30 and 116.
+      // W8: wb_launch now also asks EMCP_WB_World state (is a world open), so like terrain_inspect
+      // it leaves WorldEditor: 29 and 117.
       expect(byModule).toEqual({
         LocalizationEditor: 1,
         ResourceManager: 2,
         ScriptEditor: 1,
-        WorldEditor: 30,
-        none: 116,
+        WorldEditor: 29,
+        none: 117,
       });
       const mod = (id: string) => emitted.rows.find((r) => r.id === id)?.obs.module;
       expect(mod("mcp:tool/wb_script_editor")).toBe("ScriptEditor");
@@ -1441,6 +1461,55 @@ describe.skipIf(!existsSync(join(REPO_ROOT, "src", "server.ts")))(
         "EMCP_WB_Terrain.navmesh_bake",
       ])
         expect(row(`mcp:handler-action/${id}`)?.what, id).toBeUndefined();
+    });
+
+    it("C12 (G7-W7): no handler names a W7 module in GetModule; the run-time module routes are listed", () => {
+      // The seven modules of the G7-W7 cells. A row can carry one of them only when a handler's
+      // own source names it in Workbench.GetModule(X) (handlerModule); none does.
+      const w7 = [
+        "AnimEditor",
+        "AudioEditor",
+        "BehaviorEditor",
+        "DialogueEditor",
+        "NavmeshGeneratorMain",
+        "ParticleEditor",
+        "ProcAnimEditor",
+      ];
+      for (const h of model.handlers)
+        expect(
+          h.getModules.filter((g) => w7.includes(g)),
+          h.cls,
+        ).toEqual([]);
+      for (const r of emitted.rows)
+        expect(w7.includes(r.obs.module as string), r.id).toBe(false);
+      // The routes that do reach those modules choose the module at run time (a typename
+      // variable), so the rule reads none of them; the audit names each with its tools.
+      const audit = JSON.parse(
+        auditText(model, headline(model), "x", true, { ids: new Set(), files: [] }),
+      ) as {
+        tool_modules: {
+          runtime_module_handlers: {
+            handler: string;
+            args: string[];
+            module_by_rule: string;
+            tools: string[];
+          }[];
+        };
+      };
+      const rt = new Map(audit.tool_modules.runtime_module_handlers.map((x) => [x.handler, x]));
+      // module_by_rule records what the current rule gives, not a correct attribution:
+      // EMCP_WB_Module also opens any module through GetModule(moduleType). If main adopts the
+      // stricter rule of C12.md item 2 (run-time module args -> none), this expectation changes.
+      expect(rt.get("EMCP_WB_Module")).toMatchObject({
+        args: ["moduleType", "readType"],
+        module_by_rule: "WorldEditor",
+        tools: ["wb_module", "wb_open_resource", "wb_save"],
+      });
+      expect(rt.get("EMCP_WB_Plugin")?.tools).toEqual(["wb_plugin"]);
+      expect(rt.get("EMCP_WB_Diag")?.tools).toEqual(["wb_diag"]);
+      // A class-name argument is never listed.
+      for (const x of rt.values())
+        for (const a of x.args) expect(/^[A-Z]\w*$/.test(a), `${x.handler} ${a}`).toBe(false);
     });
 
     it("is deterministic over the real source", () => {

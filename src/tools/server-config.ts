@@ -3,7 +3,7 @@
  * server (L3-1).
  *
  * Schema: v0.9.8.73+ field names (`bindAddress` / `publicAddress` / `rcon`
- * block / `passwordAdmin` / `admins`). Old emission used deprecated names
+ * block / `game.passwordAdmin` / `game.admins`). Old emission used deprecated names
  * which Reforger Server silently ignores; this fix is wire-compat.
  *
  * Secret handling (SEC-001/SEC-002 from the L2 security audit):
@@ -36,7 +36,7 @@ export function registerServerConfig(server: McpServer, config: Config): void {
     "server_config",
     {
       description:
-        "Generate a dedicated server config (server.json) for Arma Reforger using the current schema (v0.9.8.73+: bindAddress / publicAddress / rcon / passwordAdmin / admins). " +
+        "Generate a dedicated server config (server.json) for Arma Reforger using the current schema (v0.9.8.73+: bindAddress / publicAddress / rcon / game.passwordAdmin / game.admins). " +
         "Configures ports, mod list, scenario, game properties, RCON, and admin auth. " +
         "The tool RESPONSE shows a redacted variant — passwords appear as '<redacted>'. The actual file written to disk contains the real values. " +
         "Pair with `server_validate_config` to lint the result.",
@@ -158,7 +158,7 @@ export function registerServerConfig(server: McpServer, config: Config): void {
                 {
                   type: "text" as const,
                   text:
-                    `File already exists: server.json (pass overwrite=true to replace)\n\n` +
+                    "File already exists: server.json (pass overwrite=true to replace)\n\n" +
                     `Generated config (redacted, not written):\n\n\`\`\`json\n${redactedJson}\n\`\`\``,
                 },
               ],
@@ -186,7 +186,7 @@ export function registerServerConfig(server: McpServer, config: Config): void {
                   `Server config written: ${targetPath}\n\n` +
                   (backup ? `The replaced file is kept as ${backup}.\n\n` : "") +
                   `Redacted contents (real secrets are on disk):\n\n\`\`\`json\n${redactedJson}\n\`\`\`\n\n` +
-                  `Launch with: ArmaReforgerServer.exe -config server.json`,
+                  "Launch with: ArmaReforgerServer.exe -config server.json",
               },
             ],
           };
@@ -197,9 +197,9 @@ export function registerServerConfig(server: McpServer, config: Config): void {
             {
               type: "text" as const,
               text:
-                `Generated server config (redacted; not written — no project path configured):\n\n` +
+                "Generated server config (redacted; not written — no project path configured):\n\n" +
                 `\`\`\`json\n${redactedJson}\n\`\`\`\n\n` +
-                `Set ENFUSION_PROJECT_PATH or pass projectPath to write to disk.`,
+                "Set ENFUSION_PROJECT_PATH or pass projectPath to write to disk.",
             },
           ],
         };

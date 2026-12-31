@@ -1,13 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { existsSync, mkdirSync, writeFileSync, readdirSync, statSync, rmSync } from "node:fs";
-import { resolve, join, extname, relative } from "node:path";
+import { resolve, join, extname, relative, dirname } from "node:path";
 import type { Config } from "../config.js";
 import { generateGproj } from "../templates/gproj.js";
 import { generateScript } from "../templates/script.js";
 import type { PatternLibrary } from "../patterns/loader.js";
 import { validateFilename, validateProjectPath, validateEnforceIdentifier } from "../utils/safe-path.js";
-import { assertInsideRoot } from "../utils/path-guard.js";
+import { assertInsideRoot, isPathInsideRoot } from "../utils/path-guard.js";
 import { readTextFileBounded } from "../utils/safe-read.js";
 import type { SearchEngine } from "../index/search-engine.js";
 import { parse, getProperty } from "../formats/enfusion-text.js";
@@ -414,21 +414,23 @@ export function registerMod(
           .enum(["PC", "PC_WB", "HEADLESS"])
           .default("PC")
           .optional()
-          .describe("(build) Target platform for the build"),
+          .describe("(build)"),
         outputPath: z
           .string()
           .optional()
-          .describe("(build) Build output directory. Auto-generated if omitted."),
+          .describe("(build) Build output directory, inside the .gproj's folder or under the artifacts folder. Defaults to <workbench>/addons/<addonName>/output."),
         gprojPath: z
           .string()
           .optional()
           .describe(
-            "(build) Path to .gproj file. If omitted, the single .gproj in <configured project path>/<addonName>/ is used.",
+            "(build) Default: the single .gproj in <configured project path>/<addonName>/.",
           ),
         filterPath: z
           .string()
           .optional()
-          .describe("(build) Not supported: a build with filterPath is refused. Omit it."),
+          .describe(
+            "(build) Build only this folder or file (relative to the .gproj).",
+          ),
 
         // ── create params ─────────────────────────────────────────────────────
         name: z
@@ -510,6 +512,19 @@ export function registerMod(
           }
         }
 
+        // addonName names a folder under <projectPath> and the default
+        // <workbench>/addons/<addonName>/output; a '..' or absolute value
+        // would carry both out of their roots (same check as mod create).
+        try {
+          validateFilename(addonName);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          return {
+            content: [{ type: "text", text: `Invalid addonName: ${msg}` }],
+            isError: true,
+          };
+        }
+
         const exePath = findWorkbenchExe(config.workbenchPath);
         if (!exePath) {
           return {
@@ -527,18 +542,7 @@ export function registerMod(
         // (executeBuildData): runWorkbench with refused switches, process-tree
         // kill, bounded output and the launch watchdog; NUL/quote checks; an
         // existing .gproj; success only when out_dir holds a file written this
-        // run. That path has no -filterPath, so refuse it rather than drop it.
-        if (filterPath !== undefined) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: "filterPath is not supported: mod build runs through the wb_build_data build path, which has no -filterPath. Omit filterPath to build the whole addon.",
-              },
-            ],
-            isError: true,
-          };
-        }
+        // run. filterPath is forwarded as filter_path (-filterPath).
 
         const gprojResolved = gprojPath ?? detectBuildGproj(config.projectPath, addonName);
         if (!gprojResolved) {
@@ -555,17 +559,30 @@ export function registerMod(
 
         const buildOutput =
           outputPath || resolve(config.workbenchPath, "addons", addonName, "output");
+        // The default folder is exempt from out_dir containment only while it
+        // stays under <workbench>/addons (belt and braces over the name check).
+        const exemptDefault =
+          !outputPath && isPathInsideRoot(buildOutput, resolve(config.workbenchPath, "addons"));
 
         const outcome = await executeBuildData(
           {
             gproj_path: gprojResolved,
             out_dir: buildOutput,
-            // PC_WB and HEADLESS are BIKI-listed -buildData platform names
+            // PC_WB and HEADLESS are BIKI-listed -builddata platform names
             // (data/wiki/export.xml, ResourceManager buildData section); the
             // value is passed through as the positional platform argument.
             platform: (platform ?? "PC") as BuildPlatform,
             timeout_seconds: DEFAULT_BUILD_TIMEOUT_S,
             launcher_nudge: true,
+            // A141 (DEC-123): executeBuildData contains out_dir to the project
+            // or artifacts folder; mod build's own default output folder is
+            // allowed explicitly, a caller outputPath gets no exemption.
+            ...(exemptDefault && { allowed_out_dirs: [buildOutput] }),
+            // The leading '-' check above ran on the raw value; the shared
+            // path repeats the quote/NUL checks on the resolved one.
+            ...(filterPath !== undefined && {
+              filter_path: resolve(dirname(gprojResolved), filterPath),
+            }),
           },
           config,
         );

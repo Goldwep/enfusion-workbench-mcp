@@ -8,6 +8,7 @@
     "path",
     "platform",
     "fields",
+    "limits",
     "cursor",
     "limit",
     "name",
@@ -137,6 +138,12 @@
           "type": "int",
           "required": false,
           "note": "default 50, max 200"
+        },
+        {
+          "key": "limits",
+          "type": "bool",
+          "required": false,
+          "note": "read GetLimits (default false)"
         }
       ],
       "response": [

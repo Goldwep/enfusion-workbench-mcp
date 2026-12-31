@@ -20,10 +20,10 @@ Manage Arma Reforger addons: build with the Workbench CLI, scaffold a new addon,
 | --- | --- | --- | --- |
 | `action` | string | yes | Action to perform: 'build' compiles the addon, 'create' scaffolds a new addon, 'validate' checks an existing addon. One of: `build`, `create`, `validate`. |
 | `addonName` | string | no | (build) Name of the addon to build (must match the .gproj ID) |
-| `platform` | string | no | (build) Target platform for the build One of: `PC`, `PC_WB`, `HEADLESS`. Default: `"PC"`. |
-| `outputPath` | string | no | (build) Build output directory. Auto-generated if omitted. |
-| `gprojPath` | string | no | (build) Path to .gproj file. Auto-detected if omitted. |
-| `filterPath` | string | no | (build) Limit build to a single folder or file for faster iteration |
+| `platform` | string | no | (build) One of: `PC`, `PC_WB`, `HEADLESS`. Default: `"PC"`. |
+| `outputPath` | string | no | (build) Build output directory, inside the .gproj's folder or under the artifacts folder. Defaults to <workbench>/addons/<addonName>/output. |
+| `gprojPath` | string | no | (build) Default: the single .gproj in <configured project path>/<addonName>/. |
+| `filterPath` | string | no | (build) Build only this folder or file (relative to the .gproj). |
 | `name` | string | no | (create) Addon name (e.g., 'MyCustomMod'). Used as the project folder name. |
 | `description` | string | no | (create) Brief description of what the mod does |
 | `prefix` | string | no | (create) Class name prefix (e.g., 'MCM'). Auto-derived from name if omitted. |
@@ -37,6 +37,6 @@ Ledger rows whose `mcp` links name `mcp:action/mod.<action>`. A row that links s
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `build` | 5 | T2 4, T3 1 | `cli:-builddata`, `cli:-filterpath`, `cli:-gproj` |
-| `create` | 4 | T2 3, T3 1 | `file:.c`, `file:.conf`, `file:.gproj` |
-| `validate` | 5 | T2 4, T3 1 | `file:.c`, `file:.conf`, `file:.et` |
+| `build` | 5 | T2 3, T3 2 | `cli:-builddata`, `cli:-filterpath`, `cli:-gproj` |
+| `create` | 4 | T3 3, T5 1 | `file:.c`, `file:.conf`, `file:.gproj` |
+| `validate` | 5 | T3 5 | `file:.c`, `file:.conf`, `file:.et` |

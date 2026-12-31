@@ -50,7 +50,25 @@ export interface EvidenceRecord {
   handler_stamp?: string;
   result_summary: string;
   artifacts: EvidenceArtifact[];
+  /**
+   * Branch keys the run showed taken (PROOF-RULES.md 2.5): `<guard at>|<side>` and
+   * `ifdef:<guard>`, as `branchKeys` in src/census/pointers.ts forms them. Read by the pointer
+   * resolver from the evidence of a passing live result that names the parent entry row. Decided
+   * from the request or from the handler answer's `trace` (scripts/live/branches.ts); trace keys
+   * hold only under the `handler_stamp` of the handler set that marked them.
+   */
+  branches?: string[];
+  /** Observables seen live (3.3 item 7): the pointer's exact `observable` per row and build. */
+  sightings?: EvidenceSighting[];
+  /** Structured detail of a check record (a sweep or a `pointer-sample` draw, 4.3). */
+  detail?: Record<string, unknown>;
   written_at: string;
+}
+
+export interface EvidenceSighting {
+  row: string;
+  line: string;
+  build: string;
 }
 
 export interface EvidenceInput {
@@ -63,6 +81,12 @@ export interface EvidenceInput {
   result_summary: string;
   /** Artifact files: a path (hashed now) or a path with a known hash. */
   artifacts?: Array<string | EvidenceArtifact>;
+  /** EvidenceRecord.branches; written only when given. */
+  branches?: string[];
+  /** EvidenceRecord.sightings; written only when given. */
+  sightings?: EvidenceSighting[];
+  /** EvidenceRecord.detail; written only when given. */
+  detail?: Record<string, unknown>;
 }
 
 /** Validate a session id for use in an evidence file name. */
@@ -110,6 +134,23 @@ export function rewriteStrings<T>(value: T, ctx: PlaceholderContext): T {
 }
 
 /**
+ * The branch capture's keys for a record of `build` (scripts/live/branch-capture.ts
+ * `ActiveCapture`, read through its global symbol so this module imports nothing of it), or null
+ * when no capture is active. A capture fault never stops the record.
+ */
+function capturedBranches(build: string, callerStamp?: string): { branches: string[]; handler_stamp?: string } | null {
+  const a = (globalThis as Record<symbol, unknown>)[Symbol.for("emcp.live.branchCapture")] as
+    | { forRecord(build: string, callerStamp?: string): { branches: string[]; handler_stamp?: string } | null }
+    | undefined;
+  if (!a) return null;
+  try {
+    return a.forRecord(build, callerStamp);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Write the next evidence record for `session` into `dir`. Returns the file
  * path and the record as written (after placeholder rewriting).
  */
@@ -125,6 +166,17 @@ export function writeEvidence(
     typeof a === "string" ? { path: a, sha256: sha256File(a) } : a,
   );
   mkdirSync(dir, { recursive: true });
+  // A battery run under scripts/live/branch-capture-hook.ts: the keys of the exchanges since the
+  // previous record (scripts/live/branch-capture.ts). The capture is drained on every record, so
+  // one step's exchanges never reach the next record; its keys are used only when the caller gave
+  // none and the record is a live session.
+  const drained = capturedBranches(input.build, input.handler_stamp);
+  const captured =
+    input.branches === undefined && (input.kind ?? "live-session") === "live-session"
+      ? drained
+      : null;
+  const handlerStamp = input.handler_stamp ?? captured?.handler_stamp;
+  const branches = input.branches ?? captured?.branches;
   // Two attempts: a concurrent writer may take the same sequence number.
   for (let attempt = 0; attempt < 2; attempt++) {
     const id = evidenceId(session, nextSequence(dir, session));
@@ -133,9 +185,12 @@ export function writeEvidence(
         id,
         ran: input.ran,
         build: input.build,
-        ...(input.handler_stamp !== undefined ? { handler_stamp: input.handler_stamp } : {}),
+        ...(handlerStamp !== undefined ? { handler_stamp: handlerStamp } : {}),
         result_summary: input.result_summary,
         artifacts,
+        ...(branches !== undefined ? { branches: [...new Set(branches)].sort() } : {}),
+        ...(input.sightings !== undefined ? { sightings: input.sightings } : {}),
+        ...(input.detail !== undefined ? { detail: input.detail } : {}),
         kind: input.kind ?? "live-session",
         written_at: now.toISOString(),
       },

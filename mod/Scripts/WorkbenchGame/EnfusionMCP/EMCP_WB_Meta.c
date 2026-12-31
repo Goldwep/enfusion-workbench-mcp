@@ -8,7 +8,9 @@
  *                   BI's ExportFBXResource reads).
  *   vars            one configuration's variables, paged (<start>:<count>, default 50, max 200):
  *                   GetNumVars, GetVarName, GetDataVarType, GetDefaultAsString, IsVariableSet,
- *                   IsVariableSetDirectly, GetUIWidget, GetLimits (scalar and integer only),
+ *                   IsVariableSetDirectly, GetUIWidget, GetLimits (scalar and integer only, and
+ *                   only when the request sets limits: on 1.9.0.42 a non-finite limit raises a
+ *                   modal assertion dialog, DEC-123 item 19; otherwise the limits cell is empty),
  *                   GetEnumValues (integer only), GetObjectBaseClass (object types only); values
  *                   through EMCP_WB_Container.ReadAsText.
  *   set, clear      one variable of one configuration (platform, default PC) or of all of them
@@ -32,7 +34,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_Meta"
  */
 
-class EMCP_WB_MetaRequest : JsonApiStruct
+class EMCP_WB_MetaRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! the source file (project-relative or "{GUID}path"), never the .meta
@@ -41,6 +43,9 @@ class EMCP_WB_MetaRequest : JsonApiStruct
 	string platform;
 	//! vars: the columns kept, comma-separated; empty keeps all
 	string fields;
+	//! vars: true reads GetLimits into the limits column; false (the default) leaves it empty
+	//! (DEC-123 item 19: a non-finite limit raises assertion dialogs on 1.9.0.42)
+	bool limits;
 	//! vars: the nextCursor of the previous page
 	string cursor;
 	int limit;
@@ -59,6 +64,7 @@ class EMCP_WB_MetaRequest : JsonApiStruct
 		RegV("path");
 		RegV("platform");
 		RegV("fields");
+		RegV("limits");
 		RegV("cursor");
 		RegV("limit");
 		RegV("name");
@@ -68,7 +74,7 @@ class EMCP_WB_MetaRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_MetaResponse : JsonApiStruct
+class EMCP_WB_MetaResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -143,18 +149,22 @@ class EMCP_WB_MetaTarget
 		string why = "";
 		if (!EMCP_WB_Meta.SourcePath(path, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_MetaTarget.OpenRead#911df15a|then");
 			m_Code = EMCP_WB_Meta.INVALID_ARGUMENT;
 			m_Why = why;
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_MetaTarget.OpenRead#911df15a|else");
 		m_Rel = clean;
 		string absolute = "";
 		if (!Workbench.GetAbsolutePath(clean, absolute, true))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_MetaTarget.OpenRead#2350ee17|then");
 			m_Code = EMCP_WB_Meta.META_NOT_FOUND;
 			m_Why = "no file " + clean + " on disk (a packed game resource has no editable .meta)";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_MetaTarget.OpenRead#2350ee17|else");
 		m_Abs = absolute;
 		return OpenAbsolute();
 	}
@@ -225,6 +235,7 @@ class EMCP_WB_Meta : NetApiHandler
 	static const string PATH_NOT_FOUND = "PATH_NOT_FOUND";
 	static const string STALE_CURSOR = "STALE_CURSOR";
 	static const string ENGINE_FALSE = "ENGINE_FALSE";
+	static const string SAVE_FAILED = "SAVE_FAILED";
 	static const string CONFIGURATIONS = "Configurations";
 	static const string DEFAULT_PLATFORM = "PC";
 	static const string MATERIAL_ASSIGNS = "MaterialAssigns";
@@ -298,7 +309,8 @@ class EMCP_WB_Meta : NetApiHandler
 	{
 		if (EMCP_WB_Guard.IsProjectFound())
 			return false;
-		Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, "ProjectRefused: mutating actions need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+		string projectWhy = EMCP_WB_Guard.ProjectWhy();
+		Answer(resp, EMCP_WB_Guard.REFUSED, EMCP_WB_Guard.NOT_IN_PROJECT, "ProjectRefused: mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 		return true;
 	}
 
@@ -415,9 +427,11 @@ class EMCP_WB_Meta : NetApiHandler
 		EMCP_WB_MetaTarget t = new EMCP_WB_MetaTarget();
 		if (!t.OpenRead(req.path))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Meta.GetMeta#08b09da8|then");
 			OpenFailed(t, resp);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Meta.GetMeta#08b09da8|else");
 		MetaFile meta = t.m_Meta;
 		string named = meta.GetResourceID();
 		resp.resourceName = named;
@@ -518,8 +532,8 @@ class EMCP_WB_Meta : NetApiHandler
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One variable's cells, in ALL_COLUMNS order.
-	static void VarCells(BaseContainer config, int varIndex, array<string> cells)
+	//! One variable's cells, in ALL_COLUMNS order. GetLimits only with readLimits (DEC-123 item 19).
+	static void VarCells(BaseContainer config, int varIndex, array<string> cells, bool readLimits)
 	{
 		string varName = config.GetVarName(varIndex);
 		DataVarType dataType = config.GetDataVarType(varIndex);
@@ -534,7 +548,7 @@ class EMCP_WB_Meta : NetApiHandler
 		string widget = config.GetUIWidget(varIndex);
 
 		string limits = "";
-		if (dataType == DataVarType.SCALAR || dataType == DataVarType.INTEGER)
+		if (readLimits && (dataType == DataVarType.SCALAR || dataType == DataVarType.INTEGER))
 		{
 			float low = 0;
 			float high = 0;
@@ -643,7 +657,7 @@ class EMCP_WB_Meta : NetApiHandler
 		for (int i = start; i < end; i++)
 		{
 			array<string> cells = {};
-			VarCells(config, i, cells);
+			VarCells(config, i, cells, req.limits);
 			for (int c = 0; c < kept.Count(); c++)
 				resp.rows.Insert(cells.Get(kept.Get(c)));
 		}
@@ -735,8 +749,37 @@ class EMCP_WB_Meta : NetApiHandler
 			}
 		}
 		t.m_Meta.Save();
-		resp.saved = true;
 		t.Close();
+		// A024: Save is void and nothing proves the file changed; reopen the meta from disk and
+		// compare every written value with the in-memory read-back before reporting saved.
+		EMCP_WB_MetaTarget back = new EMCP_WB_MetaTarget();
+		if (!back.OpenRead(req.path))
+		{
+			Answer(resp, "error", SAVE_FAILED, "the meta was saved but cannot be read back: " + back.m_Why, "read the meta back with wb_meta vars");
+			return;
+		}
+		array<BaseContainer> verify = {};
+		Selected(back.m_Meta, req.platform, req.allPlatforms, verify, why);
+		bool persisted = verify.Count() == picked.Count();
+		for (int v = 0; v < verify.Count(); v++)
+		{
+			BaseContainer seen = verify.Get(v);
+			if (!seen)
+			{
+				persisted = false;
+				continue;
+			}
+			DataVarType seenType = seen.GetDataVarType(seen.GetVarIndex(req.name));
+			if (resp.after.Find(seen.GetName() + "=" + ValueText(seen, req.name, seenType)) < 0)
+				persisted = false;
+		}
+		back.Close();
+		if (!persisted)
+		{
+			Answer(resp, "error", SAVE_FAILED, "the meta was saved but the written value of " + req.name + " did not read back from disk; the change may not have persisted", "read the meta back with wb_meta vars");
+			return;
+		}
+		resp.saved = true;
 		Answer(resp, "ok", "", "set and saved", "");
 	}
 
@@ -813,8 +856,38 @@ class EMCP_WB_Meta : NetApiHandler
 			resp.after.Insert(target.GetName() + "=" + ValueText(target, req.name, clearedType));
 		}
 		t.m_Meta.Save();
-		resp.saved = true;
 		t.Close();
+		// A024: reopen from disk and confirm the variable is cleared (and no longer set directly).
+		EMCP_WB_MetaTarget back = new EMCP_WB_MetaTarget();
+		if (!back.OpenRead(req.path))
+		{
+			Answer(resp, "error", SAVE_FAILED, "the meta was saved but cannot be read back: " + back.m_Why, "read the meta back with wb_meta vars");
+			return;
+		}
+		array<BaseContainer> verify = {};
+		Selected(back.m_Meta, req.platform, req.allPlatforms, verify, why);
+		bool persisted = verify.Count() == picked.Count();
+		for (int v = 0; v < verify.Count(); v++)
+		{
+			BaseContainer seen = verify.Get(v);
+			if (!seen)
+			{
+				persisted = false;
+				continue;
+			}
+			DataVarType seenType = seen.GetDataVarType(seen.GetVarIndex(req.name));
+			if (seen.IsVariableSetDirectly(req.name))
+				persisted = false;
+			if (resp.after.Find(seen.GetName() + "=" + ValueText(seen, req.name, seenType)) < 0)
+				persisted = false;
+		}
+		back.Close();
+		if (!persisted)
+		{
+			Answer(resp, "error", SAVE_FAILED, "the meta was saved but the cleared variable " + req.name + " did not read back as cleared from disk", "read the meta back with wb_meta vars");
+			return;
+		}
+		resp.saved = true;
 		Answer(resp, "ok", "", "cleared and saved", "");
 	}
 
@@ -825,41 +898,52 @@ class EMCP_WB_Meta : NetApiHandler
 	{
 		if (ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#ad284c18|else");
 		if (!req.value.StartsWith("{"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#e1976551|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "value must be the ancestor's ResourceName {GUID}path, got '" + req.value + "'", "a base config's resource name");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#e1976551|else");
 		ResourceName ancestorName = req.value;
 		Resource ancestorHolder = BaseContainerTools.LoadContainer(ancestorName);
 		if (!ancestorHolder || !ancestorHolder.IsValid())
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#01fa7066|then");
 			Answer(resp, "error", PATH_NOT_FOUND, "LoadContainer found no valid resource at " + req.value + "; nothing was changed", "an existing base config");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#01fa7066|else");
 		BaseResourceObject ancestorObject = ancestorHolder.GetResource();
 		if (!ancestorObject || !ancestorObject.ToBaseContainer())
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#b4f33859|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "the ancestor is not a BaseContainer: " + req.value + "; nothing was changed", "a base config (.conf)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#b4f33859|else");
 		string ancestorClass = ancestorObject.ToBaseContainer().GetClassName();
 
 		EMCP_WB_MetaTarget t = new EMCP_WB_MetaTarget();
 		if (!t.OpenWrite(req.path))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#3d3bde6d|then");
 			OpenFailed(t, resp);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#3d3bde6d|else");
 		string why = "";
 		array<BaseContainer> picked = {};
 		Selected(t.m_Meta, req.platform, false, picked, why);
 		if (picked.Count() == 0)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#cf1a24fa|then");
 			t.Close();
 			Answer(resp, "error", INVALID_ARGUMENT, why, "a platform the meta has (wb_meta get lists them)");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Meta.SetAncestorOf#cf1a24fa|else");
 		BaseContainer config = picked.Get(0);
 		resp.before.Insert(config.GetName() + "=" + AncestorName(config));
 		string classNote = "";
@@ -876,10 +960,33 @@ class EMCP_WB_Meta : NetApiHandler
 		}
 
 		config.SetAncestor(ancestorName);
-		resp.after.Insert(config.GetName() + "=" + AncestorName(config));
+		string nowAncestor = AncestorName(config);
+		resp.after.Insert(config.GetName() + "=" + nowAncestor);
+		if (!SameMaterial(nowAncestor, req.value))
+		{
+			t.Close();
+			Answer(resp, "error", ENGINE_FALSE, "SetAncestor left the ancestor as '" + nowAncestor + "' instead of " + req.value + "; the meta was not saved", "read the meta back with wb_meta get");
+			return;
+		}
 		t.m_Meta.Save();
-		resp.saved = true;
 		t.Close();
+		// A024: reopen from disk and compare the persisted ancestor with the request.
+		EMCP_WB_MetaTarget back = new EMCP_WB_MetaTarget();
+		if (!back.OpenRead(req.path))
+		{
+			Answer(resp, "error", SAVE_FAILED, "the meta was saved but cannot be read back: " + back.m_Why, "read the meta back with wb_meta get");
+			return;
+		}
+		array<BaseContainer> verify = {};
+		Selected(back.m_Meta, req.platform, false, verify, why);
+		bool persisted = verify.Count() > 0 && verify.Get(0) && SameMaterial(AncestorName(verify.Get(0)), req.value);
+		back.Close();
+		if (!persisted)
+		{
+			Answer(resp, "error", SAVE_FAILED, "the meta was saved but the ancestor did not read back as " + req.value + " from disk", "read the meta back with wb_meta get");
+			return;
+		}
+		resp.saved = true;
 		Answer(resp, "ok", "", "ancestor set and saved" + classNote, "");
 	}
 
@@ -1075,8 +1182,41 @@ class EMCP_WB_Meta : NetApiHandler
 			}
 		}
 		t.m_Meta.Save();
-		resp.saved = true;
 		t.Close();
+		// A024: reopen from disk and check the slot and the other slots survived the save.
+		EMCP_WB_MetaTarget back = new EMCP_WB_MetaTarget();
+		if (!back.OpenRead(req.path))
+		{
+			Answer(resp, "error", SAVE_FAILED, "the meta was saved but cannot be read back: " + back.m_Why, "read the meta back with wb_meta get");
+			return;
+		}
+		BaseContainerList readConfigs = back.m_Meta.GetObjectArray(CONFIGURATIONS);
+		BaseContainer readConfig = null;
+		if (readConfigs && readConfigs.Count() > 0)
+			readConfig = readConfigs.Get(0);
+		array<string> persistedSlots = {};
+		if (readConfig && readConfig.GetVarIndex(MATERIAL_ASSIGNS) != -1)
+			ListAssigns(readConfig.GetObjectArray(MATERIAL_ASSIGNS), persistedSlots);
+		back.Close();
+		bool persisted = false;
+		foreach (string line : persistedSlots)
+		{
+			if (line.StartsWith(slotPrefix) && SameMaterial(line.Substring(slotPrefix.Length(), line.Length() - slotPrefix.Length()), req.value))
+				persisted = true;
+		}
+		foreach (string had : beforeSlots)
+		{
+			if (had.StartsWith(slotPrefix))
+				continue;
+			if (persistedSlots.Find(had) < 0)
+				persisted = false;
+		}
+		if (!persisted)
+		{
+			Answer(resp, "error", SAVE_FAILED, "the meta was saved but the slot " + req.name + " did not read back from disk", "read the meta back with wb_meta get");
+			return;
+		}
+		resp.saved = true;
 		Answer(resp, "ok", "", "material assigned and saved", "");
 	}
 }

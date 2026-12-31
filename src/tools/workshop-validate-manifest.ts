@@ -298,7 +298,7 @@ export function formatManifestReport(input: {
   if (summary.scenarioCount > 0) lines.push(`- Scenarios: ${summary.scenarioCount}`);
   lines.push(`- Dependencies: ${summary.depCount}`);
   if (summary.hasDevHandlerDir) {
-    lines.push(`- ⚠ Scripts/WorkbenchGame/EnfusionMCP/ present (DO NOT publish)`);
+    lines.push("- ⚠ Scripts/WorkbenchGame/EnfusionMCP/ present (DO NOT publish)");
   }
   lines.push("");
 

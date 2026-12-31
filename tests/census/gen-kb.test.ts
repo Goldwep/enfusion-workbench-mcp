@@ -97,6 +97,53 @@ describe("gen-kb", () => {
     );
   });
 
+  it("leaves a removed (absent-in-build) action out of tables, links and counts and names it as removed", () => {
+    const pagesWith = (kind: string): Map<string, string> => {
+      const fx = ledgerWithTool();
+      const own = (name: string) => ({
+        parent: "mcp:tool/demo_tool",
+        risk: "mutating",
+        mcp: [{ action: `mcp:action/demo_tool.${name}`, role: "drive" }],
+      });
+      const rows = [
+        row("mcp:tool/demo_tool", "mcp-tool", { what: "2 commands: run, oldVerb" }),
+        ...loadLedger(fx.paths).rows.filter((r) => r.id === "mcp:action/demo_tool.run"),
+        row("mcp:action/demo_tool.oldVerb", "mcp-action", {
+          ...own("oldVerb"),
+          disposition: { kind, why: "gone", evidence: "EV-s1-001" },
+        }),
+        row("ui:WorldEditor/menu/File", "menu", {
+          dim: "ui",
+          module: "WorldEditor",
+          mcp: [...own("oldVerb").mcp, ...own("run").mcp],
+        }),
+      ].sort((a, b) => (a.id < b.id ? -1 : 1));
+      writeFileSync(join(fx.root, "ledger.jsonl"), toJsonl(rows, ROW_FIELD_ORDER));
+      return generatePages(loadLedger(fx.paths));
+    };
+
+    const gone = pagesWith("absent-in-build");
+    const page = gone.get("tools/demo_tool.md") as string;
+    expect(page).toContain("## Actions (1)");
+    expect(page).not.toContain("| oldVerb |");
+    expect(page).toContain("Removed, no longer accepted: oldVerb.");
+    expect(page).toContain("This description predates the removal of oldVerb;");
+    expect(page).toContain("## Rows linked to this tool (1)");
+    expect(page).toContain("- ui:WorldEditor/menu/File (run drive)");
+    expect(gone.get("index.md")).toContain("- [demo_tool](tools/demo_tool.md): 1 actions");
+    expect(gone.get("modules/WorldEditor.md")).not.toContain("oldVerb");
+    expect(gone.get("modules/none/mcp-action.md")).toContain(
+      "| mcp:action/demo_tool.oldVerb | absent-in-build | gone |",
+    );
+
+    // Any other disposition still names an action the tool has.
+    const kept = pagesWith("excluded-policy").get("tools/demo_tool.md") as string;
+    expect(kept).toContain("## Actions (2)");
+    expect(kept).toContain("| oldVerb | mutating |");
+    expect(kept).not.toContain("Removed, no longer accepted");
+    expect(kept).not.toContain("predates the removal");
+  });
+
   it("adds a Known defects section to a tool page named by a defect", () => {
     const fx = ledgerWithTool();
     const pages = generatePages(loadLedger(fx.paths), [

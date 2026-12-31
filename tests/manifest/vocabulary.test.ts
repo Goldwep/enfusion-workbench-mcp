@@ -9,6 +9,7 @@ import {
   MODULE_IDS,
   MODULE_SCHEMA,
   moduleAllowsRead,
+  moduleAllowsUse,
   PAGING_SCHEMA,
   CONFIRM_SCHEMA,
   ENTITY_REF_SCHEMA,
@@ -41,22 +42,31 @@ function codeOf(fn: () => unknown): string | undefined {
 }
 
 describe("module enum", () => {
-  it("has the probe's names minus DialogueEditor and NavmeshGeneratorMain plus ParticleEditor, 9 in all", () => {
+  it("has the probe's names minus NavmeshGeneratorMain plus ParticleEditor, 10 in all", () => {
     const util = readFileSync(resolve(root, "mod-dev/probe/ECEN_ProbeUtil.c"), "utf-8");
     const probe = [...util.matchAll(/name == "([A-Za-z]+)"/g)].map((m) => m[1]);
     // NavmeshGeneratorMain is gone from build 1.9.0.37 on (W5 OD-5, DEC-068).
     const expected = [
-      ...probe.filter((n) => n !== "DialogueEditor" && n !== "NavmeshGeneratorMain"),
+      ...probe.filter((n) => n !== "NavmeshGeneratorMain"),
       "ParticleEditor",
     ].sort();
     expect([...MODULE_IDS].sort()).toEqual(expected);
-    expect(MODULE_IDS).toHaveLength(9);
-    expect(MODULE_SCHEMA.safeParse("DialogueEditor").success).toBe(false);
+    expect(MODULE_IDS).toHaveLength(10);
+    // RUNBOOK-LIVE G-3: listed so open can re-check U8 on 1.9.0.42.
+    expect(MODULE_SCHEMA.safeParse("DialogueEditor").success).toBe(true);
+    expect(MODULE_SCHEMA.safeParse("NavmeshGeneratorMain").success).toBe(false);
   });
 
   it("refuses reads on ParticleEditor only", () => {
     expect(moduleAllowsRead("ParticleEditor")).toBe(false);
     expect(moduleAllowsRead("WorldEditor")).toBe(true);
+  });
+
+  it("lets the Dialogue Editor through info only, not action, wb_diag or wb_plugin (U8)", () => {
+    expect(moduleAllowsRead("DialogueEditor")).toBe(true);
+    expect(moduleAllowsUse("DialogueEditor")).toBe(false);
+    expect(moduleAllowsUse("ParticleEditor")).toBe(false);
+    expect(moduleAllowsUse("WorldEditor")).toBe(true);
   });
 });
 

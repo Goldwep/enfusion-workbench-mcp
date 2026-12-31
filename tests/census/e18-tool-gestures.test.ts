@@ -684,7 +684,7 @@ describe("e18 module rule and names", () => {
 
 describe("e18 source reading", () => {
   it("masks comments, strings and preprocessor lines without moving an offset", () => {
-    const text = `a // x { \n"s{" /* } */ b\n#ifdef Q\nc`;
+    const text = "a // x { \n\"s{\" /* } */ b\n#ifdef Q\nc";
     const f = prepareSource("p.c", text);
     expect(f.masked).toHaveLength(text.length);
     expect(f.masked).not.toMatch(/[{}]/);

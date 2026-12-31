@@ -69,11 +69,11 @@ Ledger rows whose `mcp` links name `mcp:action/wb_view.<action>`. A row that lin
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
 | `camera` | 5 | T5 5 | `api:WorldEditorAPI.GetScreenHeight/0`, `api:WorldEditorAPI.GetScreenWidth/0`, `api:WorldEditorAPI.GetWorld/0` |
-| `focus` | 5 | T5 5 | `mcp:action/wb_view.focus`, `mcp:handler-action/EMCP_WB_View.focus`, `ui:WorldEditor/context-item/Hierarchy/entity/Focus Selection` |
+| `focus` | 5 | T1 2, T5 3 | `mcp:action/wb_view.focus`, `mcp:handler-action/EMCP_WB_View.focus`, `ui:WorldEditor/context-item/Hierarchy/entity/Focus Selection` |
 | `placeAtPixel` | 3 | T5 3 | `api:WorldEditorAPI.CreateEntityInWindowEx/6`, `mcp:action/wb_view.placeAtPixel`, `mcp:handler-action/EMCP_WB_View.placeAtPixel` |
 | `select` | 7 | T5 7 | `api:WorldEditorAPI.AddToEntitySelection/1`, `api:WorldEditorAPI.ClearEntitySelection/0`, `api:WorldEditorAPI.RemoveFromEntitySelection/1` |
 | `selection` | 6 | T4 1, T5 5 | `api:WorldEditorAPI.GetSelectedEntitiesCount/0`, `api:WorldEditorAPI.GetSelectedEntity/1`, `api:WorldEditorAPI.IsEntitySelected/1` |
 | `setCamera` | 3 | T5 3 | `api:WorldEditorAPI.SetCamera/2`, `mcp:action/wb_view.setCamera`, `mcp:handler-action/EMCP_WB_View.setCamera` |
-| `setVisible` | 7 | T5 7 | `api:WorldEditorAPI.IsEntityVisible/1`, `api:WorldEditorAPI.SetEntityVisible/3`, `mcp:action/wb_view.setVisible` |
+| `setVisible` | 7 | T1 2, T5 5 | `api:WorldEditorAPI.IsEntityVisible/1`, `api:WorldEditorAPI.SetEntityVisible/3`, `mcp:action/wb_view.setVisible` |
 | `trace` | 3 | T5 3 | `api:WorldEditorAPI.TraceWorldPos/7`, `mcp:action/wb_view.trace`, `mcp:handler-action/EMCP_WB_View.trace` |
 | `underCursor` | 5 | T5 5 | `api:WorldEditorAPI.GetEntityUnderCursor/0`, `api:WorldEditorAPI.GetMousePosX/1`, `api:WorldEditorAPI.GetMousePosY/1` |

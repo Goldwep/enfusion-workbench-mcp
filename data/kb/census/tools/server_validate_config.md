@@ -2,7 +2,7 @@
 
 Validate an existing `server.json` for schema correctness, port-range issues, and semantic warnings.
 
-Row: mcp:tool/server_validate_config. Tier T0/T5.
+Row: mcp:tool/server_validate_config. Tier T2/T5.
 
 ## Actions (1)
 

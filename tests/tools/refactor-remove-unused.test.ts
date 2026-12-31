@@ -25,7 +25,7 @@ describe("resolveAbsPathByGuid (RBE-8)", () => {
     const projRoot = join(baseDir, "MyAddon");
     mkdirSync(join(projRoot, "prefabs"), { recursive: true });
     const onDisk = join(projRoot, "prefabs", "orphan.et");
-    writeFileSync(onDisk, `GenericEntity {\n ID "0123000000000001"\n}\n`, "utf-8");
+    writeFileSync(onDisk, "GenericEntity {\n ID \"0123000000000001\"\n}\n", "utf-8");
 
     const db = openProjectIndex(":memory:");
     cleanups.push(() => db.close());

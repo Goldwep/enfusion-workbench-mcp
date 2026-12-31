@@ -34,8 +34,10 @@ import {
   STATUSES,
   TARGET_SOURCES,
   TEST_KINDS,
+  TIER_PROOFS,
   TIERS,
   VERDICTS,
+  POINTER_CLAIMS,
 } from "./vocab.js";
 
 const nonEmpty = z.string().min(1);
@@ -241,6 +243,8 @@ export const unverifiedSchema = z
 export const tierEvidenceSchema = z
   .object({
     tier: z.enum(TIERS),
+    /** Set when the rung was proven through code, not by a source or a live run (PROOF-RULES.md 3.3). */
+    proof: z.enum(TIER_PROOFS).optional(),
     ref: nonEmpty,
   })
   .strict();
@@ -423,3 +427,204 @@ export const currentBuildSchema = z
   })
   .strict();
 export type CurrentBuild = z.infer<typeof currentBuildSchema>;
+
+// ── Pointers and mechanism rules (PROOF-RULES.md 1 and 3) ─────────────────────
+
+const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
+const va = z.string().regex(/^0x[0-9a-fA-F]+$/);
+const vOrI = z.enum(["V", "I"]);
+
+/** One hop of a pointer's `chain` (PROOF-RULES.md 1.5). */
+export const chainHopSchema = z
+  .object({
+    at: nonEmpty,
+    to: nonEmpty,
+    via: z.enum(["direct", "virtual", "slot", "callback", "table"]),
+    guards: z.array(
+      z
+        .object({ cond: nonEmpty, at: nonEmpty, side: z.enum(["then", "else"]) })
+        .strict(),
+    ),
+    confidence: vOrI,
+  })
+  .strict();
+export type ChainHop = z.infer<typeof chainHopSchema>;
+
+export const enclosingSchema = z
+  .object({
+    class: nonEmpty,
+    member: nonEmpty,
+    visibility: z.enum(["public", "protected", "private"]),
+  })
+  .strict();
+
+/** Fields every pointer kind carries (PROOF-RULES.md 1.2). */
+const pointerCommon = {
+  id: z.string().regex(/^[0-9a-f]{16}$/),
+  row: nonEmpty,
+  claim: z.enum(POINTER_CLAIMS),
+  build: nonEmpty,
+  chain: z.array(chainHopSchema),
+  mechanism: nonEmpty.nullable(),
+  confidence: vOrI,
+  generator: z
+    .object({
+      name: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/),
+      commit: z.string().regex(/^[0-9a-f]{7,40}$/),
+    })
+    .strict(),
+  generated: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/),
+  notes: nonEmpty.optional(),
+  /**
+   * The evidence record of the absent audit (PROOF-RULES.md 2.6): required for `absent`, which
+   * the record format otherwise leaves without a place for the three checks.
+   */
+  evidence: z.string().regex(EVIDENCE_ID_PATTERN).optional(),
+};
+
+export const scriptPointerSchema = z
+  .object({
+    ...pointerCommon,
+    kind: z.literal("script"),
+    file: z.object({ pak: nonEmpty, path: nonEmpty }).strict(),
+    line: z.number().int().min(1),
+    text_sha256: sha256Hex,
+    symbol: nonEmpty,
+    enclosing: enclosingSchema,
+    ifdef: z.array(nonEmpty),
+    receiver_type: nonEmpty.optional(),
+    callee: nonEmpty.optional(),
+  })
+  .strict();
+
+export const repoPointerSchema = z
+  .object({
+    ...pointerCommon,
+    kind: z.literal("repo"),
+    file: nonEmpty,
+    line: z.number().int().min(1),
+    commit: z.string().regex(/^[0-9a-f]{7,40}$/),
+    text_sha256: sha256Hex,
+    symbol: nonEmpty,
+    mcp_action: z.string().regex(/^mcp:action\/[a-z0-9_]+\.[A-Za-z0-9_-]+$/),
+    handler: z.object({ class: nonEmpty, method: nonEmpty }).strict().optional(),
+    enclosing: enclosingSchema.optional(),
+    receiver_type: nonEmpty.optional(),
+    callee: nonEmpty.optional(),
+  })
+  .strict();
+
+export const exePointerSchema = z
+  .object({
+    ...pointerCommon,
+    kind: z.literal("exe"),
+    image: z
+      .object({ file: nonEmpty, sha256: sha256Hex, size: z.number().int().min(1), base: va })
+      .strict(),
+    string: nonEmpty.optional(),
+    string_va: va.optional(),
+    ref_site_va: va,
+    ref_kind: z.enum(["lea", "ptr-slot", "module-arg-table", "registration-table"]),
+    function_va: va,
+    function_does: nonEmpty,
+    parser: z.enum(["engine", "wb-args", "module-args"]).optional(),
+    value: z.enum(["presence", "value", "none"]).optional(),
+    sets: z.string().optional(),
+    readers: z
+      .array(
+        z
+          .object({ va, tests: nonEmpty, does: nonEmpty, confidence: vOrI })
+          .strict(),
+      )
+      .optional(),
+    signature: z
+      .string()
+      .regex(/^(?:[0-9a-fA-F]{2}|\?\?)(?: (?:[0-9a-fA-F]{2}|\?\?)){15,23}$/),
+    signature_offset: z.number().int().min(0),
+    observable: nonEmpty.nullable(),
+  })
+  .strict();
+
+/** One line of `pointers/<source>/<build>.jsonl` (PROOF-RULES.md 1). */
+export const pointerSchema = z.discriminatedUnion("kind", [
+  scriptPointerSchema,
+  repoPointerSchema,
+  exePointerSchema,
+]);
+export type PointerRecord = z.infer<typeof pointerSchema>;
+export type ScriptPointer = z.infer<typeof scriptPointerSchema>;
+export type RepoPointer = z.infer<typeof repoPointerSchema>;
+export type ExePointer = z.infer<typeof exePointerSchema>;
+
+/** A ledger query on `dim`, `kind`, `module`, `chosen_path` and the row pointer claim (PROOF-RULES.md 3.2). */
+export const mechanismSelectorSchema = z
+  .object({
+    dim: z.array(z.enum(DIMS)).min(1).optional(),
+    kind: z.array(z.enum(KINDS)).min(1).optional(),
+    module: z.array(z.enum(MODULES)).min(1).optional(),
+    chosen_path: z.array(z.enum(PATH_KINDS)).min(1).optional(),
+    claim: z.array(z.enum(["calls", "dispatches", "reads-switch", "locator"])).min(1).optional(),
+  })
+  .strict()
+  .refine((s) => Object.keys(s).length > 0, "a selector names at least one field");
+export type MechanismSelector = z.infer<typeof mechanismSelectorSchema>;
+
+/** One rule of `mechanisms.json` (PROOF-RULES.md 3.2). */
+export const mechanismRuleSchema = z
+  .object({
+    id: z.string().regex(/^M-[a-z0-9]+(?:-[a-z0-9]+)*-\d+$/),
+    what: nonEmpty,
+    anchors: z.array(z.string().regex(/^[0-9a-f]{16}$/)).min(1),
+    native_body: z.boolean(),
+    value_types: z.array(nonEmpty).min(1),
+    /**
+     * `all` for a script body. For a native body: the population the live sweep covered, with
+     * the rows it holds listed (`rows`) or selected (`query`); a row named by neither is outside.
+     */
+    domain: z.union([
+      z.literal("all"),
+      z
+        .object({
+          name: nonEmpty,
+          count: z.number().int().min(0),
+          build: nonEmpty,
+          rows: z.array(nonEmpty).optional(),
+          query: mechanismSelectorSchema.optional(),
+        })
+        .strict(),
+    ]),
+    selector: mechanismSelectorSchema,
+    row_claims: z.array(z.enum(["calls", "dispatches", "reads-switch", "locator"])).min(1),
+    cap: z.number().int().min(1),
+    version: z.number().int().min(1),
+    proofs: z.array(
+      z
+        .object({
+          value_type: nonEmpty,
+          build: nonEmpty,
+          test: nonEmpty,
+          evidence: z.string().regex(EVIDENCE_ID_PATTERN),
+          oracle: z.enum(ORACLES),
+        })
+        .strict(),
+    ),
+    check: z
+      .object({
+        mode: z.enum(["sweep", "sample"]),
+        evidence: z.string().regex(EVIDENCE_ID_PATTERN),
+        build: nonEmpty,
+        n: z.number().int().min(1),
+        seed: z.number().int().nullable().optional(),
+        failures: z.array(
+          z.union([nonEmpty, z.object({ row: nonEmpty, cause: nonEmpty }).strict()]),
+        ),
+      })
+      .strict()
+      .nullable(),
+    per_row_excluded: z.array(nonEmpty),
+    basis: nonEmpty,
+  })
+  .strict();
+export type MechanismRule = z.infer<typeof mechanismRuleSchema>;
+

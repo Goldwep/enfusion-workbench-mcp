@@ -188,12 +188,14 @@ describe("guards and documents", () => {
     expect(body.slice(byHand - 200, unsaved)).toContain("MODAL_HAZARD");
     expect(body.slice(unsaved, set)).toMatch(/Refuse\(resp, MODAL_HAZARD,[^\n]*\n\s*return;/);
     // The remembered table: path, a fresh fingerprint history holding the opened one, no unsaved edits.
-    expect(body.slice(set)).toContain("s_sTablePath = clean;");
-    expect(body.slice(set)).toContain("s_aFingerprints = new array<string>();");
-    expect(body.slice(set)).toContain(
-      "NoteFingerprint(EMCP_WB_LocalizationUtil.Fingerprint(items));",
+    // RecordOpened writes them, for this action and for EMCP_WB_OpenResource.OpenIn (H2).
+    expect(body.slice(set)).toMatch(
+      /if \(!result\)\s*\{[\s\S]*?return;\s*\}\s*BaseContainer table = RecordOpened\(clean\);\s*if \(!table\)/,
     );
-    expect(body.slice(set)).toContain("s_iUnsaved = 0;");
+    expect(body.slice(0, set)).not.toContain("RecordOpened(");
+    expect(method(src, "RecordOpened")).toMatch(
+      /Forget\(\);[\s\S]*BaseContainer table = locEditor\.GetTable\(\);\s*if \(!table\)\s*return null;\s*s_sTablePath = clean;\s*s_aFingerprints = new array<string>\(\);\s*NoteFingerprint\(EMCP_WB_LocalizationUtil\.Fingerprint\(table\.GetObjectArray\(EMCP_WB_LocalizationUtil\.VAR_ITEMS\)\)\);\s*s_iUnsaved = 0;\s*return table;/,
+    );
   });
 
   it("the known table is the remembered path whose fingerprint is one it had at open or after an own edit", () => {
@@ -209,6 +211,51 @@ describe("guards and documents", () => {
     expect(keep).toContain("s_aFingerprints.Insert(fingerprint);");
     expect(keep).toContain("s_aFingerprints.Count() > FINGERPRINTS_MAX");
     expect(src).not.toContain("s_sFingerprint");
+  });
+});
+
+describe("the open table as other handlers see it (A021, A022)", () => {
+  it("the methods another handler calls are not protected", () => {
+    for (const name of [
+      "IsKnownPath",
+      "IsOpenTable",
+      "CanReplaceDocument",
+      "RecordOpened",
+      "Forget",
+    ]) {
+      expect(C, name).toMatch(new RegExp(`^\\tstatic \\w+ ${name}\\(`, "m"));
+    }
+  });
+
+  it("a .st opened by OpenIn is remembered, only over a document that could be replaced (H2)", () => {
+    const openIn = method(readFileSync(join(DIR, "EMCP_WB_OpenResource.c"), "utf-8"), "OpenIn");
+    // Decided before the engine call: the same table and one with unsaved or hand edits are out.
+    const decided = openIn.search(
+      /bool locRecord = false;[\s\S]*if \(moduleName == "LocalizationEditor" && !EMCP_WB_Localization\.IsOpenTable\(path\)\)\s*locRecord = EMCP_WB_Localization\.CanReplaceDocument\(path, locWhy, locNext\);/,
+    );
+    // Recorded only after SetOpenedResource answered true, and after Forget.
+    const recorded = openIn.search(
+      /if \(owner && owner\.SetOpenedResource\(path\)\)\s*\{\s*if \([^\n]*!locKnown\)\s*EMCP_WB_Localization\.Forget\(\);\s*if \(locRecord\)\s*EMCP_WB_Localization\.RecordOpened\(path\);\s*return moduleName;\s*\}/,
+    );
+    expect(decided).toBeGreaterThanOrEqual(0);
+    expect(recorded).toBeGreaterThan(decided);
+    expect(openIn.match(/RecordOpened\(/g)).toHaveLength(1);
+    expect(openIn.match(/locRecord = /g)).toHaveLength(2);
+  });
+
+  it("IsOpenTable needs the known path and items that still match it", () => {
+    const body = method(src, "IsOpenTable");
+    expect(body).toContain("KnownPath(current.GetObjectArray(EMCP_WB_LocalizationUtil.VAR_ITEMS))");
+    expect(body).toContain(
+      'return known != "" && EMCP_WB_Guard.Fold(known) == EMCP_WB_Guard.Fold(clean);',
+    );
+    expect(body).not.toContain("SetOpenedResource");
+  });
+
+  it("CanReplaceDocument refuses an unknown table and one with handler edits not saved", () => {
+    const body = method(src, "CanReplaceDocument");
+    expect(body).toMatch(/if \(known == ""\)\s*\{[^}]*return false;\s*\}/);
+    expect(body).toMatch(/if \(s_iUnsaved > 0\)\s*\{[^}]*return false;\s*\}/);
   });
 });
 

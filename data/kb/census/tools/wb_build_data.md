@@ -1,6 +1,6 @@
 # Tool: wb_build_data
 
-Build packed .pak data for a project: -wbModule=ResourceManager -buildData <platform> <outDir> -gproj <gproj> (unresolved: the -buildData plus -gproj form is unmeasured, DEC-047 L7).
+Build packed .pak data for a project: -wbModule=ResourceManager -builddata <platform> <outDir> <addon ID> (lower-case module switch, positional values; measured on 1.9.0.42, P-W2-23).
 
 Row: mcp:tool/wb_build_data. Tier T2/T2.
 
@@ -8,9 +8,9 @@ Row: mcp:tool/wb_build_data. Tier T2/T2.
 
 | action | risk | what |
 | --- | --- | --- |
-| poll | mutating | report the status/result of a job_id |
-| run | mutating | build synchronously and report |
-| start | mutating | launch the build as a background job and return its job_id at once |
+| poll | mutating | a job's status |
+| run | mutating | build and report |
+| start | mutating | background job, returns its job_id |
 
 ## Rows linked to this tool (5)
 

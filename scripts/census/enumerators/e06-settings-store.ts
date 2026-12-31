@@ -41,8 +41,9 @@
  *                  `QMainWindow::saveState` stream stored by QSettings as a
  *                  REG_BINARY holding the UTF-16LE string `@ByteArray(` + one
  *                  UTF-16 unit per byte + `)`. The stream is read with
- *                  `parseMainWindowState` of `src/census/exe-tables.ts` (the
- *                  parser E05 uses for the executable's default layouts).
+ *                  `parseMainWindowState` below: the same reading of the Qt
+ *                  format as E05's parser for the default layouts, kept here
+ *                  because the E05 code is not in the public export.
  *                  A dock or toolbar named in several layouts of a module is one
  *                  row. Parent: the module row of E05.
  *   setting-key    every other kept value: key {section, key} where section is
@@ -91,7 +92,6 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { compareCodeUnits, formatJson, jsonlLine, sha256 } from "../../../src/census/canon.js";
 import { loadCurrentBuild } from "../../../src/census/census-config.js";
-import { parseMainWindowState } from "../../../src/census/exe-tables.js";
 import { allStrings, containsMachinePath } from "../../../src/census/hygiene.js";
 import { deriveId, normalizeLabel } from "../../../src/census/ids.js";
 import { writeFileAtomic, type CensusPaths } from "../../../src/census/ledger-io.js";
@@ -302,12 +302,43 @@ export interface SavedState {
   entries: { name: string; kind: "dock" | "toolbar" }[];
 }
 
+/** QMainWindow state marker (`QMainWindowLayout::VersionMarker`). */
+const MAINWINDOW_VERSION_MARKER = 0xff;
+/** Dock-area widget marker (`QDockAreaLayout::WidgetMarker`). */
+const DOCK_WIDGET_MARKER = 0xfb;
+
+/**
+ * The object names stored in a `QMainWindow::saveState` stream. A QString right after the dock
+ * widget marker is a dock's name whatever its characters (some hold spaces); any other QString
+ * counts only when it is identifier-shaped, so stray geometry bytes never pass for a toolbar.
+ */
+function parseMainWindowState(raw: Buffer): SavedState["entries"] {
+  const out: SavedState["entries"] = [];
+  let q = 4;
+  while (q + 4 <= raw.length) {
+    const len = raw.readUInt32BE(q);
+    if (len >= 2 && len <= 512 && len % 2 === 0 && q + 4 + len <= raw.length) {
+      const name = Buffer.from(raw.subarray(q + 4, q + 4 + len))
+        .swap16()
+        .toString("utf16le");
+      const dock = raw[q - 1] === DOCK_WIDGET_MARKER;
+      if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || (dock && /^[A-Za-z_][ -~]*[^ ]$/.test(name))) {
+        out.push({ name, kind: dock ? "dock" : "toolbar" });
+        q += 4 + len;
+        continue;
+      }
+    }
+    q++;
+  }
+  return out;
+}
+
 /** A `QMainWindow::saveState` stream, or null when it does not open with the version marker. */
 export function decodeSavedState(raw: Buffer): SavedState | null {
-  if (raw.length < 8 || raw.readUInt32BE(0) !== 0xff) return null;
+  if (raw.length < 8 || raw.readUInt32BE(0) !== MAINWINDOW_VERSION_MARKER) return null;
   const seen = new Set<string>();
   const entries: SavedState["entries"] = [];
-  for (const e of parseMainWindowState(raw, 0, raw.length)) {
+  for (const e of parseMainWindowState(raw)) {
     const k = `${e.kind}\u0000${e.name}`;
     if (seen.has(k)) continue;
     seen.add(k);

@@ -4,7 +4,7 @@
 
 ## What it is
 
-Module BlenderTools: ui 57. Seen in builds 1.8.0.13 to 1.9.0.37.
+Module BlenderTools: ui 57. Seen in builds 1.8.0.13 to 1.9.0.42.
 
 ## By dimension and tier
 
@@ -85,6 +85,16 @@ Module BlenderTools: ui 57. Seen in builds 1.8.0.13 to 1.9.0.37.
 | ui:BlenderTools/blender-operator/ebt.update_asset_library_background_job | T1/T2 | candidate: none-known |
 | ui:BlenderTools/blender-operator/ebt.update_selected_assets_background_job | T1/T2 | candidate: none-known |
 
-## Dispositions (0)
+## Dispositions (9)
 
-No row of this module carries a disposition.
+| id | kind | why | evidence |
+| --- | --- | --- | --- |
+| ui:BlenderTools/blender-operator/ebt.asset_library_import_individual_assets | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BlenderTools/blender-operator/ebt.asset_library_import_individual_assets_background_job | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BlenderTools/blender-operator/ebt.collider_cache_reload | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BlenderTools/blender-operator/ebt.collider_setup | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BlenderTools/blender-operator/ebt.import_prefab_asset_browser | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BlenderTools/blender-operator/ebt.rebuild_asset_library | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BlenderTools/blender-operator/ebt.rebuild_selected_assets | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BlenderTools/blender-operator/ebt.update_asset_library_background_job | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |
+| ui:BlenderTools/blender-operator/ebt.update_selected_assets_background_job | absent-in-build | Blender operator not in E19 on 1.9.0.37 or 1.9.0.42 (0 hits in each 49-line file; 1 hit on 1.8.0.13); listed in diff-builds rows.removed (EV-F4D1-001). | EV-F4D1-001 |

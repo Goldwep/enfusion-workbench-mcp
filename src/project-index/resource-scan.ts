@@ -85,6 +85,38 @@ const SWEEP_REF_RE = /\{[0-9A-Fa-f]{16}\}[A-Za-z0-9_$.-][^"'\s<>|]*/g;
  */
 const SWEEP_SIG_TAG = "sweep1;";
 
+/**
+ * Prefix on the `files.hash` of every file with a `.meta` sidecar, and of
+ * every `.xob`. Rows written before sidecar refs were read carry no tag, so
+ * an existing index re-reads those files once and picks the refs up. Bump it
+ * when sidecar / model ref extraction changes.
+ */
+const SIDECAR_SIG_TAG = "sidecar1;";
+
+/** `context` of a ref read from a resource's `.meta` sidecar (ref_kind `value`). */
+export const SIDECAR_REF_CONTEXT = ".meta";
+
+/** `context` of a ref read from a binary `.xob`'s bytes (ref_kind `value`). */
+export const XOB_BYTES_REF_CONTEXT = ".xob";
+
+/**
+ * Largest `.xob` whose bytes are swept for material refs. The sweep reads the
+ * whole file once and runs one regex over it, so cost is linear in size and
+ * capped here; a larger mesh is not swept (its sidecar refs still count) and
+ * the scan reports it. Every smaller `.xob` is swept, whatever its sidecar
+ * says: MaterialAssigns may name only some slots. Runs only on a re-read.
+ */
+const MAX_XOB_SWEEP_BYTES = 64 * 1024 * 1024;
+
+/** Largest `.meta` sidecar whose references are read. */
+const MAX_SIDECAR_REF_BYTES = 4 * 1024 * 1024;
+
+/**
+ * A `{GUID}path.emat` string embedded in a compiled mesh. Bounded path length
+ * keeps the lazy match from scanning far through binary data.
+ */
+const XOB_EMAT_RE = /\{[0-9A-Fa-f]{16}\}[A-Za-z0-9_$./-]{1,260}?\.emat/gi;
+
 /** A120: largest file handed to the legacy parser (about 22 bytes of heap per input byte). */
 const MAX_PARSE_BYTES = 8 * 1024 * 1024;
 
@@ -172,6 +204,9 @@ export function scanProject(
      * Called once per successfully-parsed text file, regardless of GUID,
      * and once per swept file (REF_SWEEP_EXTENSIONS, or a text file over
      * MAX_PARSE_BYTES) with a stand-in node holding its `{GUID}path` values.
+     * Refs from a `.meta` sidecar or `.xob` bytes ride as extra child nodes
+     * (types SIDECAR_REF_CONTEXT / XOB_BYTES_REF_CONTEXT), so a binary
+     * resource with such refs is reported too.
      * Lets the crawler hook the ref-scanner without double-walking the tree.
      */
     onParsed?: (filePath: string, root: EnfusionNode) => void;
@@ -255,10 +290,14 @@ export function scanProject(
     const metaSig = cand.hasMeta ? statSignature(metaAbs) : null;
     const ext = extname(absPath).toLowerCase();
     const isSweep = REF_SWEEP_EXTENSIONS.has(ext);
+    const isXob = ext === ".xob";
     // A115: a swept file's stored signature carries SWEEP_SIG_TAG, so a row
     // written before the sweep existed (schema v4 indexed .c/.bt/.layer files
     // with a sidecar but read no refs) no longer matches and is re-read once.
-    const fileSig = isSweep ? `${SWEEP_SIG_TAG}${metaSig ?? ""}` : metaSig;
+    // SIDECAR_SIG_TAG does the same for rows written before sidecar refs.
+    const sigTags =
+      (isSweep ? SWEEP_SIG_TAG : "") + (cand.hasMeta || isXob ? SIDECAR_SIG_TAG : "");
+    const fileSig = sigTags ? `${sigTags}${metaSig ?? ""}` : metaSig;
 
     const existing = selectFile.get(projectId, relPath) as
       | { mtime: number; size: number; hash: string | null }
@@ -321,6 +360,25 @@ export function scanProject(
       guid = root ? projectGuid(root) : null;
     } else if (cand.hasMeta) {
       guid = readMetaGuid(metaAbs);
+    }
+
+    // References the file holds outside its own text: its sidecar (a mesh's
+    // MaterialAssigns) and, for a .xob, the material paths in its bytes. They
+    // ride as extra children of the ref tree, so scanRefs (which replaces the
+    // file's refs) writes them with the file's own refs, not over them.
+    const model = modelRefNodes(absPath, cand.hasMeta, isXob, size, guid);
+    if (model.failed) {
+      // Same as a failed text read: keep the old files row (and its refs) so
+      // the next crawl retries, instead of storing a signature over no refs.
+      result.errors.push({ path: relPath, reason: model.failed });
+      continue;
+    }
+    if (model.skipped) result.errors.push({ path: relPath, reason: model.skipped });
+    const extraRefs = model.nodes;
+    if (extraRefs.length > 0) {
+      refRoot = refRoot
+        ? { ...refRoot, children: [...refRoot.children, ...extraRefs] }
+        : { type: ext, properties: [], values: [], children: extraRefs };
     }
 
     if (!guid && root) {
@@ -499,7 +557,8 @@ function* walk(root: string, state: WalkState, dir: string = root): Generator<Ca
       const lower = entry.name.toLowerCase();
       if (lower.endsWith(".meta")) continue;
       const hasMeta = fileNames.has(`${lower}.meta`);
-      if (hasMeta || isParsedTextPath(lower)) {
+      // A .xob without a sidecar is still read for the materials in its bytes.
+      if (hasMeta || isParsedTextPath(lower) || lower.endsWith(".xob")) {
         yield { absPath: full, hasMeta };
       }
     }
@@ -518,6 +577,71 @@ function sweepRefs(content: string, ext: string): EnfusionNode {
     values: [...new Set(content.match(SWEEP_REF_RE) ?? [])],
     children: [],
   };
+}
+
+/**
+ * `{GUID}path` strings a resource holds outside its own text, as stand-in
+ * nodes for the ref-scanner: every one in its `.meta` sidecar except the
+ * sidecar's own Name GUID, and for a `.xob` the `{GUID}path.emat` strings in
+ * the mesh bytes (latin1 sweep, files up to MAX_XOB_SWEEP_BYTES), minus those
+ * the sidecar already gave. `failed` is set when a file that exists could not
+ * be read (the caller must not record the file as indexed); `skipped` when a
+ * size limit left part of the file unread.
+ */
+export interface ModelRefs {
+  nodes: EnfusionNode[];
+  failed: string | null;
+  skipped: string | null;
+}
+
+export function modelRefNodes(
+  absPath: string,
+  hasMeta: boolean,
+  isXob: boolean,
+  size: number,
+  ownGuid: string | null,
+): ModelRefs {
+  const out: ModelRefs = { nodes: [], failed: null, skipped: null };
+  const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  let sidecarRefs: string[] = [];
+  if (hasMeta) {
+    try {
+      const own = ownGuid?.toUpperCase() ?? null;
+      // A real sidecar is a few KB; meta-guid.ts caps Name reads at 4 MiB too.
+      if (statSync(`${absPath}.meta`).size > MAX_SIDECAR_REF_BYTES) {
+        out.skipped = `.meta sidecar is over ${MAX_SIDECAR_REF_BYTES} bytes; its references were not read`;
+      } else {
+        sidecarRefs = [
+          ...new Set(readFileSync(`${absPath}.meta`, "utf-8").match(SWEEP_REF_RE) ?? []),
+        ].filter((r) => r.slice(1, 17).toUpperCase() !== own);
+      }
+    } catch (e) {
+      logger.debug(`sidecar read failed for ${absPath}: ${e}`);
+      out.failed = `.meta sidecar read failed: ${msg(e)}`;
+      return out;
+    }
+    if (sidecarRefs.length > 0) {
+      out.nodes.push({ type: SIDECAR_REF_CONTEXT, properties: [], values: sidecarRefs, children: [] });
+    }
+  }
+  if (isXob && size > MAX_XOB_SWEEP_BYTES) {
+    out.skipped = `.xob is over ${MAX_XOB_SWEEP_BYTES} bytes; the material paths in its bytes were not read (its .meta sidecar was)`;
+  } else if (isXob) {
+    try {
+      const inSidecar = new Set(sidecarRefs.map((r) => r.slice(1, 17).toUpperCase()));
+      const bytes = readFileSync(absPath).toString("latin1");
+      const found = [...new Set(bytes.match(XOB_EMAT_RE) ?? [])].filter(
+        (r) => !inSidecar.has(r.slice(1, 17).toUpperCase()),
+      );
+      if (found.length > 0) {
+        out.nodes.push({ type: XOB_BYTES_REF_CONTEXT, properties: [], values: found, children: [] });
+      }
+    } catch (e) {
+      logger.debug(`xob read failed for ${absPath}: ${e}`);
+      out.failed = `.xob read failed: ${msg(e)}`;
+    }
+  }
+  return out;
 }
 
 /** `mtime:size` of a file, or null when it cannot be stat'd. */

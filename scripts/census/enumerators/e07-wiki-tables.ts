@@ -76,10 +76,16 @@
  *    button) are two rows: the later one carries the section heading in its path.
  *  - Parents: a row's parent is the row of its nearest emitted ancestor by key path
  *    (Terrain Creation Tool > Manage > ... hangs off the Manage tab, not the tool).
- *    A shortcut row that stands beside an item takes that item (the row with the same
- *    key path) as its parent, else the nearest emitted ancestor (`parentByPath`,
- *    resolved in `finalize`). The test checks the whole file for a longer emitted
- *    key-path prefix than a row's parent.
+ *    A canvas-gesture row that stands beside an item takes that item (the row with the
+ *    same key path) as its parent, else the nearest emitted ancestor (`parentByPath`,
+ *    resolved in `finalize`). A shortcut row placed that way states no parent: the
+ *    binding sits in its module's shortcut store (the registry export, E06, parents it
+ *    to the module row), which the page does not name and E07 does not emit. The parent
+ *    merge skips a static null (DEC-054 rule 2): where an alias joins the row to its E06
+ *    twin, E06's module parent decides; where E07 is the row's only source, the merge
+ *    sees no parent claim and the row becomes a root. A shortcut row whose spec
+ *    names its parent (the Info & Diags tab's viewport key) keeps it. The test checks
+ *    the whole file for a longer emitted key-path prefix than a row's parent.
  *  - A `what` is a whole sentence or statement of the page: it is not cut at an
  *    ellipsis inside a menu name (`Select entities...`) or at a dash inside one list
  *    item. A label that is a control name the page states in running prose (`Pause`,
@@ -923,8 +929,9 @@ export interface Draft extends DraftRef {
   unverified?: string[];
   /**
    * The parent is derived when the rows are finalized, from the key paths: the
-   * row with the same key path of another kind (the item a shortcut row belongs
-   * to), else the nearest emitted ancestor by key path. `parent` is ignored.
+   * row with the same key path of another kind (the item a canvas gesture belongs
+   * to), else the nearest emitted ancestor by key path; a shortcut row gets none
+   * (see `finalize`). `parent` is ignored.
    */
   parentByPath?: boolean;
 }
@@ -4923,8 +4930,20 @@ export function finalize(
   }
   const derived = new Map<string, DraftRef | null>();
   const ITEM_KINDS_NOT_OWNERS = new Set<string>(["shortcut", "canvas-gesture"]);
+  // Except a shortcut row: a default shortcut is a binding in its module's shortcut store, not a
+  // child of the menu entry or button the page lists it beside (the registry export, E06, puts the
+  // same binding under the module row). The page does not name that container and E07 emits no
+  // module rows, so the row states no parent. The parent merge skips a static null (DEC-054
+  // rule 2, `mergeParent`): for a row aliased to its E06 twin, E06's module parent decides; for an
+  // E07-only row there is no other claim and the row becomes a root. An item parent, whose chain
+  // ends at a window, conflicts there with E06's module parent. A canvas gesture is in no shortcut
+  // store and keeps the item.
   for (const [id, d] of c.all) {
     if (!d.parentByPath || !can(d) || !d.key.path) continue;
+    if (d.kind === "shortcut") {
+      derived.set(id, null);
+      continue;
+    }
     const owner = (ids: readonly string[] | undefined): Draft | undefined =>
       (ids ?? [])
         .map((i) => ({ i, o: c.all.get(i) as Draft }))

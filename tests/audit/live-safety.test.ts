@@ -8,8 +8,11 @@ import {
   auditMechanisms,
   denyLabels,
   hasTestName,
+  labelStatus,
+  labelSummary,
   renderMarkdown,
   run,
+  unverifiedGuards,
   type FileReader,
   type Mechanism,
 } from "../../scripts/audit/live-safety.js";
@@ -210,5 +213,46 @@ describe("deny labels against the census", () => {
   it("the Markdown table marks an unverified label", () => {
     const md = renderMarkdown([], [{ list: "openers", label: "Create Terrain", rows: 0, liveRows: 0 }]);
     expect(md).toContain("| openers | Create Terrain | 0 | 0 | **no** |");
+  });
+
+  it("marks a label on the list's unverified_guards as a signed guard, and a live one as verified (DEC-123)", () => {
+    const p = {
+      deny_lists: {
+        $signed: { by: "owner", ruling: "DEC-123" },
+        openers: {
+          labels: ["New World", "Pack Project", "Login"],
+          unverified_guards: ["Pack Project", "New World"],
+        },
+      },
+    };
+    const ledger = [
+      JSON.stringify({ id: "ui:WE/menu-item/File/New World", dim: "ui", label: "New World", sources: [{ enumerator: "L02" }] }),
+    ];
+    const got = auditDenyLabels(p, ledger);
+    expect(got).toEqual([
+      { list: "openers", label: "New World", rows: 1, liveRows: 1, guard: true },
+      { list: "openers", label: "Pack Project", rows: 0, liveRows: 0, guard: true },
+      { list: "openers", label: "Login", rows: 0, liveRows: 0 },
+    ]);
+    expect(unverifiedGuards(p)).toEqual(new Set(["openers\0Pack Project", "openers\0New World"]));
+    expect(got.map(labelStatus)).toEqual(["verified", "guard", "unverified"]);
+    expect(labelSummary(got)).toBe(
+      "deny labels 1/3 live-verified, 1 signed unverified guard (DEC-123), 1 unverified",
+    );
+    const md = renderMarkdown([], got);
+    expect(md).toContain("| openers | Pack Project | 0 | 0 | no (signed unverified guard) |");
+    expect(md).toContain("| openers | Login | 0 | 0 | **no** |");
+  });
+
+  it("the CLI on the tree says how many labels are live-verified and how many are signed guards, and --strict-labels passes only with no unverified label", () => {
+    const c = capture();
+    const code = run([], c.io);
+    const text = c.out.join("\n");
+    const m = /deny labels (\d+)\/(\d+) live-verified, (\d+) signed unverified guards? \(DEC-123\), (\d+) unverified/.exec(text);
+    expect(m, text.slice(-400)).not.toBeNull();
+    const [verified, total, guards, unverified] = m!.slice(1).map(Number);
+    expect(verified + guards + unverified).toBe(total);
+    expect(code).toBe(0);
+    expect(run(["--strict-labels"], capture().io)).toBe(unverified === 0 ? 0 : 1);
   });
 });

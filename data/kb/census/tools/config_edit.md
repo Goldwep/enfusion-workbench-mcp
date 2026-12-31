@@ -17,9 +17,12 @@ Row: mcp:tool/config_edit. Tier T2/T2.
 | set | mutating | mcp action 'config_edit.set' in none under config_edit |
 | setAncestor | mutating | mcp action 'config_edit.setAncestor' in none under config_edit |
 
-## Rows linked to this tool (9)
+## Rows linked to this tool (12)
 
 - file:.conf (arrayAdd drive, arrayRemove drive, clear drive, createInherited drive, override drive, read read, set drive, setAncestor drive)
+- file:.gamemat (read read)
+- file:.physmat (read read)
+- file:.vhcsurf (read read)
 - mcp:action/config_edit.arrayAdd (arrayAdd drive)
 - mcp:action/config_edit.arrayRemove (arrayRemove drive)
 - mcp:action/config_edit.clear (clear drive)

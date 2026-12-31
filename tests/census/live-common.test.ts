@@ -1408,6 +1408,44 @@ describe("shared runtime (P4-FIX-A)", () => {
     expect(t("BehaviorEditor", "Behavior Editor - EMCP2_sandbox")).toBe(true);
     expect(t("LocalizationEditor", "String Editor")).toBe(true);
     expect(t("AudioEditor", "Audio Editor - x")).toBe(false);
+    // F4 2026-12-19: three sub-editors name their open document after " - ".
+    const docTitles: Array<[string, string, string]> = [
+      [
+        "AnimEditor",
+        "Animation Editor",
+        "Animation Editor - anims/workspaces/generic/tripods/tripods.aw",
+      ],
+      [
+        "BehaviorEditor",
+        "Behavior Editor - EMCP2_sandbox",
+        "Behavior Editor - EMCP2_sandbox - ArmaReforger/AI/BehaviorTrees/Waypoints/WP_Animate.bt",
+      ],
+      [
+        "ProcAnimEditor",
+        "Procedural Animation Editor",
+        "Procedural Animation Editor - $ArmaReforger:anims/proc/clock_pendulum.pap",
+      ],
+    ];
+    for (const [m, bare, withDoc] of docTitles) {
+      expect(t(m, bare), m).toBe(true);
+      expect(t(m, withDoc), m).toBe(true);
+      // No pattern matches another module's window, bare or with a document.
+      for (const [other, ob, ow] of docTitles) {
+        if (other === m) continue;
+        expect(t(m, ob), `${m} vs ${other}`).toBe(false);
+        expect(t(m, ow), `${m} vs ${other}`).toBe(false);
+      }
+      for (const title of [
+        "World Editor - x",
+        "Audio Editor",
+        "String Editor",
+        "Enfusion Workbench - EMCP2_sandbox",
+      ])
+        expect(t(m, title), `${m} vs ${title}`).toBe(false);
+    }
+    expect(t("AnimEditor", "Animation Editor-x")).toBe(false);
+    expect(t("AnimEditor", "Animation Editor - ")).toBe(false);
+    expect(t("BehaviorEditor", "Behavior Editor - Other - a.bt")).toBe(false);
     expect(MODULE_TITLES.ResourceManager.unverified).toBe(true);
     // P4-1 2026-10-12: the Navmesh window's title as read live
     expect(MODULE_TITLES.NavmeshGeneratorMain.unverified).toBe(false);

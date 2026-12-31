@@ -36,7 +36,7 @@
  * (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Prefabs.json.
  */
 
-class EMCP_WB_PrefabsRequest : JsonApiStruct
+class EMCP_WB_PrefabsRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	// getAncestor, createTemplate, save: entity reference
@@ -75,7 +75,7 @@ class EMCP_WB_PrefabsRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_PrefabsResponse : JsonApiStruct
+class EMCP_WB_PrefabsResponse : EMCP_WB_TracedResponse
 {
 	// ok, error or refused (EMCP_WB_Guard.REFUSED)
 	string status;
@@ -131,7 +131,6 @@ class EMCP_WB_PrefabsUtil
 	static const int MAX_ENTITIES = 200;
 	static const string PREFAB_EXT = ".et";
 	static const string UNDO_PREFIX = "EMCP wb_prefabs ";
-	static const string NEXT_PROJECT = "install the handlers in the project you have open";
 	static const string NEXT_REF = "wb_entity list, then pass the id: it answers";
 
 	//------------------------------------------------------------------------------------------------
@@ -188,7 +187,7 @@ class EMCP_WB_PrefabsUtil
 		string why = "";
 		if (EMCP_WB_Guard.Project(addonId, projectDir, why))
 			return false;
-		Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why, NEXT_PROJECT);
+		Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, why, EMCP_WB_Guard.ProjectNextStep(why));
 		return true;
 	}
 
@@ -250,25 +249,31 @@ class EMCP_WB_PrefabsUtil
 		string why = "";
 		if (!EMCP_WB_Guard.CleanRelative(rel, clean, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_PrefabsUtil.NewPrefabTarget#69dbca30|then");
 			clean = "";
 			Refuse(resp, "INVALID_ARGUMENT", why, "pass a project-relative path ending in .et");
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_PrefabsUtil.NewPrefabTarget#69dbca30|else");
 		string lower = clean;
 		lower.ToLower();
 		if (!lower.EndsWith(PREFAB_EXT))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_PrefabsUtil.NewPrefabTarget#9941a69a|then");
 			Refuse(resp, "INVALID_ARGUMENT", "the new file must end in .et: " + clean, "pass a project-relative path ending in .et");
 			clean = "";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_PrefabsUtil.NewPrefabTarget#9941a69a|else");
 		if (!EMCP_WB_Guard.NewTargetInProject(clean, absolute, why))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_PrefabsUtil.NewPrefabTarget#e73386e4|then");
 			absolute = "";
 			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "NewTargetInProject: " + why, "pass a path inside the project whose folder exists");
 			clean = "";
 			return false;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_PrefabsUtil.NewPrefabTarget#e73386e4|else");
 		string existing = "";
 		if (Workbench.GetAbsolutePath("$" + EMCP_WB_Guard.ProjectId() + ":" + clean, existing, true))
 		{
@@ -324,9 +329,11 @@ class EMCP_WB_PrefabsUtil
 		ResourceManager resourceManager = Workbench.GetModule(ResourceManager);
 		if (!resourceManager)
 			return "";
+		EMCP_WB_Trace.Mark("EMCP_WB_PrefabsUtil.MetaResourceName#7fc95492|else");
 		MetaFile meta = resourceManager.GetMetaFile(absolute);
 		if (!meta)
 			return "";
+		EMCP_WB_Trace.Mark("EMCP_WB_PrefabsUtil.MetaResourceName#824cf89f|else");
 		// Released before the return, as EMCP_WB_Resources.MetaIdOf does (review round 1, F7).
 		string id = meta.GetResourceID();
 		meta.Release(false);
@@ -506,23 +513,29 @@ class EMCP_WB_Prefabs : NetApiHandler
 	{
 		if (EMCP_WB_PrefabsUtil.ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#9cc6fd72|else");
 		WorldEditorAPI api = EMCP_WB_PrefabsUtil.Api(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#224d29ae|else");
 		if (EMCP_WB_PrefabsUtil.PlayRefused(api, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#042a4b29|else");
 
 		EMCP_WB_EntityRefResult resolved = new EMCP_WB_EntityRefResult();
 		if (!EMCP_WB_EntityRef.Resolve(api, req.entity, resolved))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#5df73233|then");
 			EMCP_WB_PrefabsUtil.Refuse(resp, resolved.m_Code, resolved.m_Why, EMCP_WB_PrefabsUtil.NEXT_REF);
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#5df73233|else");
 		IEntitySource src = resolved.m_Src;
 		string absolute = "";
 		string clean = "";
 		if (!EMCP_WB_PrefabsUtil.NewPrefabTarget(req.path, resp, absolute, clean))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#711cec41|else");
 		resp.savedPath = clean;
 
 		if (!req.confirm)
@@ -536,15 +549,18 @@ class EMCP_WB_Prefabs : NetApiHandler
 		string undo = EMCP_WB_PrefabsUtil.UNDO_PREFIX + "createTemplate";
 		if (!EMCP_WB_PrefabsUtil.BeginEdit(api, undo, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#f81003e5|else");
 		resp.undoName = undo;
 		bool written = api.CreateEntityTemplate(src, absolute);
 		api.EndEntityAction();
 		resp.dryRun = false;
 		if (!written)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#d6fa7973|then");
 			EMCP_WB_PrefabsUtil.EngineFalse(resp, "CreateEntityTemplate returned false", "for an entity of a locked or game layer, use createChild of its prefab");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.CreateTemplate#d6fa7973|else");
 		resp.resourceName = EMCP_WB_PrefabsUtil.MetaResourceName(absolute);
 		resp.status = "ok";
 		resp.message = "prefab written";
@@ -679,11 +695,14 @@ class EMCP_WB_Prefabs : NetApiHandler
 	{
 		if (EMCP_WB_PrefabsUtil.ProjectRefused(resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.AddMembers#9cc6fd72|else");
 		WorldEditorAPI api = EMCP_WB_PrefabsUtil.Api(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.AddMembers#224d29ae|else");
 		if (EMCP_WB_PrefabsUtil.PlayRefused(api, resp))
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Prefabs.AddMembers#042a4b29|else");
 		if (EMCP_WB_PrefabsUtil.NotPrefabEditRefused(resp))
 			return;
 
@@ -826,6 +845,23 @@ class EMCP_WB_Prefabs : NetApiHandler
 		if (!inPrefab)
 		{
 			EMCP_WB_PrefabsUtil.Refuse(resp, "INVALID_ARGUMENT", "parent is not a prefab instance: it has no ancestor", "pass an instance of a prefab");
+			return;
+		}
+		// The prefab that receives the entities must be a project file (A031): a game addon prefab
+		// is read-only, and the move could not be saved (wb_prefabs save refuses NOT_IN_PROJECT).
+		string prefabName = EMCP_WB_PrefabsUtil.AncestorName(instance);
+		if (prefabName == "")
+		{
+			EMCP_WB_PrefabsUtil.Refuse(resp, "INVALID_ARGUMENT", "parent has no prefab resource name to check against the project", "pass an instance of a project prefab");
+			return;
+		}
+		ResourceName prefabResource = prefabName;
+		string prefabPath = prefabResource.GetPath();
+		string targetAbsolute = "";
+		string targetWhy = "";
+		if (!EMCP_WB_Guard.TargetExistsInProject(prefabPath, targetAbsolute, targetWhy))
+		{
+			EMCP_WB_PrefabsUtil.Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "TargetExistsInProject: " + targetWhy, "copy the prefab into the project (wb_prefabs clone) and edit the copy");
 			return;
 		}
 		array<IEntitySource> sources = {};

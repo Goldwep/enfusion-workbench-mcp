@@ -54,25 +54,47 @@ class EMCP_WB_OpenResource
 	{
 		if (moduleName == PARTICLE_EDITOR || moduleName == "")
 			return "";
+		EMCP_WB_Trace.Mark("EMCP_WB_OpenResource.OpenIn#27e7c9d0|else");
 		if (moduleName == WORLD_EDITOR)
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_OpenResource.OpenIn#9911e1de|then");
 			WorldEditor worldEditor = Workbench.GetModule(WorldEditor);
 			if (worldEditor && worldEditor.SetOpenedResource(path))
 				return WORLD_EDITOR;
 			return "";
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_OpenResource.OpenIn#9911e1de|else");
 		if (moduleName == RESOURCE_MANAGER)
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_OpenResource.OpenIn#3122701f|then");
 			return OpenInResourceManager(path);
+		}
+		EMCP_WB_Trace.Mark("EMCP_WB_OpenResource.OpenIn#3122701f|else");
 
 		typename moduleType = EMCP_WB_Guard.ModuleType(moduleName);
 		if (!moduleType)
 			return "";
-		// The table wb_localization open opened stops being the known one (review round 1, W3-LOC-2).
-		if (moduleName == "LocalizationEditor")
-			EMCP_WB_Localization.Forget();
+		EMCP_WB_Trace.Mark("EMCP_WB_OpenResource.OpenIn#c4852369|else");
+		// The table wb_localization open opened stops being the known one (review round 1, W3-LOC-2)
+		// only after SetOpenedResource succeeded, and not when it is the same table (A021). The table
+		// opened here is then remembered as wb_localization open does (H2), but only when the document
+		// it replaced could be replaced: EMCP_WB_EditorControl openResource does not ask first, and
+		// over unsaved edits the engine's prompt may leave the old table open.
+		bool locKnown = moduleName == "LocalizationEditor" && EMCP_WB_Localization.IsKnownPath(path);
+		bool locRecord = false;
+		string locWhy = "";
+		string locNext = "";
+		if (moduleName == "LocalizationEditor" && !EMCP_WB_Localization.IsOpenTable(path))
+			locRecord = EMCP_WB_Localization.CanReplaceDocument(path, locWhy, locNext);
 		WBModuleDef owner = Workbench.GetModule(moduleType);
 		if (owner && owner.SetOpenedResource(path))
+		{
+			if (moduleName == "LocalizationEditor" && !locKnown)
+				EMCP_WB_Localization.Forget();
+			if (locRecord)
+				EMCP_WB_Localization.RecordOpened(path);
 			return moduleName;
+		}
 		if (moduleName == "BehaviorEditor")
 			return OpenInResourceManager(path);
 		return "";

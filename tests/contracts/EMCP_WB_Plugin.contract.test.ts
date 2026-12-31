@@ -14,11 +14,12 @@ import { loadContract, regVKeys } from "../../src/manifest/contract.js";
 import { buildDescription } from "../../src/manifest/generate.js";
 import { actionFindings, denyFindings } from "../../scripts/enforce-lint.js";
 import { ERROR_CODES } from "../../src/manifest/vocabulary.js";
+import { withoutTraceMarks } from "../handler-source.js";
 
 const DIR = join("mod", "Scripts", "WorkbenchGame", "EnfusionMCP");
 const FILE = join(DIR, "EMCP_WB_Plugin.c");
 const LINT_PATH = FILE.replace(/\\/g, "/");
-const src = readFileSync(FILE, "utf-8");
+const src = withoutTraceMarks(readFileSync(FILE, "utf-8"));
 const contract = loadContract(join("contracts", "EMCP_WB_Plugin.json"));
 
 /** Source with comments removed, so a word in a comment never counts as a call. */
@@ -369,7 +370,7 @@ describe("run (spec 2.1, 2.1.1)", () => {
     const pre = method(src, "Preconditions");
     expect(pre).toMatch(/"EntityOrientationTool"\)\s*return WorldReady\(1, 1, true, false,/);
     expect(pre).toMatch(
-      /"SCR_SnapAndOrientToTerrainPlugin"\)\s*return WorldReady\(1, -1, true, false,/,
+      /"SCR_SnapAndOrientToTerrainPlugin"\)\s*\{?\s*return WorldReady\(1, -1, true, false,/,
     );
     expect(pre).toMatch(/"SCR_WrapEntitiesPlugin"\)\s*return WorldReady\(1, -1, true, false,/);
     expect(pre).toMatch(
@@ -394,7 +395,7 @@ describe("run (spec 2.1, 2.1.1)", () => {
     );
     const pre = method(src, "Preconditions");
     expect(pre).toMatch(/"SCR_DebugLinePlugin"\)\s*return ScriptReady\(true,/);
-    expect(pre).toMatch(/"SCR_CopyClassAndMethodPlugin"\)\s*return ScriptReady\(false,/);
+    expect(pre).toMatch(/"SCR_CopyClassAndMethodPlugin"\)\s*\{?\s*return ScriptReady\(false,/);
   });
 
   it("String Editor preconditions: table, Items, selection in range, project table and no modal hazard for EditedText", () => {
@@ -413,7 +414,7 @@ describe("run (spec 2.1, 2.1.1)", () => {
       "TableReady",
     );
     const pre = method(src, "Preconditions");
-    expect(pre).toMatch(/"SCR_LocEditedTextPlugin"\)\s*return TableReady\(true, true,/);
+    expect(pre).toMatch(/"SCR_LocEditedTextPlugin"\)\s*\{?\s*return TableReady\(true, true,/);
     expect(pre).toMatch(/"SCR_LocStatusPlugin"\)\s*return TableReady\(true, false,/);
     expect(pre).toMatch(/"SCR_LocLengthPlugin"\)\s*return TableReady\(false, false,/);
   });

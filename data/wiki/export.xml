@@ -72755,7 +72755,7 @@ child.TheMethod();	// outputs "Parent Method" then "Child Method"
 |-
 | DFL || Daffles
 |-
-| DFNT || arma3reed@gmail.com
+| DFNT || withheld (W18): 0c57e88b42f5a969
 |-
 | DFO || DeltaForce
 |-
@@ -73533,7 +73533,7 @@ child.TheMethod();	// outputs "Parent Method" then "Child Method"
 |-
 | FERCHU || Zeus1810
 |-
-| FETTZERO || alphahomer15@gmail.com
+| FETTZERO || withheld (W18): dd735bb27311e153
 |-
 | FEVER || Jungle Fever
 |-
@@ -74443,7 +74443,7 @@ child.TheMethod();	// outputs "Parent Method" then "Child Method"
 |-
 | HCRHH || Hellcow_2RHh
 |-
-| HCRT1 || hcrt1@hotmail.com
+| HCRT1 || withheld (W18): 5a23b41852df7ebe
 |-
 | HCX || HitCorp/Captain Kirby
 |-
@@ -79965,7 +79965,7 @@ child.TheMethod();	// outputs "Parent Method" then "Child Method"
 |-
 | TCR || TheCrazyRussian
 |-
-| TCRAT || justinstroud@gmail.com
+| TCRAT || withheld (W18): 8a8b2e0f88b4fe04
 |-
 | TCUBE || thecubegaming
 |-
@@ -99460,7 +99460,7 @@ Sets maximum size of how many people can be at one time in join queue to the ser
 		"password": "",
 		"passwordAdmin": "changeme",
 		"admins" : [
-			"76561198200329058"
+			"withheld (W18): e161fb7e0733672a"
 		],
 		"scenarioId": "{ECC61978EDCC2B5A}Missions/23_Campaign.conf",
 		"maxPlayers": 32,
@@ -100510,7 +100510,7 @@ When not specified, newest version found on back-end is used and it's last digit
 {{hl|-wbBackendLogin}} enforces a specific account to log in. Password is hidden console log.
 
 ; Example
- ArmaReforgerWorkbenchSteamDiag.exe -wbBackendLogin myEmail@bistudio.com myPassword
+ ArmaReforgerWorkbenchSteamDiag.exe -wbBackendLogin withheld (W18): 87837f6f5909a0a4 myPassword
 
 === noGameScriptsOnInit ===
 
@@ -102029,7 +102029,7 @@ It also adds the page to the [[:Category:Link template usage error|Link template
 &lt;nowiki&gt;* {{Link|Template:Messagebox|Messagebox Template}}&lt;/nowiki&gt;&lt;br&gt;
 &lt;nowiki&gt;* {{Link|Template:Messagebox#Usage}}&lt;/nowiki&gt;&lt;br&gt;
 &lt;nowiki&gt;* {{Link|Template:Messagebox#Usage|Messagebox template usage}}&lt;/nowiki&gt;&lt;br&gt;
-&lt;nowiki&gt;* {{Link|mailto:support@example.com|support e-mail}}&lt;/nowiki&gt;
+&lt;nowiki&gt;* {{Link|mailto:withheld (W18): 25d4b1bcb69cb114|support e-mail}}&lt;/nowiki&gt;
 |result7= &lt;nowiki/&gt;
 * {{Link|setDir}}
 * {{Link|Arma Reforger:Getting Started}}
@@ -102037,7 +102037,7 @@ It also adds the page to the [[:Category:Link template usage error|Link template
 * {{Link|Template:Messagebox|Messagebox Template}}
 * {{Link|Template:Messagebox#Usage}}
 * {{Link|Template:Messagebox#Usage|Messagebox template usage}}
-* {{Link|mailto:support@example.com|support e-mail}}
+* {{Link|mailto:withheld (W18): 25d4b1bcb69cb114|support e-mail}}
 
 |example8= &lt;nowiki/&gt;
 &lt;nowiki&gt;* {{Link|Category:Arma 3}}&lt;/nowiki&gt;&lt;br&gt;

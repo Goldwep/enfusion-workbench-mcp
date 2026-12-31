@@ -2,7 +2,7 @@
 
 Alias of wb_module save on the World Editor.
 
-Row: mcp:tool/wb_save. Tier T0/T5.
+Row: mcp:tool/wb_save. Tier T2/T5.
 
 ## Actions (1)
 

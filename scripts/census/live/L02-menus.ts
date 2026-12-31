@@ -8,7 +8,7 @@
  *   npx --no tsx scripts/census/live/L02-menus.ts [--module WorldEditor] [--state mode=edit,...]
  *       [--out <plan.json>] [--outline <file>] [--emit-queue <file>]
  *   npx --no tsx scripts/census/live/L02-menus.ts --really --id <lane> --sandbox <dir>
- *       --run-dir <dir> --module <ModuleId> [--state ...] [--from|--only <step>]
+ *       --run-dir <dir> --build <tag> --module <ModuleId> [--state ...] [--from|--only <step>]
  *
  * Each step writes the redacted menus document `<run>/<step>-menus.json` (the D4 ref artifact) and
  * appends `menu` / `menu-item` lines to `<run>/L02-<Module>-<stateTag>.obs.jsonl`:
@@ -131,6 +131,8 @@ export interface MenuEntryDoc {
   items: MenuItemDoc[];
   popup?: PopupDoc;
   skipped?: string;
+  /** The Expand raised (menus.py try_expand); the title was collapsed after it. */
+  failed?: string;
 }
 export interface MenusDoc {
   schema?: string;
@@ -458,6 +460,28 @@ export function stopFor(r: MenuReadResult, out: string): StopBattery | null {
   return new StopBattery("stopped", `menus.ts ${d.result}: ${reason}`);
 }
 
+/**
+ * Why an Expand gave no item lines, from the menus document alone (F4 C4). Three cases the old
+ * summary ("no item read inside the popup") ran together:
+ *   - the Expand raised (menus.py `failed`; the title was collapsed after it);
+ *   - the Expand showed nothing: the title did not read Expanded after the settle and has no `Menu`
+ *     child. The summary states only that: menus.py sets `opened` from one state read after a fixed
+ *     settle (menus.py `expand`), so a late popup or a provider that never reports Expanded reads the
+ *     same. For EV-P4-9-079 alone (Styles `WidgetStyle`, editor.styles open, nothing selected) the
+ *     cause is a hypothesis from source, not observed: Qt 6.8.3 `QMenuPrivate::popup` emits
+ *     aboutToShow, lays the actions out, and returns without showing when every action rect is null
+ *     (no visible action), so such a menu never opens (C4.md);
+ *   - a popup opened but held no MenuItem.
+ * None of them is a read of the menu's items, so no line and no children_count follow.
+ */
+export function noItemsReason(e: MenuEntryDoc): string {
+  const popups = e.popup?.count ?? 0;
+  if (e.failed) return `Expand failed (${e.failed}); collapsed after it`;
+  if (!e.opened && popups === 0)
+    return "Expand showed no popup (not Expanded after the settle, popups 0)";
+  return `no item read inside the popup (popups ${popups})`;
+}
+
 // ── Steps ────────────────────────────────────────────────────────────────────
 
 function slug(s: string): string {
@@ -551,8 +575,7 @@ export function l02Steps(
         if (lines.length <= 1)
           return {
             status: "fail",
-            summary:
-              `${title}: no item read inside the popup (popups ${entry.popup?.count ?? 0}); ${notes.join("; ")}`.trim(),
+            summary: `${title}: ${noItemsReason(entry)}; ${notes.join("; ")}`.trim(),
             artifacts,
           };
         const win = menusWindowLine(r.doc!, { module, state, sha });

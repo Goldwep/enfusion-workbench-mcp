@@ -35,7 +35,7 @@ export function formatChain(input: {
   lines.push(`## Inheritance chain from {${startGuid}}`);
   lines.push("");
   if (chain.steps.length === 0) {
-    lines.push(`(empty — start GUID is not indexed)`);
+    lines.push("(empty — start GUID is not indexed)");
     if (chain.unresolvedParent) {
       lines.push(`Unresolved: {${chain.unresolvedParent}}`);
     }

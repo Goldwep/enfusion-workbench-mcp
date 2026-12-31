@@ -22,4 +22,4 @@ Ledger rows whose `mcp` links name `mcp:action/ui_layout_validate.<action>`. A r
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 2 | T2 2 | `file:.layout`, `file:.styles` |
+| `run` | 2 | T3 2 | `file:.layout`, `file:.styles` |

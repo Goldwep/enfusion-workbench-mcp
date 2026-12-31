@@ -1,7 +1,7 @@
 # refactor_remove_unused
 
 ```text
-Emit an executable removal script for resources with zero inbound references. DRY-RUN ONLY at v1 — the tool returns a shell/PowerShell/cmd script for the human to review and execute by hand. Live-delete is intentionally NOT provided to prevent LLM-induced data loss. Composes with `find_unused_resources` for the underlying query.
+Emit an executable removal script for resources with zero inbound references. DRY-RUN ONLY at v1 — the tool returns a shell/PowerShell/cmd script for the human to review and execute by hand. Live-delete is intentionally NOT provided to prevent LLM-induced data loss. Composes with `find_unused_resources` for the underlying query and shares its blind spots: references are parsed from .gproj/.conf/.et/.layout/.ent/.emat/.ptc/.styles/.st/.acp/.sig/.afm files; .layer/.c/.bt/.ct/.agr/.agf/.asi files count only references written with their {GUID}, so a resource used only by a bare path or in a later root of a multi-root file still lands in the script; verify each line first. Materials (.emat) named by a mesh (its .xob.meta sidecar or .xob bytes) count as used; script string references are not indexed.
 ```
 
 | Field | Value |
@@ -24,4 +24,4 @@ Ledger rows whose `mcp` links name `mcp:action/refactor_remove_unused.<action>`.
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `run` | 9 | T2 9 | `file:.conf`, `file:.emat`, `file:.ent` |
+| `run` | 9 | T2 1, T3 8 | `file:.conf`, `file:.emat`, `file:.ent` |

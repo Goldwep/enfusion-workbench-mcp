@@ -41,7 +41,7 @@
  * form "CODE: text | next: step" (EMCP_WB_Guard.RefusalMessage). Keys: contracts/EMCP_WB_Particle.json.
  */
 
-class EMCP_WB_ParticleRequest : JsonApiStruct
+class EMCP_WB_ParticleRequest : EMCP_WB_TracedRequest
 {
 	string action;
 	//! spawn: .ptc as a project-relative path or {GUID}path
@@ -90,7 +90,7 @@ class EMCP_WB_ParticleRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_ParticleResponse : JsonApiStruct
+class EMCP_WB_ParticleResponse : EMCP_WB_TracedResponse
 {
 	//! ok, error or refused
 	string status;
@@ -330,7 +330,8 @@ class EMCP_WB_Particle : NetApiHandler
 		string projectId = EMCP_WB_Guard.ProjectId();
 		if (projectId == "")
 		{
-			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "spawn and remove need the handlers installed in the open project; nothing was changed", "install the handlers in the project you have open");
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			Refuse(resp, EMCP_WB_Guard.NOT_IN_PROJECT, "spawn and remove need the handlers installed in the open project: " + projectWhy + "; nothing was changed", EMCP_WB_Guard.ProjectNextStep(projectWhy));
 			return null;
 		}
 		WorldEditorAPI api = WorldApi(resp);
@@ -426,6 +427,7 @@ class EMCP_WB_Particle : NetApiHandler
 		string pathPart = effectInput;
 		if (effectInput.StartsWith("{"))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Particle.EffectNameOf#92865053|then");
 			if (GuidOf(effectInput) == "")
 			{
 				code = INVALID_ARGUMENT;
@@ -434,8 +436,13 @@ class EMCP_WB_Particle : NetApiHandler
 			}
 			pathPart = effectInput.Substring(18, effectInput.Length() - 18);
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Particle.EffectNameOf#92865053|else");
+		}
 		if (pathPart != "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Particle.EffectNameOf#1b33a6af|then");
 			string clean = "";
 			string cleanWhy = "";
 			if (!EMCP_WB_Guard.CleanRelative(pathPart, clean, cleanWhy))
@@ -445,6 +452,10 @@ class EMCP_WB_Particle : NetApiHandler
 				return "";
 			}
 		}
+		else
+		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Particle.EffectNameOf#1b33a6af|else");
+		}
 		ResourceName named = Workbench.GetResourceName(effectInput);
 		string namedText = named;
 		string guid = GuidOf(namedText);
@@ -453,10 +464,12 @@ class EMCP_WB_Particle : NetApiHandler
 			rel = named.GetPath();
 		if (guid == "" || rel == "")
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Particle.EffectNameOf#a84bb7ce|then");
 			code = RESOURCE_NOT_FOUND;
 			why = "Workbench.GetResourceName gave no {GUID}path for '" + effectInput + "' (got '" + namedText + "')";
 			return "";
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Particle.EffectNameOf#a84bb7ce|else");
 		string braced = "{" + guid + "}";
 		ResourceName known = Workbench.GetResourceName(braced);
 		string knownText = known;
@@ -493,12 +506,15 @@ class EMCP_WB_Particle : NetApiHandler
 		bool hasCoords = req.coords != "";
 		if (hasCoords && !EMCP_WB_Common.ParseVectorString(req.coords, pos, parseErr))
 		{
+			EMCP_WB_Trace.Mark("EMCP_WB_Particle.Spawn#cd78769a|then");
 			Answer(resp, "error", INVALID_ARGUMENT, "coords: " + parseErr, "coords as \"x y z\"");
 			return;
 		}
+		EMCP_WB_Trace.Mark("EMCP_WB_Particle.Spawn#cd78769a|else");
 		WorldEditorAPI api = ProjectWorldApi(resp);
 		if (!api)
 			return;
+		EMCP_WB_Trace.Mark("EMCP_WB_Particle.Spawn#224d29ae|else");
 		string code = "";
 		string why = "";
 		string effectName = EffectNameOf(req.effect, code, why);

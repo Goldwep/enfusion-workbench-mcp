@@ -240,6 +240,8 @@ interface Pending {
 interface Published {
   seq: number;
   diagnostics: unknown[];
+  /** params.version of the publish, when the server sends one (A273). */
+  version?: number;
 }
 
 /** One JSON-RPC connection to the language server. */
@@ -323,12 +325,13 @@ export class LspSession {
 
   private onNotification(method: string, params: unknown): void {
     if (method !== "textDocument/publishDiagnostics") return;
-    const p = (params ?? {}) as { uri?: unknown; diagnostics?: unknown };
+    const p = (params ?? {}) as { uri?: unknown; diagnostics?: unknown; version?: unknown };
     if (typeof p.uri !== "string") return;
     this.publishSeq++;
     this.published.set(uriKey(p.uri), {
       seq: this.publishSeq,
       diagnostics: Array.isArray(p.diagnostics) ? p.diagnostics : [],
+      ...(typeof p.version === "number" ? { version: p.version } : {}),
     });
     for (const w of this.diagWaiters.splice(0)) w();
   }
@@ -384,11 +387,36 @@ export class LspSession {
     return this.published.get(uriKey(uri))?.diagnostics;
   }
 
-  /** Waits until a publishDiagnostics for `uri` newer than `afterSeq` arrives, or the time ends. */
-  async waitPublished(uri: string, afterSeq: number, timeoutMs: number): Promise<boolean> {
+  /** The document version the latest publishDiagnostics reported, if any (A273). */
+  publishedVersion(uri: string): number | undefined {
+    return this.published.get(uriKey(uri))?.version;
+  }
+
+  /** The version last sent to the server for `uri` (undefined when the document was never opened). */
+  docVersion(uri: string): number | undefined {
+    return this.docs.get(uri)?.version;
+  }
+
+  /**
+   * Waits until a publishDiagnostics for `uri` newer than `afterSeq` arrives, or the time ends.
+   * With `wantVersion`, a publish that names another document version is skipped; a server that
+   * sends no version keeps the old answer (any newer publish).
+   */
+  async waitPublished(
+    uri: string,
+    afterSeq: number,
+    timeoutMs: number,
+    wantVersion?: number,
+  ): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
+    const matches = (): boolean => {
+      const cur = this.published.get(uriKey(uri));
+      if (!cur || cur.seq <= afterSeq) return false;
+      if (wantVersion === undefined || cur.version === undefined) return true;
+      return cur.version === wantVersion;
+    };
     for (;;) {
-      if (this.publishedSeq(uri) > afterSeq) return true;
+      if (matches()) return true;
       const left = deadline - Date.now();
       if (left <= 0 || this.closed) return false;
       await new Promise<void>((res) => {
@@ -1030,11 +1058,28 @@ export class ScriptLspHost {
     await this.dropSession();
   }
 
-  private async dropSession(): Promise<void> {
+  /**
+   * The in-flight close, from the moment a session is detached from `session` until its
+   * shutdown sequence has ended (A274). `ensureSession` waits for it before connecting, so a
+   * call arriving during an idle (or wedge) close never opens a second connection while the
+   * first is still shutting down.
+   */
+  private closing: Promise<void> | null = null;
+
+  private dropSession(): Promise<void> {
+    if (this.closing) return this.closing;
     const s = this.session;
     this.session = null;
     this.sessionPort = null;
-    if (s) await s.close(this.timeouts.shutdown);
+    if (!s) return Promise.resolve();
+    const p: Promise<void> = s.close(this.timeouts.shutdown).then(
+      () => undefined,
+      () => undefined,
+    ).finally(() => {
+      if (this.closing === p) this.closing = null;
+    });
+    this.closing = p;
+    return p;
   }
 
   private clearIdle(): void {
@@ -1052,6 +1097,8 @@ export class ScriptLspHost {
   }
 
   private async ensureSession(): Promise<{ s: LspSession; port: number; reused: boolean }> {
+    // A close in progress (idle timer or the close of a wedged session) finishes first (A274).
+    if (this.closing) await this.closing;
     const port = portOf(this.deps.env ?? process.env, this.deps.netPort);
     if (typeof port === "string") throw new Refusal("INVALID_ARGUMENT", port);
     if (this.session && !this.session.closed && this.sessionPort === port) {
@@ -1180,6 +1227,7 @@ export class ScriptLspHost {
     if (action === "diagnostics") {
       const before = s.publishedSeq(d.uri);
       const sent = s.sync(d.uri, d.text);
+      const wantVersion = s.docVersion(d.uri);
       let mode: "pull" | "push" | "none" = "none";
       let list: unknown[] = [];
       if (s.capabilities.diagnosticProvider) {
@@ -1200,10 +1248,14 @@ export class ScriptLspHost {
       }
       if (mode === "none") {
         const stored = s.publishedDiagnostics(d.uri);
-        if (sent === "unchanged" && stored) {
+        const storedVersion = s.publishedVersion(d.uri);
+        const current = storedVersion === undefined || storedVersion === wantVersion;
+        if (sent === "unchanged" && stored && current) {
           list = stored;
           mode = "push";
-        } else if (await s.waitPublished(d.uri, before, this.timeouts.diagnostics)) {
+        } else if (
+          await s.waitPublished(d.uri, before, this.timeouts.diagnostics, wantVersion)
+        ) {
           list = s.publishedDiagnostics(d.uri) ?? [];
           mode = "push";
         } else {

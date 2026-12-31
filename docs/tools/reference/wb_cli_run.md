@@ -1,7 +1,7 @@
 # wb_cli_run
 
 ```text
-Run an allow-listed Workbench command line (policy.json cli_run; else NOT_ALLOWLISTED, or GATED until its probe). Verbs: openProject, buildScripts, navmeshGenerate, forceSaveAll, navmeshBake, plugin; packAddon, publishAddon only prepared.
+Run an allow-listed Workbench command line (policy.json cli_run; else NOT_ALLOWLISTED, or GATED until proven). Verbs: openProject, buildScripts, forceSaveAll, navmeshBake, plugin; packAddon, publishAddon only prepared.
 Mutating: spawns its own Workbench; paths stay in the project or artifacts folder; Resave plugins need confirm; never -forceSettings; kills only its own child.
 ```
 
@@ -15,10 +15,10 @@ Mutating: spawns its own Workbench; paths stay in the project or artifacts folde
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `verb` | string | yes | openProject \| buildScripts \| navmeshGenerate \| forceSaveAll \| navmeshBake \| plugin \| packAddon \| publishAddon One of: `openProject`, `buildScripts`, `navmeshGenerate`, `forceSaveAll`, `navmeshBake`, `plugin`, `packAddon`, `publishAddon`. |
+| `verb` | string | yes | openProject \| buildScripts \| forceSaveAll \| navmeshBake \| plugin \| packAddon \| publishAddon One of: `openProject`, `buildScripts`, `forceSaveAll`, `navmeshBake`, `plugin`, `packAddon`, `publishAddon`. |
 | `gproj` | string | yes | Path to the .gproj (must exist) |
-| `target` | string | no | navmeshGenerate / forceSaveAll / navmeshBake: engine resource path (worlds/My.ent) or absolute; no '-' lead, no '..' |
-| `save_dir` | string | no | navmeshBake: absolute -saveDir folder, inside the project or under the artifacts folder |
+| `target` | string | no | forceSaveAll / navmeshBake: engine resource path (worlds/My.ent) or absolute inside the project folder; no '-' lead, no '..' |
+| `save_dir` | string | no | navmeshBake (a completed bake is unproven): absolute -saveDir folder, created if missing, inside the project or under the artifacts folder |
 | `confirm` | boolean | no | ResavePlugin / ResaveMetaPlugin / SCR_TerrainEntityVariantReplacementPlugin: true runs (rewrites files); else a dry run |
 | `configuration` | string | no | buildScripts: the -validate=<CFG> configuration Default: `"PC"`. |
 | `plugin` | object | no | plugin verb: -plugin=<name> and its -key=value arguments |
@@ -27,15 +27,16 @@ Mutating: spawns its own Workbench; paths stay in the project or artifacts folde
 
 ## Linked census rows
 
-Ledger rows whose `mcp` links name `mcp:action/wb_cli_run.<action>`. A row that links several actions is counted under each (29 links in all).
+Ledger rows whose `mcp` links name `mcp:action/wb_cli_run.<action>`. A row that links several actions is counted under each (27 links in all).
 
 | Action | Rows | By tier | First ids |
 | --- | --- | --- | --- |
-| `buildScripts` | 3 | T2 2, T3 1 | `cli:-gproj`, `cli:-validate`, `mcp:action/wb_cli_run.buildScripts` |
-| `forceSaveAll` | 6 | T2 5, T3 1 | `cli:-forcesaveall`, `cli:-gproj`, `cli:-load` |
-| `navmeshBake` | 2 | T2 1, T3 1 | `cli:-autogenerate`, `mcp:action/wb_cli_run.navmeshBake` |
-| `navmeshGenerate` | 5 | T2 4, T3 1 | `cli:-autogenerate`, `cli:-gproj`, `cli:-run` |
-| `openProject` | 3 | T2 2, T3 1 | `cli:-exitafterinit`, `cli:-gproj`, `mcp:action/wb_cli_run.openProject` |
-| `packAddon` | 4 | T2 3, T3 1 | `cli:-gproj`, `cli:-packaddon`, `cli:-wbmodule` |
-| `plugin` | 3 | T2 2, T3 1 | `cli:-gproj`, `cli:-plugin`, `mcp:action/wb_cli_run.plugin` |
-| `publishAddon` | 3 | T2 3 | `cli:-gproj`, `cli:-publishaddon`, `cli:-wbmodule` |
+| `buildScripts` | 3 | T3 3 | `cli:-gproj`, `cli:-validate`, `mcp:action/wb_cli_run.buildScripts` |
+| `forceSaveAll` | 6 | T2 3, T3 3 | `cli:-forcesaveall`, `cli:-gproj`, `cli:-load` |
+| `navmeshBake` | 5 | T2 3, T3 2 | `cli:-autogenerate`, `cli:-gproj`, `cli:-run` |
+| `openProject` | 3 | T3 3 | `cli:-exitafterinit`, `cli:-gproj`, `mcp:action/wb_cli_run.openProject` |
+| `packAddon` | 4 | T2 2, T3 2 | `cli:-gproj`, `cli:-packaddon`, `cli:-wbmodule` |
+| `plugin` | 3 | T3 3 | `cli:-gproj`, `cli:-plugin`, `mcp:action/wb_cli_run.plugin` |
+| `publishAddon` | 3 | T2 2, T3 1 | `cli:-gproj`, `cli:-publishaddon`, `cli:-wbmodule` |
+
+Removed, no longer accepted (their links are left out): `navmeshGenerate`.

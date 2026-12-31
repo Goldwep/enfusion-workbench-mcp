@@ -6,7 +6,7 @@
  * Called via NET API TCP protocol: APIFunc = "EMCP_WB_DeleteEntity"
  */
 
-class EMCP_WB_DeleteEntityRequest : JsonApiStruct
+class EMCP_WB_DeleteEntityRequest : EMCP_WB_TracedRequest
 {
 	string name;
 
@@ -16,7 +16,7 @@ class EMCP_WB_DeleteEntityRequest : JsonApiStruct
 	}
 }
 
-class EMCP_WB_DeleteEntityResponse : JsonApiStruct
+class EMCP_WB_DeleteEntityResponse : EMCP_WB_TracedResponse
 {
 	string status;
 	string message;
@@ -82,7 +82,8 @@ class EMCP_WB_DeleteEntity : NetApiHandler
 		if (!EMCP_WB_Guard.IsProjectFound())
 		{
 			resp.status = "error";
-			resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project; nothing was changed";
+			string projectWhy = EMCP_WB_Guard.ProjectWhy();
+			resp.message = EMCP_WB_Guard.NOT_IN_PROJECT + ": mutating actions need the handlers installed in the open project: " + projectWhy + "; nothing was changed - " + EMCP_WB_Guard.ProjectNextStep(projectWhy);
 			return resp;
 		}
 		if (api.IsGameMode())

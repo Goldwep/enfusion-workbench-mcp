@@ -1,36 +1,16 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { existsSync } from "node:fs";
-import { relative, extname } from "node:path";
+import { relative } from "node:path";
 import type { Config } from "../config.js";
 import { validateProjectPath } from "../utils/safe-path.js";
 import { PakVirtualFS } from "../pak/vfs.js";
 import { resolveGameDataPath } from "../utils/game-paths.js";
-import { listDirectory, getFileType, formatSize } from "../utils/dir-listing.js";
+import { listDirectory, getFileType, formatSize, fileNameFilter } from "../utils/dir-listing.js";
 import { logger } from "../utils/logger.js";
 
-/**
- * Build a file-name filter from the `pattern` argument. A bare extension
- * ('et', '.et') or '*.ext' matches by extension; any other form with '*' or
- * '?' is a glob on the whole file name. Matching ignores case.
- */
-export function fileNameFilter(pattern: string): (name: string) => boolean {
-  const p = pattern.trim();
-  if (!/[*?]/.test(p) || /^\*\.[^*?]+$/.test(p)) {
-    const want = (p.startsWith("*") ? p.slice(1) : p).replace(/^\.?/, ".").toLowerCase();
-    return (name) => extname(name).toLowerCase() === want;
-  }
-  const rx = new RegExp(
-    "^" +
-      p
-        .split("")
-        .map((c) => (c === "*" ? ".*" : c === "?" ? "." : c.replace(/[.+^${}()|[\]\\]/g, "\\$&")))
-        .join("") +
-      "$",
-    "i",
-  );
-  return (name) => rx.test(name);
-}
+/** The file-name filter for the `pattern` argument; one copy, in dir-listing.ts. */
+export { fileNameFilter };
 
 /**
  * Resolve a virtual directory in the pak VFS ignoring case. The paks hold

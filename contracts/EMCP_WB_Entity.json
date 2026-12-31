@@ -50,6 +50,9 @@
     "subScene",
     "coords",
     "angles",
+    "localCoords",
+    "localAngles",
+    "capped",
     "visible",
     "selected",
     "childCount",
@@ -247,11 +250,23 @@
         },
         {
           "key": "coords",
-          "type": "string"
+          "type": "string",
+          "note": "world-space runtime position"
         },
         {
           "key": "angles",
-          "type": "string"
+          "type": "string",
+          "note": "world-space runtime angles"
+        },
+        {
+          "key": "localCoords",
+          "type": "string",
+          "note": "parent-local source coords (child only)"
+        },
+        {
+          "key": "localAngles",
+          "type": "string",
+          "note": "parent-local source angles (child only)"
         },
         {
           "key": "visible",
@@ -418,6 +433,11 @@
           "key": "nextCursor",
           "type": "string",
           "note": "empty on the last page"
+        },
+        {
+          "key": "capped",
+          "type": "bool",
+          "note": "20000-entity cap hit; result incomplete"
         }
       ],
       "paging": true
@@ -432,7 +452,7 @@
           "key": "prefab",
           "type": "string",
           "required": true,
-          "note": "class name or {GUID}path"
+          "note": "class name or {GUID}path (no bare path)"
         },
         {
           "key": "name",
@@ -456,13 +476,13 @@
           "key": "coords",
           "type": "string",
           "required": false,
-          "note": "\"x y z\""
+          "note": "x y z; parent-local, else world"
         },
         {
           "key": "angles",
           "type": "string",
           "required": false,
-          "note": "\"x y z\""
+          "note": "x y z; parent-local, else world"
         },
         {
           "key": "placement",
@@ -849,13 +869,13 @@
           "key": "coords",
           "type": "string",
           "required": false,
-          "note": "\"x y z\""
+          "note": "x y z; parent-local source value"
         },
         {
           "key": "angles",
           "type": "string",
           "required": false,
-          "note": "\"x y z\""
+          "note": "x y z; parent-local source value"
         },
         {
           "key": "scale",
@@ -893,12 +913,12 @@
         {
           "key": "before",
           "type": "string",
-          "note": "coords|angles|scale"
+          "note": "parent-local coords|angles|scale"
         },
         {
           "key": "after",
           "type": "string",
-          "note": "coords|angles|scale"
+          "note": "parent-local coords|angles|scale"
         },
         {
           "key": "undoName",
