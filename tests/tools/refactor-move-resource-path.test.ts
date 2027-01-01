@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, chmodSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, chmodSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -20,6 +20,7 @@ import { openProjectIndex } from "../../src/project-index/migrate.js";
 import { ProjectIndex } from "../../src/project-index/project-index.js";
 import {
   buildRefPattern,
+  dirtyMovedFiles,
   registerRefactorMoveResourcePath,
   rewriteMetaName,
   rewriteRefs,
@@ -414,5 +415,21 @@ describe("refactor_move_resource_path", () => {
     const forced = await tool({ ...args, force: true });
     expect(forced.isError).toBeUndefined();
     expect(existsSync(join(root, "prefabs", "moved.et"))).toBe(true);
+  });
+
+  it("sees uncommitted git changes through a linked folder, whose path git spells differently", () => {
+    // Same mismatch as an 8.3 short temp path (RUNNER~1): git reports the resolved top level.
+    try {
+      execFileSync("git", ["init", "-q", root], { stdio: "ignore" });
+    } catch {
+      return; // no git binary
+    }
+    writeFileSync(join(root, "prefabs", "lonely.et"), "GenericEntity {\n}\n", "utf-8");
+    const link = join(base, "link");
+    symlinkSync(root, link, "junction"); // the type is ignored off Windows
+    const viaLink = join(link, "prefabs", "lonely.et");
+    expect(
+      dirtyMovedFiles({ oldAbsPath: viaLink, oldMetaAbsPath: `${viaLink}.meta`, metaExists: false }),
+    ).toEqual([viaLink]);
   });
 });

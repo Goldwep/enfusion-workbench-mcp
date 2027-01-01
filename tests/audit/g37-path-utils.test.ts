@@ -16,7 +16,10 @@ function tmp(): string {
 afterEach(() => {
   for (const d of dirs.splice(0)) {
     try {
-      for (const n of readdirSync(d)) chmodSync(join(d, n), 0o666);
+      // Files only: 0o666 on a folder drops its search bit on POSIX, and rmSync then fails with EACCES.
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        if (e.isFile()) chmodSync(join(d, e.name), 0o666);
+      }
     } catch {
       // ignore
     }

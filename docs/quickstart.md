@@ -4,7 +4,7 @@ This guide gets the Enfusion-Workbench-MCP-Goldwep MCP server running locally an
 
 ## Prerequisites
 
-- **Node 20+** (Node 24 is what this repo is built and tested against).
+- **Node 22+** (Node 24 is what this repo is built and tested against).
 - **Arma Reforger Tools** installed via Steam — needed for `mod` (`action=build`) and all `wb_*` live tools.
 - **Arma Reforger** (the game, Steam app `1874900`) **only if** you want to use the `server_*` cluster — the dedicated server ships with the game install, not the tools install.
 - A Workbench project at `Documents\My Games\ArmaReforgerWorkbench\addons\` (or wherever you point `ENFUSION_PROJECT_PATH`).
@@ -188,7 +188,7 @@ Once registered, ask Claude:
 | ------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------- |
 | `project_index_status` shows zero projects             | Smoke not run, or `ENFUSION_PROJECT_PATH` is wrong         | Run `npx tsx scripts/smoke.ts`                            |
 | `find_references` returns "no references found"        | Target GUID's referrer is in an unindexed project          | Add the addon root to the crawl source set (env / config) |
-| Build fails on `better-sqlite3`                        | Node version mismatch with the prebuild                    | Use Node 20-22 or Node 24+ (12.x has Node 24 prebuilds)   |
+| Build fails on `better-sqlite3`                        | Node version mismatch with the prebuild                    | Use Node 22 or 24 (12.x has no Node 20 prebuild)       |
 | MCP server doesn't appear in `/mcp`                    | `dist/index.js` doesn't exist                              | Run `npm run build`                                       |
 | `wb_*` tools fail with `CONNECTION_REFUSED`            | Workbench not running or NET API disabled                  | Open Workbench, File → Options → General → enable Net API |
 | `terrain_*` tools return "EMCP handler not deployed"   | Handler `.c` wasn't copied to the mod's Scripts/           | Call `wb_launch` with the mod's `gprojPath` to install it |

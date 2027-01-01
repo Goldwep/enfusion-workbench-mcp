@@ -492,7 +492,7 @@ From `tsconfig.json` — these are the load-bearing flags:
 ### `package.json` keys to preserve when we extend
 
 - `"type": "module"` — required for the import style.
-- `"engines": { "node": ">=20.0.0" }`.
+- `"engines": { "node": ">=22.0.0" }`.
 - `"bin": { "enfusion-mcp": "./dist/index.js" }` — single binary. If our fork adds a CLI, name the bin field accordingly.
 - `"files"`: ship `dist`, `data`, `mod`, `README.md`, `LICENSE`. Don't include `src` or `tests`.
 

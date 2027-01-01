@@ -2,7 +2,7 @@
 
 mcp tool 'wb_terrain_edit' in none
 
-Row: mcp:tool/wb_terrain_edit. Tier T2/T2.
+Row: mcp:tool/wb_terrain_edit. Tier T0/T2.
 
 ## Actions (8)
 

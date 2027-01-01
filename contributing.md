@@ -16,7 +16,7 @@ npm run build
 npm test
 ```
 
-You'll need **Node.js 20+** and **Arma Reforger Tools** (via Steam) if you want to test the live Workbench tools (`wb_*`).
+You'll need **Node.js 22+** and **Arma Reforger Tools** (via Steam) if you want to test the live Workbench tools (`wb_*`).
 
 ## Ways to Contribute
 

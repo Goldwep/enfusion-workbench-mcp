@@ -2037,7 +2037,12 @@ async function runRestore(
       copyFileSync(p.copy, tmp);
       renameOver(tmp, p.abs, true);
     } catch (e) {
-      rmSync(tmp, { force: true });
+      try {
+        rmSync(tmp, { force: true });
+      } catch {
+        // force ignores only ENOENT: a locked temporary file (or ENOTDIR on Linux) must not replace
+        // the answer that names what was restored.
+      }
       failed.push(p.rel);
       reasons.push(`${p.rel}: ${(e as NodeJS.ErrnoException).code ?? (e as Error).message}`);
       continue;

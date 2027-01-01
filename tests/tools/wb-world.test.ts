@@ -1191,7 +1191,11 @@ describe("offline writers", () => {
     it("a layer that cannot be written is left unchanged and named, with the snapshot (review F8, F9)", async () => {
       const { client } = fake();
       const layer = join(root, "Worlds/W_Layers/default.layer");
+      const folder = join(layer, "..");
       chmodSync(layer, 0o444);
+      // The write is a temp file renamed over the layer. Windows refuses that for a read-only file;
+      // POSIX asks the folder instead, so there the folder is what must be read-only.
+      if (process.platform !== "win32") chmodSync(folder, 0o555);
       try {
         const r = await runWorld(
           client,
@@ -1204,6 +1208,7 @@ describe("offline writers", () => {
         expect(r.message).toMatch(/is unchanged/);
         expect(r.next).toMatch(/<artifacts>\/world\/.*-W-default\.layer/);
       } finally {
+        if (process.platform !== "win32") chmodSync(folder, 0o755);
         chmodSync(layer, 0o666);
       }
       expect(read("Worlds/W_Layers/default.layer")).toBe(LAYER);

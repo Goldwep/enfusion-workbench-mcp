@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, resolve, win32 } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../../src/config.js";
@@ -19,7 +19,8 @@ describe("enfusion-mcp.config.example.json (A131/A161)", () => {
     for (const [key, value] of Object.entries(parsed)) {
       if (typeof value !== "string") continue;
       expect(value, `${key} is empty`).not.toBe("");
-      if (/path|dir/i.test(key)) expect(isAbsolute(value), `${key} is relative: ${value}`).toBe(true);
+      // The example holds Windows paths, so judge them by Windows rules on every platform.
+      if (/path|dir/i.test(key)) expect(win32.isAbsolute(value), `${key} is relative: ${value}`).toBe(true);
     }
   });
 

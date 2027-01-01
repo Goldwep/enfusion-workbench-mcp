@@ -31,7 +31,7 @@ import {
 } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { logger } from "../utils/logger.js";
 import { writeFileAtomic } from "../utils/atomic-write.js";
 import { isPathInsideRoot } from "../utils/path-guard.js";
@@ -271,19 +271,11 @@ export function applyMultipleSplices(
  * (no shell, no command-injection surface).
  */
 export function checkGitState(filePath: string): GitState {
-  const cwd = existsSync(filePath)
-    ? statSync(filePath).isDirectory()
-      ? filePath
-      : dirname(filePath)
-    : dirname(filePath);
+  const isDir = existsSync(filePath) && statSync(filePath).isDirectory();
+  const cwd = isDir ? filePath : dirname(filePath);
 
-  let repoTop: string;
   try {
-    repoTop = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-      cwd,
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, stdio: "ignore" });
   } catch (e) {
     // ENOENT means the git binary itself isn't on PATH. Other errors
     // (typically exit code 128 — "not a git repository") mean we're
@@ -294,9 +286,12 @@ export function checkGitState(filePath: string): GitState {
   }
 
   try {
-    const relPath = relative(repoTop, filePath).split("\\").join("/");
-    const status = execFileSync("git", ["status", "--porcelain", "--", relPath], {
-      cwd: repoTop,
+    // Ask from the file's own folder. git prints its top level with junctions and 8.3 short
+    // names resolved, so a path made relative to it can point outside the repo, and a dirty
+    // file then read as outside-repo.
+    const pathspec = isDir ? "." : `./${basename(filePath)}`;
+    const status = execFileSync("git", ["status", "--porcelain", "--", pathspec], {
+      cwd,
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
     });

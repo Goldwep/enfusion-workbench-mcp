@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
-import { existsSync, mkdtempSync, mkdirSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -500,8 +500,10 @@ describe("wb_build_data: input guards", () => {
       expect(existsSync(join(outside, "build"))).toBe(false);
       expect(mockedRun).not.toHaveBeenCalled();
     } finally {
-      // Remove the link itself, never recursing through it.
-      if (existsSync(link)) rmdirSync(link);
+      // Remove the link itself, never recursing through it. A Windows junction is a
+      // directory; elsewhere the "junction" type is ignored and the link is a plain
+      // symlink, which rmdir refuses with ENOTDIR.
+      if (existsSync(link)) (process.platform === "win32" ? rmdirSync : unlinkSync)(link);
       rmSync(outside, { recursive: true, force: true });
     }
   });

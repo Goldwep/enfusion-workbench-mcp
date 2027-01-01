@@ -391,7 +391,11 @@ describe("meta_file refusals", () => {
     expect(
       code({ action: "set", path: "Assets/../../x.png", key: "A", value: 1, confirm: true }),
     ).toBe("ABSOLUTE_PATH");
-    expect(code({ action: "read", path: "C:/Windows/x.png" })).toBe("NOT_IN_PROJECT");
+    // A drive path is absolute only to Windows' node:path. Elsewhere it reaches the
+    // vocabulary check instead, which refuses it under its own code.
+    expect(code({ action: "read", path: "C:/Windows/x.png" })).toBe(
+      process.platform === "win32" ? "NOT_IN_PROJECT" : "ABSOLUTE_PATH",
+    );
     writeFileSync(join(outside, "o.png.meta"), TEX);
     expect(
       code({ action: "set", path: join(outside, "o.png"), key: "A", value: 1, confirm: true }),

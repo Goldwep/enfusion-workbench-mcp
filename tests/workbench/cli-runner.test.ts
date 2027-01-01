@@ -197,7 +197,8 @@ describe("cli-runner: killProcessTree (real taskkill on win32)", () => {
     }
   };
 
-  it("kills a node parent AND its grandchild — the Workbench-behind-launcher shape", async () => {
+  // Needs taskkill /T: off Windows killProcessTree kills only the given pid, so the grandchild lives on.
+  it.runIf(process.platform === "win32")("kills a node parent AND its grandchild — the Workbench-behind-launcher shape", async () => {
     const parent = spawn(
       process.execPath,
       [
@@ -259,7 +260,8 @@ describe("resolveHeadlessCwd (game-dir cwd for headless spawns)", () => {
 });
 
 describe("headless spawn guard (running Workbench instance)", () => {
-  it("parses tasklist CSV into pids", () => {
+  // Needs win32: off Windows the probe answers [] without calling the injected tasklist.
+  it.runIf(process.platform === "win32")("parses tasklist CSV into pids", () => {
     const out = '"ArmaReforgerWorkbenchSteamDiag.exe","16992","Console","1","534,120 K"\r\n';
     expect(runningWorkbenchPids(() => out)).toEqual([16992]);
   });

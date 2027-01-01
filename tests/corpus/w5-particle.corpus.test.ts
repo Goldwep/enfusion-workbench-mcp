@@ -13,7 +13,7 @@
  * The corpus is the installed game's paks (tests/corpus/_corpus.ts); the suite is skipped, with the
  * reason in its name, when they are not there. The counts are printed, not baselined.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/config.js";
 import { parseCstBytes } from "../../src/formats/enfusion-cst.js";
 import { PakVirtualFS } from "../../src/pak/vfs.js";
@@ -30,7 +30,7 @@ import {
   type WriteAction,
   type Work,
 } from "../../src/tools/particle.js";
-import { openVanillaCorpus, seededSample } from "./_corpus.js";
+import { openVanillaCorpus, seededSample, type Corpus } from "./_corpus.js";
 
 const OPEN = openVanillaCorpus(undefined, { ignoreBaseline: true });
 if (OPEN.skip !== undefined) console.warn(`[corpus] w5 particle SKIPPED: ${OPEN.skip}`);
@@ -52,10 +52,18 @@ function region(a: string, b: string): { start: number; endA: number; endB: numb
 describe.skipIf(OPEN.skip !== undefined)(
   `w5 particle on the vanilla corpus${OPEN.skip ? ` (SKIPPED: ${OPEN.skip})` : ""}`,
   () => {
-    const corpus = OPEN.corpus!;
-    const files = corpus.list("ptc");
-    const config = loadConfig();
-    const pak = PakVirtualFS.get(config.gamePath);
+    // vitest runs this callback to collect the tests even when the suite is skipped, so nothing
+    // here may touch the corpus; a skipped suite does not run its beforeAll.
+    let corpus: Corpus;
+    let files: string[];
+    let config: ReturnType<typeof loadConfig>;
+    let pak: ReturnType<typeof PakVirtualFS.get>;
+    beforeAll(() => {
+      corpus = OPEN.corpus!;
+      files = corpus.list("ptc");
+      config = loadConfig();
+      pak = PakVirtualFS.get(config.gamePath);
+    });
     const vfs: PakLike = {
       exists: (p) => pak?.exists(p) ?? false,
       readFile: (p) => corpus.read(p),

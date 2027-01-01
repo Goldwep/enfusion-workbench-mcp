@@ -287,7 +287,7 @@ Config can also be loaded from `~/.enfusion-mcp/config.json`. Environment variab
 
 ## Requirements
 
-- **Node.js 20+**
+- **Node.js 22+**
 - **Arma Reforger Tools** (Steam) — needed for `mod` builds and all `wb_*` tools
 
 ## Documentation

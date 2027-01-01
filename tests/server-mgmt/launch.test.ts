@@ -198,11 +198,11 @@ describe("server-mgmt/launch — probeServerExe", () => {
 
 describe("server-mgmt/launch — pidFilePathFor", () => {
   it("places the PID file in the same directory as the server.json", () => {
-    const out = pidFilePathFor("C:\\Servers\\HostHavoc\\server.json");
-    // join() will normalize the separator to the platform default — assert
-    // that the basename is the constant and the directory matches.
-    expect(out.endsWith(PID_FILE_NAME)).toBe(true);
-    expect(out).toContain("HostHavoc");
+    // Built with the platform's own separators: pidFilePathFor uses node:path,
+    // and a "C:\..." literal is a single file name to dirname() on Linux.
+    const dir = resolve("Servers", "HostHavoc");
+    const out = pidFilePathFor(join(dir, "server.json"));
+    expect(out).toBe(join(dir, PID_FILE_NAME));
   });
 
   it("handles a relative config path", () => {
